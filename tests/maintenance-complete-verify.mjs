@@ -22,6 +22,7 @@
  */
 
 import fs from 'node:fs';
+import { chromium } from 'playwright';
 
 const env = Object.fromEntries(
   fs.readFileSync('.env.local', 'utf8')
@@ -57,6 +58,7 @@ const raw = 'base64-' + Buffer.from(JSON.stringify(minted.session)).toString('ba
 // middleware that guards the app reads the cookie. Without it the request is
 // redirected to the login page and never reaches the route.
 const cookie = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token=${raw}`;
+const host = new URL(APP).hostname;
 const authHeaders = {
   Authorization: `Bearer ${minted.session.access_token}`,
   Cookie: cookie,
@@ -122,6 +124,44 @@ try {
     date: new Date().toISOString(),
     poc_id: poc?.id || null,
   }).select().single();
+
+  // ---- the completion box asks for the photograph ---------------------------
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1200 } });
+  await ctx.addCookies([{
+    name: `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`,
+    value: raw, domain: host, path: '/', httpOnly: false, sameSite: 'Lax',
+  }]);
+  const page = await ctx.newPage();
+  page.on('pageerror', e => console.log('  PAGE ERROR:', e.message));
+  await page.goto(`${APP}/operations/maintenance/${JOB_ID}`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+
+  await check('the job page loads', async () =>
+    (await page.locator(`text=${JOB_ID}`).count()) > 0);
+
+  await check('the page shows the POC, the estimates and the history', async () => {
+    const body = await page.content();
+    return body.includes(poc?.name || 'Vinu')
+      && body.includes('Estimate #1')
+      && body.includes('Audit Log');
+  });
+
+  // Moving the job to Completed opens the box that asks for the photograph.
+  const stageSelect = page.locator('select:has(option[value="pending_approval"])');
+  await stageSelect.selectOption('Completed');
+  await page.waitForTimeout(800);
+
+  await check('the completion box asks for the status of the asset', async () =>
+    (await page.locator('text=Asset Status After Completion').count()) > 0);
+
+  await check('the completion box offers the photograph', async () =>
+    (await page.locator('text=Photograph of the finished work').count()) > 0
+    && (await page.locator('input[type=file]').count()) > 0);
+
+  await page.locator('button:has-text("Cancel")').last().click();
+  await page.waitForTimeout(400);
+  await browser.close();
 
   // ---- the change hands back the whole job --------------------------------
   const completeRes = await fetch(`${APP}/api/maintenance/jobs/${JOB_ID}`, {
