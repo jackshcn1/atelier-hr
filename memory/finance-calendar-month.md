@@ -4,7 +4,7 @@ description: "How the finance dashboards and metrics are scoped — the plain ca
 metadata:
   node_type: memory
   type: project
-  modified: 2026-11-16T13:40:00.000Z
+  modified: 2026-11-30T08:00:00.000Z
 ---
 
 # Finance reports on the calendar month
@@ -170,6 +170,49 @@ The month dropdown offers **every month from the earliest with figures to the
 month on the clock**, not only the months with a sales figure: the costs go
 back to March 2026, long before the sales figures do, and a month with only
 costs on it is still a month worth looking at.
+
+## The money owed by customers is a snapshot, and only of Petpooja's credit bills (30 Nov 2026)
+
+The figure on the Cashflow page — "money owed by customers" — is read from
+`finance_receivables`, and it is worth being exact about what it is.
+
+**Where it comes from.** Petpooja's **Due Payment Report** (custom report 73),
+pulled by the nightly sync as **report group 5**. The sync writes every invoice
+the report still shows money on into `finance_receivables`, under the **current
+calendar month**, and the page reads that table — the page never talks to
+Petpooja.
+
+**The window it asks for.** `2026-03-04` (hardcoded — Petpooja's data starts
+there) to **today**. So it is "everything since 4 March that is still
+outstanding", **not** a month. It is a balance-sheet figure: what is owed right
+now.
+
+**How often.** Every night — cron `30 23 * * *` (05:00 IST), which GitHub
+starts 4–5 hours late, so the snapshot lands around 09:30–10:00 IST. Each
+night's pull **deletes and rewrites** that month's rows, so the current month's
+figure is "as of this morning" and the page says so ("As of …").
+
+**The "Check Petpooja for payments" button does NOT refresh it.** That button
+pulls **group 9** (purchase invoices) only — the bills *you* owe. The money owed
+*to you* is group 5 and still waits for the night.
+
+**Two limits, both worth saying out loud:**
+
+1. **Only November has a snapshot.** The table was created on 17 Nov 2026, and
+   a month keeps only the last snapshot taken in it — so October and earlier show
+   **nothing**. It cannot be reconstructed afterwards: the report always tells
+   you what is outstanding *now*, never what was outstanding then.
+2. **The report covers credit bills only.** Every one of the 12 open invoices
+   matches an order in `customer_orders` whose payment type is **"Due
+   Payment"**. Since 1 Aug 2026 the books hold **186 counter bills** that
+   Petpooja marks "part unpaid" (pick-up, delivery, dine-in) worth
+   **₹3,80,902 of bill value** — and **none** of them are on the report. We
+   hold the full bill for those, not the balance, so the books cannot say how
+   much of that is still owed. Petpooja's own view is that it is not
+   outstanding; the number is simply narrower than "everyone who might owe".
+
+**A number that is exact about a narrower thing must say so.** The page should
+not let "₹62,190 outstanding" be read as the whole of what is owed.
 
 ## A fixed cost with no standing cost of its own used to vanish
 
