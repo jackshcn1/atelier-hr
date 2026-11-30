@@ -125,6 +125,31 @@ try {
     poc_id: poc?.id || null,
   }).select().single();
 
+  // ---- the picker puts the best-rated POC first -----------------------------
+  // Three POCs with known ratings, so the order can be judged.
+  const stamp = Date.now();
+  const POCs = {
+    four: `ZZ Test Star Four ${stamp}`,
+    two: `ZZ Test Star Two ${stamp}`,
+    none: `ZZ Test Star Unrated ${stamp}`,
+  };
+  await admin.from('maintenance_pocs').insert([
+    { name: POCs.four, speciality: 'Electrician', contact_primary: `9900000${stamp}1`, star_rating: 4 },
+    { name: POCs.two, speciality: 'Electrician', contact_primary: `9900000${stamp}2`, star_rating: 2 },
+    { name: POCs.none, speciality: 'Electrician', contact_primary: `9900000${stamp}3`, star_rating: null },
+  ]);
+
+  await check('the picker lists the best-rated POC first', async () => {
+    const res = await fetch(`${APP}/api/maintenance/pocs`, { headers: authHeaders });
+    const d = await res.json().catch(() => ({}));
+    const ratings = (d.pocs || []).map(p => (p.star_rating ?? -1));
+    if (ratings.length < 4) return false;
+    // Every rating is no smaller than the one after it, and a POC with no
+    // rating is an unknown one, so it goes last.
+    return ratings.every((r, i) => i === 0 || ratings[i - 1] >= r)
+      && ratings[ratings.length - 1] === -1;
+  });
+
   // ---- the completion box asks for the photograph ---------------------------
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1200 } });
@@ -147,13 +172,33 @@ try {
       && body.includes('Audit Log');
   });
 
-  // Moving the job to Completed opens the box that asks for the photograph.
+  // The picker itself, as a person sees it.
+  await page.locator('button:has-text("Assign / Pick POC"), button:has-text("Add another")').first().click();
+  await page.waitForTimeout(1200);
+  await check('the picker shows the best-rated POC first', async () => {
+    const body = await page.content();
+    const four = body.indexOf(POCs.four);
+    const two = body.indexOf(POCs.two);
+    const none = body.indexOf(POCs.none);
+    return four > 0 && two > four && none > two;
+  });
+  await page.locator('button:has-text("Close")').first().click();
+  await page.waitForTimeout(400);
+
+  // Moving the job to Completed opens the final form.
   const stageSelect = page.locator('select:has(option[value="pending_approval"])');
   await stageSelect.selectOption('Completed');
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(1200);
 
   await check('the completion box asks for the status of the asset', async () =>
     (await page.locator('text=Asset Status After Completion').count()) > 0);
+
+  await check('the completion box asks who did the work', async () =>
+    (await page.locator('text=Who did the work?').count()) > 0
+    && (await page.locator('input[type=checkbox]').count()) > 0);
+
+  await check('the completion box asks what the work actually cost', async () =>
+    (await page.locator('text=What the work actually cost').count()) > 0);
 
   await check('the completion box offers the photograph', async () =>
     (await page.locator('text=Photograph of the finished work').count()) > 0
@@ -167,7 +212,13 @@ try {
   const completeRes = await fetch(`${APP}/api/maintenance/jobs/${JOB_ID}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...authHeaders },
-    body: JSON.stringify({ status: 'Completed', asset_status: 'Available' }),
+    body: JSON.stringify({
+      status: 'Completed',
+      asset_status: 'Available',
+      completed_poc_ids: [poc.id],
+      actual_items: [{ name: 'Heater coil', units: 1, cost: 2500 }],
+      actual_cost: 2500,
+    }),
   });
   const completeBody = await completeRes.json().catch(() => ({}));
   await check('completing the job is accepted', async () => completeRes.ok);
@@ -190,6 +241,47 @@ try {
     const { data: rows } = await admin.from('maintenance_audit_logs').select('*').eq('job_id', JOB_ID);
     const row = (rows || []).find(r => r.action === 'completed');
     return !!row && !!row.user_name && row.user_name !== 'Super Admin';
+  });
+
+  await check('the job keeps who did the work', async () => {
+    const { data: job } = await admin.from('maintenance_jobs').select('completed_poc_ids').eq('id', JOB_ID).single();
+    const ids = Array.isArray(job?.completed_poc_ids) ? job.completed_poc_ids : [];
+    return ids.includes(poc.id);
+  });
+
+  await check('the job keeps what the work actually cost', async () => {
+    const { data: job } = await admin.from('maintenance_jobs').select('actual_cost, actual_items').eq('id', JOB_ID).single();
+    const items = Array.isArray(job?.actual_items) ? job.actual_items : [];
+    return Number(job?.actual_cost) === 2500
+      && items.length === 1
+      && items[0].name === 'Heater coil';
+  });
+
+  await check('the answer names the POCs who did the work', async () =>
+    (completeBody?.job?.completed_pocs || []).some(p => p.id === poc.id));
+
+  await check('the history says who completed it and what it cost', async () => {
+    const { data: rows } = await admin.from('maintenance_audit_logs').select('*').eq('job_id', JOB_ID);
+    const row = (rows || []).find(r => r.action === 'completed');
+    if (!row) return false;
+    return row.details.includes(poc.name) && String(row.comment || '').includes('2500');
+  });
+
+  await check('a completed job can have its record put right afterwards', async () => {
+    const res = await fetch(`${APP}/api/maintenance/jobs/${JOB_ID}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({
+        completed_poc_ids: [poc.id],
+        actual_items: [{ name: 'Heater coil', units: 1, cost: 2750 }],
+        actual_cost: 2750,
+      }),
+    });
+    if (!res.ok) return false;
+    const { data: job } = await admin.from('maintenance_jobs').select('actual_cost').eq('id', JOB_ID).single();
+    const { data: rows } = await admin.from('maintenance_audit_logs').select('*').eq('job_id', JOB_ID);
+    return Number(job?.actual_cost) === 2750
+      && (rows || []).some(r => r.action === 'completion_updated');
   });
 
   // ---- the photograph ------------------------------------------------------
@@ -257,6 +349,9 @@ try {
   await admin.from('maintenance_audit_logs').delete().eq('job_id', JOB_ID);
   await admin.from('job_quotes').delete().eq('job_id', JOB_ID);
   await admin.from('maintenance_jobs').delete().eq('id', JOB_ID);
+  // The test POCs go by their name, not only by their id, so a run that dies
+  // halfway still sweeps up what the last run dropped.
+  await admin.from('maintenance_pocs').delete().like('name', 'ZZ Test Star %');
 
   // And the picture goes out of Drive with it.
   if (driveFileId) {

@@ -56,12 +56,19 @@ async function readJob(supabase, id) {
     .single();
   if (jobErr) throw jobErr;
 
-  const [{ data: pocs }, { data: quotes }, { data: logs }] = await Promise.all([
+  const completedIds = Array.isArray(job.completed_poc_ids) ? job.completed_poc_ids.filter(Boolean) : [];
+
+  const [{ data: pocs }, { data: quotes }, { data: logs }, { data: completedPocs }] = await Promise.all([
     job.assigned_poc_id
       ? supabase.from('maintenance_pocs').select('*').eq('id', job.assigned_poc_id).maybeSingle()
       : { data: null },
     supabase.from('job_quotes').select('*').eq('job_id', id),
-    supabase.from('maintenance_audit_logs').select('*').eq('job_id', id)
+    supabase.from('maintenance_audit_logs').select('*').eq('job_id', id),
+    // The POCs who did the work, named — so the page can say who closed it
+    // without looking anybody up itself.
+    completedIds.length
+      ? supabase.from('maintenance_pocs').select('id, name, speciality, contact_primary').in('id', completedIds)
+      : { data: [] },
   ]);
 
   return {
@@ -69,6 +76,7 @@ async function readJob(supabase, id) {
     maintenance_pocs: pocs || null,
     job_quotes: (quotes || []).map(formatQuote),
     maintenance_audit_logs: logs || [],
+    completed_pocs: completedPocs || [],
   };
 }
 
@@ -130,7 +138,16 @@ export async function PATCH(req, { params }) {
   const adminSupabase = serviceClient();
   const body = await req.json();
   // asset_status is a UI-only field: which status the asset gets when the job completes.
-  const { asset_status: assetStatus, ...updates } = body;
+  // The completion record — who did the work, and what it really cost — is
+  // written onto the job, so it is taken out of the free-form changes and
+  // handled on its own below.
+  const {
+    asset_status: assetStatus,
+    completed_poc_ids: completedPocs,
+    actual_items: actualItems,
+    actual_cost: actualCost,
+    ...updates
+  } = body;
 
   // What the job looks like before the change — the audit log is written
   // against this, not against what was asked for.
@@ -145,6 +162,20 @@ export async function PATCH(req, { params }) {
   }
 
   const changes = { ...updates };
+
+  // **The completion record**: who did the work, and what it really cost.
+  //
+  // A completed job is locked, so this is written at the moment the job is
+  // finished — and it can be put right later, because a cost that was
+  // guessed at closing time is often known better the next morning.
+  const completing = changes.status === 'Completed' || before.status === 'Completed';
+  const recordChanged = completing
+    && (completedPocs !== undefined || actualItems !== undefined || actualCost !== undefined);
+  if (completing) {
+    if (completedPocs !== undefined) changes.completed_poc_ids = completedPocs;
+    if (actualItems !== undefined) changes.actual_items = actualItems;
+    if (actualCost !== undefined) changes.actual_cost = actualCost;
+  }
 
   // **Choosing a POC puts the job in Assigned.**
   //
@@ -171,6 +202,16 @@ export async function PATCH(req, { params }) {
   const actor = await currentActor(supabase, token);
   const now = new Date().toISOString();
   const rows = [];
+
+  // The names of the POCs who did the work, for the history to say out loud.
+  let completedNames = [];
+  if (Array.isArray(completedPocs) && completedPocs.length) {
+    const { data: pocRows } = await supabase
+      .from('maintenance_pocs')
+      .select('id, name')
+      .in('id', completedPocs);
+    completedNames = (pocRows || []).map(p => p.name);
+  }
 
   if (pocChanged) {
     const pocId = changes.assigned_poc_id;
@@ -210,25 +251,41 @@ export async function PATCH(req, { params }) {
       Rejected: 'rejected',
       Completed: 'completed',
     }[changes.status] || 'stage_changed';
+    // A job closed with nothing said about who closed it is a job nobody can
+    // ask a question of later.
+    const who = completedNames.length ? ` by ${completedNames.join(' and ')}` : '';
     const details = {
       Approved: 'Maintenance request approved',
       Rejected: changes.rejection_reason
         ? `Rejected — ${changes.rejection_reason}`
         : 'Maintenance request rejected',
-      Completed: 'Job completed',
+      Completed: `Job completed${who}`,
     }[changes.status] || `Stage changed from ${before.status} to ${changes.status}`;
     rows.push({
       job_id: id,
       user_name: actor,
       action,
       details,
-      comment: null,
+      comment: changes.status === 'Completed' && actualCost != null ? `Actual cost ₹${actualCost}` : null,
+      timestamp: now,
+    });
+  } else if (recordChanged) {
+    // The job was already closed and the completion record has been put right.
+    rows.push({
+      job_id: id,
+      user_name: actor,
+      action: 'completion_updated',
+      details: completedNames.length
+        ? `Updated the completion record — completed by ${completedNames.join(' and ')}`
+        : 'Updated the completion record',
+      comment: actualCost != null ? `Actual cost ₹${actualCost}` : null,
       timestamp: now,
     });
   }
 
   const otherFields = Object.keys(changes).filter(
-    field => !['status', 'assigned_poc_id', 'rejection_reason'].includes(field)
+    field => !['status', 'assigned_poc_id', 'rejection_reason',
+      'completed_poc_ids', 'actual_items', 'actual_cost'].includes(field)
       && String(changes[field] ?? '') !== String(before[field] ?? ''),
   );
   if (otherFields.length) {
@@ -257,7 +314,8 @@ export async function PATCH(req, { params }) {
     }
   }
 
-  if (changes.status === 'Approved' || changes.status === 'Rejected' || changes.status === 'Completed') {
+  if (changes.status === 'Approved' || changes.status === 'Rejected'
+    || changes.status === 'Completed' || before.status === 'Completed') {
     try {
       const { data: jobData } = await adminSupabase.from('maintenance_jobs').select('asset_serial').eq('id', id).single();
       if (jobData && jobData.asset_serial) {
@@ -286,6 +344,14 @@ export async function PATCH(req, { params }) {
             await adminSupabase
               .from('assets')
               .update({ status: assetStatus || assetRow.pre_maintenance_status || 'Available', pre_maintenance_status: null })
+              .eq('asset_number', jobData.asset_serial);
+          } else if (before.status === 'Completed' && assetStatus) {
+            // A completed job being put right: the asset's status only moves
+            // if the person says so — a record being corrected must not
+            // quietly put the asset back on the shelf.
+            await adminSupabase
+              .from('assets')
+              .update({ status: assetStatus, pre_maintenance_status: null })
               .eq('asset_number', jobData.asset_serial);
           }
         }

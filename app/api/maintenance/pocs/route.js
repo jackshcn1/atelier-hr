@@ -8,7 +8,16 @@ export async function GET(req) {
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false }
   });
-  let query = supabase.from('maintenance_pocs').select('*').order('name');
+  // **The best-rated first.** Choosing between ten electricians is a choice
+  // about who is worth calling, so the list answers it in that order. A POC
+  // with no rating is not the worst one on earth — it is an unknown one — so
+  // it goes last rather than first, which is where Postgres would otherwise
+  // put it.
+  let query = supabase
+    .from('maintenance_pocs')
+    .select('*')
+    .order('star_rating', { ascending: false, nullsFirst: false })
+    .order('name', { ascending: true });
   if (speciality) query = query.eq('speciality', speciality);
   if (search) query = query.or(`name.ilike.%${search}%,contact_primary.ilike.%${search}%,contact_alternate.ilike.%${search}%`);
   if (contact) query = query.eq('contact_primary', contact);

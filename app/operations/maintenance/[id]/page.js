@@ -4,6 +4,46 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '../../../../lib/supabaseClient';
 
+/**
+ * The line items of an estimate, or of what the work actually cost — the same
+ * widget in both places, so the two cannot drift apart.
+ */
+function LineItemsEditor({ lines, onChange }) {
+  const update = (i, k, v) => {
+    const copy = [...lines];
+    copy[i][k] = v;
+    onChange(copy);
+  };
+  const total = lines.reduce((s, l) => s + (Number(l.units || 0) * Number(l.cost || 0)), 0);
+
+  return (
+    <div>
+      <div className="grid grid-cols-[30px_1fr_80px_90px_90px] gap-2 mb-1 text-xs text-[#6b635c] font-medium">
+        <span />
+        <span>Item</span>
+        <span className="text-center">Unit</span>
+        <span className="text-center">Cost</span>
+        <span className="text-center">Total</span>
+      </div>
+      {lines.map((line, idx) => (
+        <div key={idx} className="grid grid-cols-[30px_1fr_80px_90px_90px] gap-2 mb-2 items-center text-xs">
+          <button type="button" onClick={() => onChange(lines.filter((_, i) => i !== idx))} title="Delete item" className="text-gray-400 hover:text-red-600 flex justify-center">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12"/><path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+          </button>
+          <input className="field text-xs" placeholder="Item name" value={line.name} onChange={e => update(idx, 'name', e.target.value)} />
+          <input className="field text-xs" placeholder="Units" type="number" value={line.units} onChange={e => update(idx, 'units', e.target.value)} />
+          <input className="field text-xs" placeholder="Cost/unit" type="number" value={line.cost} onChange={e => update(idx, 'cost', e.target.value)} />
+          <div className="bg-[#f6f4f2] px-2 py-1.5 rounded text-center font-medium text-xs">
+            {Number(line.units || 0) * Number(line.cost || 0)}
+          </div>
+        </div>
+      ))}
+      <button type="button" onClick={() => onChange([...lines, { name: '', units: 1, cost: 0 }])} className="btn-secondary text-xs px-2 py-1 mb-3">+ Add item</button>
+      <div className="text-sm font-medium mb-3">Auto Total: {total}</div>
+    </div>
+  );
+}
+
 export default function MaintenanceJobDetailPage() {
   const params = useParams();
   const jobId = params?.id || 'MNT-103';
@@ -33,11 +73,18 @@ export default function MaintenanceJobDetailPage() {
   }
   // Sort by timestamp so audit order is preserved regardless of push/unshift
   auditEntries.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+  // What the work actually cost, as the line items that made it up.
+  const actualItems = Array.isArray(job?.actual_items) ? job.actual_items : [];
   const [rejectionReason, setRejectionReason] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({ service_type: '', comments: '', priority: 'normal' });
   const [showCompletedPicker, setShowCompletedPicker] = useState(false);
   const [completedStatus, setCompletedStatus] = useState('Available');
+  // The final form: who did the work, and what it really cost.
+  const [actualLines, setActualLines] = useState([{ name: '', units: 1, cost: 0 }]);
+  const [completedPocs, setCompletedPocs] = useState([]);
+  const [completionMode, setCompletionMode] = useState('complete');
+  const [completionSearch, setCompletionSearch] = useState('');
   // The photograph of the finished work, chosen in the completion box.
   const [jobPhoto, setJobPhoto] = useState(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -291,20 +338,73 @@ export default function MaintenanceJobDetailPage() {
     }
   };
 
+  /** The estimate that was approved — the one the actuals are compared with. */
+  const approvedQuote = () => (job?.job_quotes || []).find(q => q.status === 'approved' || q.is_approved);
+
+  /**
+   * The final form, when a job is being closed — or put right afterwards.
+   *
+   * It starts from what is already known: the POCs on the job are ticked, and
+   * the actuals begin as the approved estimate, so the owner edits the
+   * numbers that changed instead of typing the list out again. A job that is
+   * already closed opens on what was recorded, not on the estimate.
+   */
+  const openCompletionForm = (mode = 'complete') => {
+    setCompletionMode(mode);
+
+    const ids = [];
+    if (job?.maintenance_pocs?.id) ids.push(job.maintenance_pocs.id);
+    for (const q of job?.job_quotes || []) {
+      if (q.poc_id && !ids.includes(q.poc_id)) ids.push(q.poc_id);
+    }
+    if (mode === 'edit' && Array.isArray(job?.completed_poc_ids)) {
+      for (const id of job.completed_poc_ids) {
+        if (id && !ids.includes(id)) ids.push(id);
+      }
+    }
+    setCompletedPocs(ids);
+
+    const recorded = Array.isArray(job?.actual_items) ? job.actual_items : [];
+    const fromEstimate = (approvedQuote()?.line_items || []).map(l => ({ name: l.name, units: l.units, cost: l.cost }));
+    const lines = mode === 'edit' && recorded.length
+      ? recorded.map(l => ({ name: l.name, units: l.units, cost: l.cost }))
+      : fromEstimate;
+    setActualLines(lines.length ? lines : [{ name: '', units: 1, cost: 0 }]);
+
+    setCompletionSearch('');
+    loadPOCs('', 'All');
+    setShowCompletedPicker(true);
+  };
+
   const confirmComplete = async () => {
     setShowCompletedPicker(false);
-    if (!pendingStageChange) return;
+    if (!pendingStageChange && completionMode !== 'edit') return;
     setLoading(true);
     try {
       const supabase = createClient();
       const { data: { session } } = await supabase.auth.getSession();
+
+      // What the work actually cost — the line items, and their total.
+      const hasActuals = actualLines.some(l => String(l.name || '').trim());
+      const actualTotal = actualLines.reduce((s, l) => s + (Number(l.units || 0) * Number(l.cost || 0)), 0);
+
+      const payload = {
+        completed_poc_ids: completedPocs,
+        actual_items: hasActuals ? actualLines : [],
+        actual_cost: hasActuals ? actualTotal : null,
+      };
+      if (completionMode === 'complete') {
+        payload.status = pendingStageChange;
+        payload.asset_status = completedStatus;
+      }
+
       const res = await fetch(`/api/maintenance/jobs/${jobId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': session ? `Bearer ${session.access_token}` : ''
         },
-        body: JSON.stringify({ status: pendingStageChange, asset_status: completedStatus })
+        body: JSON.stringify(payload)
       });
       if (!res.ok) throw new Error('Failed to complete job');
       const d = await res.json();
@@ -316,6 +416,7 @@ export default function MaintenanceJobDetailPage() {
       // still be given its picture, and a failed picture never undoes the
       // completion.
       if (jobPhoto) await uploadPhoto(jobPhoto);
+      await refreshJob();
     } catch (err) {
       alert(err.message);
     } finally {
@@ -326,9 +427,10 @@ export default function MaintenanceJobDetailPage() {
   const handleStageChange = async (newStage) => {
     const oldStatus = job.status;
     if (newStage === 'Completed') {
-      // Completing a job asks the user which status the asset should carry.
+      // Completing a job opens the final form: the status of the asset, who
+      // did the work, what it really cost, and a photograph of it.
       setPendingStageChange(newStage);
-      setShowCompletedPicker(true);
+      openCompletionForm('complete');
       return;
     }
     setJob(prev => ({ ...prev, status: newStage }));
@@ -466,10 +568,6 @@ export default function MaintenanceJobDetailPage() {
       }
     });
   }, [jobId]);
-
-  const addLine = () => setEstLines([...estLines, {name:'',units:1,cost:0}]);
-  const removeLine = (i) => setEstLines(estLines.filter((_,idx)=>idx!==i));
-  const updateLine = (i, k, v) => { const copy=[...estLines]; copy[i][k]=v; setEstLines(copy); };
 
   const openNewEstimateModal = () => {
     setEditingEstimate(null);
@@ -612,26 +710,87 @@ export default function MaintenanceJobDetailPage() {
           </div>
         )}
 
-        {/* Completed Status Picker */}
+        {/* The final form — closing a job, or putting the record right afterwards. */}
         {showCompletedPicker && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-            <div className="bg-white rounded-card shadow-2xl max-w-md mx-4 p-6 border border-[#ebe8e4]">
-              <h3 className="font-serif text-xl mb-2">Complete Maintenance Job</h3>
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+            <div className="bg-white rounded-card shadow-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-6 border border-[#ebe8e4]">
+              <h3 className="font-serif text-xl mb-2">
+                {completionMode === 'complete' ? 'Complete Maintenance Job' : 'The completion record'}
+              </h3>
               <p className="text-xs text-[#6b635c] mb-4">
-                Job {job.id} for asset {job.asset_serial}. Choose the status the asset should carry once the job is completed.
+                {completionMode === 'complete'
+                  ? `Job ${job.id} for asset ${job.asset_serial}. Choose the status the asset should carry once the job is completed, say who did the work, and write down what it really cost.`
+                  : `Job ${job.id} is closed. Put right who did the work and what it really came to — the change is recorded.`}
               </p>
-              <label className="block">
-                <span className="text-xs font-medium text-[#6b635c] mb-1 block">Asset Status After Completion</span>
-                <select
-                  className="field text-sm w-full bg-white"
-                  value={completedStatus}
-                  onChange={e => setCompletedStatus(e.target.value)}
-                  autoFocus
-                >
-                  {ASSET_STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
-                </select>
-              </label>
-              <label className="block mt-4">
+
+              {completionMode === 'complete' && (
+                <label className="block">
+                  <span className="text-xs font-medium text-[#6b635c] mb-1 block">Asset Status After Completion</span>
+                  <select
+                    className="field text-sm w-full bg-white"
+                    value={completedStatus}
+                    onChange={e => setCompletedStatus(e.target.value)}
+                    autoFocus
+                  >
+                    {ASSET_STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </label>
+              )}
+
+              {/* Who did the work */}
+              <div className="mt-5">
+                <div className="text-xs font-medium text-[#6b635c] mb-1">Who did the work?</div>
+                <p className="text-[11px] text-[#6b635c] mb-2">
+                  Tick everyone who worked on it. The POCs on this job are ticked already — untick the ones who did not.
+                </p>
+                <input
+                  className="field text-xs w-full mb-2"
+                  placeholder="Search the directory"
+                  value={completionSearch}
+                  onChange={e => { setCompletionSearch(e.target.value); loadPOCs(e.target.value, 'All'); }}
+                />
+                <div className="border border-[#ebe8e4] rounded max-h-40 overflow-y-auto">
+                  {pocLoading ? (
+                    <div className="text-xs text-[#6b635c] p-3">Loading POCs...</div>
+                  ) : pocs.length === 0 ? (
+                    <div className="text-xs text-[#6b635c] p-3">No matching POCs.</div>
+                  ) : pocs.map(p => (
+                    <label key={p.id} className="flex items-center gap-3 px-3 py-2 border-b border-[#ebe8e4] last:border-0 cursor-pointer hover:bg-[#f6f4f2]">
+                      <input
+                        type="checkbox"
+                        checked={completedPocs.includes(p.id)}
+                        onChange={e => setCompletedPocs(
+                          e.target.checked ? [...completedPocs, p.id] : completedPocs.filter(id => id !== p.id)
+                        )}
+                      />
+                      <span className="text-sm font-medium">{p.name}</span>
+                      <span className="text-xs text-[#6b635c]">{p.speciality}</span>
+                      <span className="text-xs text-[#6b635c]">{p.contact_primary || ''}</span>
+                      <span className="text-amber-500 text-xs ml-auto">
+                        {'★'.repeat(p.star_rating ?? 5)}{'☆'.repeat(Math.max(0, 5 - (p.star_rating ?? 5)))}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* What the work actually cost */}
+              <div className="mt-5">
+                <div className="text-xs font-medium text-[#6b635c] mb-1">What the work actually cost</div>
+                {approvedQuote() ? (
+                  <p className="text-[11px] text-[#6b635c] mb-2">
+                    The approved estimate was ₹{approvedQuote().cost}. The list below starts as that estimate —
+                    change what was really spent.
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-[#6b635c] mb-2">
+                    No approved estimate on this job — type what the work actually came to.
+                  </p>
+                )}
+                <LineItemsEditor lines={actualLines} onChange={setActualLines} />
+              </div>
+
+              <label className="block mt-2">
                 <span className="text-xs font-medium text-[#6b635c] mb-1 block">Photograph of the finished work (optional)</span>
                 <input
                   type="file"
@@ -644,8 +803,11 @@ export default function MaintenanceJobDetailPage() {
                   &ldquo;Atelier - Maintenance job photos&rdquo; folder.
                 </span>
               </label>
+
               <div className="flex gap-3 mt-5">
-                <button onClick={confirmComplete} className="btn-primary text-sm px-4 py-2">Complete Job</button>
+                <button onClick={confirmComplete} disabled={photoBusy} className="btn-primary text-sm px-4 py-2">
+                  {completionMode === 'complete' ? 'Complete Job' : 'Save the record'}
+                </button>
                 <button onClick={() => { setShowCompletedPicker(false); setPendingStageChange(null); }} className="btn-secondary text-sm px-4 py-2">Cancel</button>
               </div>
             </div>
@@ -872,28 +1034,7 @@ export default function MaintenanceJobDetailPage() {
                 <h3 className="font-serif text-xl mb-2">New Estimate</h3>
                 <label className="block mb-2 text-xs font-medium text-[#6b635c]">Date <input type="date" className="field text-sm w-full mt-0.5" value={estDate} onChange={e=>setEstDate(e.target.value)} /></label>
                 <label className="block mb-2 text-xs font-medium text-[#6b635c]">POC <select className="field text-sm w-full mt-0.5 bg-white" value={estPoc} onChange={e=>setEstPoc(e.target.value)}><option value="">Select assigned POC</option>{(job.maintenance_pocs ? [job.maintenance_pocs] : []).map(p=> <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-                <div className="grid grid-cols-[30px_1fr_80px_90px_90px] gap-2 mb-1 text-xs text-[#6b635c] font-medium">
-                  <span></span>
-                  <span>Item</span>
-                  <span className="text-center">Unit</span>
-                  <span className="text-center">Cost</span>
-                  <span className="text-center">Total</span>
-                </div>
-                {estLines.map((line, idx) => (
-                  <div key={idx} className="grid grid-cols-[30px_1fr_80px_90px_90px] gap-2 mb-2 items-center text-xs">
-                    <button onClick={()=>removeLine(idx)} title="Delete item" className="text-gray-400 hover:text-red-600 flex justify-center">
-                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12"/><path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
-                    </button>
-                    <input className="field text-xs" placeholder="Item name" value={line.name} onChange={e=>updateLine(idx,'name',e.target.value)} />
-                    <input className="field text-xs" placeholder="Units" type="number" value={line.units} onChange={e=>updateLine(idx,'units',e.target.value)} />
-                    <input className="field text-xs" placeholder="Cost/unit" type="number" value={line.cost} onChange={e=>updateLine(idx,'cost',e.target.value)} />
-                    <div className="bg-[#f6f4f2] px-2 py-1.5 rounded text-center font-medium text-xs">
-                      {Number(line.units||0)*Number(line.cost||0)}
-                    </div>
-                  </div>
-                ))}
-                <button onClick={addLine} className="btn-secondary text-xs px-2 py-1 mb-3">+ Add item</button>
-                <div className="text-sm font-medium mb-3">Auto Total: {estLines.reduce((s,l)=>s+(Number(l.units||0)*Number(l.cost||0)),0)}</div>
+                <LineItemsEditor lines={estLines} onChange={setEstLines} />
                 <div className="flex gap-2">
                   <button onClick={saveEstimate} className="btn-primary text-sm px-4 py-2">Save Estimate</button>
                   <button onClick={()=>setShowEstimateModal(false)} className="btn-secondary text-sm px-4 py-2">Cancel</button>
@@ -904,25 +1045,85 @@ export default function MaintenanceJobDetailPage() {
 
           {/* Completion Report */}
           <section className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
-            <h2 className="font-serif text-xl mb-4">Completion Report</h2>
-            {job.completion_image ? (
-              <div>
-                {photoBroken ? (
-                  <p className="text-xs text-[#6b635c]">
-                    The photograph is on the books, but it could not be shown just now. Open it in Drive below.
-                  </p>
+            <div className="flex items-center justify-between mb-4 gap-3">
+              <h2 className="font-serif text-xl">Completion Report</h2>
+              {job.status === 'Completed' && (
+                <button onClick={() => openCompletionForm('edit')} className="btn-secondary text-xs px-3 py-1">Put the record right</button>
+              )}
+            </div>
+
+            {job.status !== 'Completed' ? (
+              <p className="text-xs text-[#6b635c]">Not completed yet — editable until status reaches Completed.</p>
+            ) : (
+              <div className="space-y-4">
+                {/* Who did the work */}
+                <div className="text-sm">
+                  <strong className="text-[#6b635c]">Completed by:</strong>{' '}
+                  {(job.completed_pocs || []).length
+                    ? job.completed_pocs.map(p => p.name).join(', ')
+                    : <span className="text-gray-400 italic">Not recorded</span>}
+                </div>
+
+                {/* What it really cost */}
+                <div>
+                  <div className="text-sm mb-2">
+                    <strong className="text-[#6b635c]">Actual cost:</strong>{' '}
+                    {job.actual_cost != null
+                      ? <span>₹{job.actual_cost}</span>
+                      : <span className="text-gray-400 italic">Not recorded</span>}
+                    {approvedQuote() && (
+                      <span className="text-xs text-[#6b635c]"> · approved estimate ₹{approvedQuote().cost}</span>
+                    )}
+                  </div>
+                  {actualItems.length > 0 ? (
+                    <div className="text-xs">
+                      {actualItems.map((item, i) => (
+                        <div key={i} className="flex justify-between items-center py-1 border-b border-[#ebe8e4] last:border-0">
+                          <span className="font-medium">{item.name}</span>
+                          <div className="flex gap-4">
+                            <span>{item.units} <span className="text-gray-400">unit</span></span>
+                            <span>{item.cost} <span className="text-gray-400">/unit</span></span>
+                            <span className="font-semibold text-right w-16">{Number(item.units || 0) * Number(item.cost || 0)}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-gray-400 italic">No actuals recorded.</p>
+                  )}
+                </div>
+
+                {/* The photograph of the finished work */}
+                {job.completion_image ? (
+                  <div>
+                    {photoBroken ? (
+                      <p className="text-xs text-[#6b635c]">
+                        The photograph is on the books, but it could not be shown just now. Open it in Drive below.
+                      </p>
+                    ) : (
+                      <img
+                        src={`/api/maintenance/jobs/${job.id}/photo`}
+                        alt="The finished work"
+                        className="rounded border border-[#ebe8e4] max-h-96 w-auto"
+                        onError={() => setPhotoBroken(true)}
+                      />
+                    )}
+                    <div className="flex items-center gap-3 mt-3 flex-wrap">
+                      <a href={job.completion_image} target="_blank" rel="noreferrer" className="text-xs text-[#8b6f4e] underline">Open in Google Drive</a>
+                      <label className="btn-secondary text-xs px-3 py-1 cursor-pointer">
+                        {photoBusy ? 'Saving...' : 'Replace the photograph'}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="hidden"
+                          onChange={e => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); }}
+                        />
+                      </label>
+                    </div>
+                  </div>
                 ) : (
-                  <img
-                    src={`/api/maintenance/jobs/${job.id}/photo`}
-                    alt="The finished work"
-                    className="rounded border border-[#ebe8e4] max-h-96 w-auto"
-                    onError={() => setPhotoBroken(true)}
-                  />
-                )}
-                <div className="flex items-center gap-3 mt-3 flex-wrap">
-                  <a href={job.completion_image} target="_blank" rel="noreferrer" className="text-xs text-[#8b6f4e] underline">Open in Google Drive</a>
-                  <label className="btn-secondary text-xs px-3 py-1 cursor-pointer">
-                    {photoBusy ? 'Saving...' : 'Replace the photograph'}
+                  <label className="btn-secondary text-xs px-3 py-1 cursor-pointer inline-block">
+                    {photoBusy ? 'Saving...' : 'Add a photograph'}
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
@@ -930,23 +1131,8 @@ export default function MaintenanceJobDetailPage() {
                       onChange={e => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); }}
                     />
                   </label>
-                </div>
+                )}
               </div>
-            ) : job.status === 'Completed' ? (
-              <div className="flex items-center gap-3 flex-wrap">
-                <p className="text-xs text-[#6b635c]">No photograph of the finished work yet.</p>
-                <label className="btn-secondary text-xs px-3 py-1 cursor-pointer">
-                  {photoBusy ? 'Saving...' : 'Add a photograph'}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="hidden"
-                    onChange={e => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); }}
-                  />
-                </label>
-              </div>
-            ) : (
-              <p className="text-xs text-[#6b635c]">Not completed yet — editable until status reaches Completed.</p>
             )}
           </section>
 
