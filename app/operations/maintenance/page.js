@@ -2,6 +2,18 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { createClient } from '../../../lib/supabaseClient';
+import MultiSelect from '../../components/MultiSelect';
+
+const STATUSES = [
+  'pending_approval',
+  'Approved',
+  'Assigned',
+  'Awaiting POC',
+  'In Repair',
+  'Awaiting Quote',
+  'Completed',
+  'Rejected',
+];
 
 export default function MaintenancePage() {
   const statusColors = {
@@ -21,7 +33,8 @@ export default function MaintenancePage() {
   const [sortBy, setSortBy] = useState('date');
   const [requestFilter, setRequestFilter] = useState('All');
   const [serviceFilter, setServiceFilter] = useState('All');
-  const [statusFilter, setStatusFilter] = useState('All');
+  // More than one status can be picked: "the open ones" is two answers, not one.
+  const [statusFilters, setStatusFilters] = useState([]);
   const [completionFilter, setCompletionFilter] = useState('All');
   const [dateRange, setDateRange] = useState('All');
   const [customDays, setCustomDays] = useState(7);
@@ -60,7 +73,7 @@ export default function MaintenancePage() {
     .filter(j => {
       if (!filterByDateRange(j)) return false;
       if (serviceFilter !== 'All' && j.service_type !== serviceFilter) return false;
-      if (statusFilter !== 'All' && j.status !== statusFilter) return false;
+      if (statusFilters.length && !statusFilters.includes(j.status)) return false;
       if (completionFilter !== 'All') {
         const hasCompletion = !!j.completion_type && j.completion_type.trim() !== '';
         if (completionFilter === 'Completed' && !hasCompletion) return false;
@@ -131,18 +144,13 @@ export default function MaintenancePage() {
                 </select>
             </div>
             <div>
-                <span className="text-xs font-medium text-[#6b635c] mb-1 block">Status:</span>
-                <select className="field text-sm bg-white" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-                    <option value="All">All</option>
-                    <option value="pending_approval">Pending approval</option>
-                    <option value="Approved">Approved</option>
-                    <option value="Assigned">Assigned</option>
-                    <option value="Awaiting POC">Awaiting POC</option>
-                    <option value="In Repair">In Repair</option>
-                    <option value="Awaiting Quote">Awaiting Quote</option>
-                    <option value="Completed">Completed</option>
-                    <option value="Rejected">Rejected</option>
-                </select>
+                <MultiSelect
+                  label="Status"
+                  emptyLabel="All"
+                  options={STATUSES.map(s => ({ value: s, label: statusLabel(s) }))}
+                  value={statusFilters}
+                  onChange={setStatusFilters}
+                />
             </div>
             <div>
                 <span className="text-xs font-medium text-[#6b635c] mb-1 block">Completion:</span>

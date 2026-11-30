@@ -264,18 +264,8 @@ export default function AssetDetailPage({ params }) {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('Sign in to raise a maintenance request.');
 
-      // The job says who raised it — the person's name, not a phrase about
-      // where they raised it from.
-      let requestedBy = session.user?.email || 'Someone';
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('display_name, email')
-        .eq('id', session.user?.id)
-        .maybeSingle();
-      if (profile?.display_name || profile?.email) {
-        requestedBy = profile.display_name || profile.email;
-      }
-
+      // The job says who raised it — the server reads the person from the
+      // session, so the page does not have to, and cannot get it wrong.
       const res = await fetch('/api/maintenance/jobs', {
         method: 'POST',
         headers: {
@@ -289,7 +279,6 @@ export default function AssetDetailPage({ params }) {
           issues: maintenanceForm.issues,
           priority: maintenanceForm.priority,
           comments: maintenanceForm.comments,
-          requested_by: requestedBy,
           status: 'pending_approval',
         }),
       });

@@ -29,7 +29,8 @@
     "test:assets": "node tests/assets-verify.mjs",
     "test:assets-page": "node tests/assets-page-verify.mjs",
     "test:maintenance-poc": "node tests/maintenance-poc-verify.mjs",
-    "test:maintenance-complete": "node tests/maintenance-complete-verify.mjs"
+    "test:maintenance-complete": "node tests/maintenance-complete-verify.mjs",
+    "test:maintenance-list": "node tests/maintenance-list-verify.mjs"
   },
   "dependencies": {
     "@sparticuz/chromium": "^153.0.0",

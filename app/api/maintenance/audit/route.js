@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
+import { currentActor } from '../../../../lib/actor.js';
 
 export async function POST(req) {
   try {
@@ -13,12 +14,18 @@ export async function POST(req) {
         auth: { persistSession: false }
     });
 
-    const { job_id, user_name, action, details, comment } = await req.json();
+    const { job_id, action, details, comment } = await req.json();
+
+    // **Who did it is the person behind the token**, the same way every other
+    // change in the app is recorded. A page that names somebody else is not
+    // taken at its word — a record of what happened has to say who did it.
+    const actor = await currentActor(supabase, token);
+
     const { data, error } = await supabase
       .from('maintenance_audit_logs')
       .insert({
         job_id,
-        user_name,
+        user_name: actor,
         action,
         details,
         comment,
