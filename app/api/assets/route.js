@@ -35,6 +35,7 @@ const EDITABLE = [
   'warranty_months', 'warranty_till', 'extended_warranty',
   'extended_warranty_months', 'warranty_contact', 'vendor_id',
   'assigned_employee_id', 'notes', 'is_new', 'last_maintenance_date',
+  'maintenance_cadence', 'maintenance_task', 'maintenance_since',
 ];
 
 /** How a field is read when it is written into the change history. */
@@ -60,6 +61,9 @@ const FIELD_LABELS = {
   notes: 'Notes',
   is_new: 'New or used',
   last_maintenance_date: 'Last serviced on',
+  maintenance_cadence: 'Service schedule',
+  maintenance_task: 'What the service is',
+  maintenance_since: 'The day the schedule runs from',
 };
 
 /** A client that acts as the signed-in person, so the database's own rules apply. */
@@ -279,6 +283,13 @@ export async function POST(req) {
         assigned_employee_id: entry.assigned_employee_id || null,
         notes: entry.notes || null,
         is_new: entry.is_new === undefined ? true : !!entry.is_new,
+        // The service schedule, when the asset has one. The cycle runs from
+        // today, so it is due a cadence from now and not from years ago.
+        maintenance_cadence: entry.maintenance_cadence || null,
+        maintenance_task: entry.maintenance_task || null,
+        maintenance_since: entry.maintenance_cadence
+          ? (entry.maintenance_since || new Date().toISOString().slice(0, 10))
+          : null,
         created_at: new Date().toISOString(),
       });
     }
@@ -355,6 +366,26 @@ export async function PATCH(req) {
   // back where it was when the repair is finished.
   if (changes.status && changes.status !== 'Maintenance') {
     changes.pre_maintenance_status = current.status === 'Maintenance' ? current.pre_maintenance_status : current.status;
+  }
+
+  // **A schedule that is being set starts running from the last service.**
+  //
+  // The next service is a cadence after the day the cycle runs from. An
+  // asset bought years ago and given a schedule today is due a cadence from
+  // today — not from the day it was bought, which would put it on the
+  // calendar as overdue before anybody had a chance to do anything about it.
+  // If the books already say when it was last serviced, the cycle runs from
+  // that day, so the date is honest rather than merely safe.
+  if (changes.maintenance_cadence) {
+    const anchor = current.maintenance_since
+      || current.last_maintenance_date
+      || new Date().toISOString().slice(0, 10);
+    if (String(current.maintenance_since ?? '') !== String(anchor)) {
+      changes.maintenance_since = anchor;
+    }
+  } else if (changes.maintenance_cadence === null && current.maintenance_since) {
+    // No schedule, so no day for it to run from.
+    changes.maintenance_since = null;
   }
 
   changes.updated_at = new Date().toISOString();

@@ -21,6 +21,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '../../../../lib/supabaseClient';
 import { CONDITIONS, STATUSES, STATUS_TONE, warrantyTill } from '../../../../lib/assets.js';
+import { CADENCES, nextServiceDue } from '../../../../lib/calendar.js';
 
 const EMPTY_FORM = {
   name: '',
@@ -42,6 +43,8 @@ const EMPTY_FORM = {
   vendor_id: '',
   invoice_url: '',
   notes: '',
+  maintenance_cadence: '',
+  maintenance_task: '',
 };
 
 const ISSUE_KEYS = [
@@ -127,6 +130,8 @@ export default function AssetDetailPage({ params }) {
         vendor_id: a.vendor_id ? String(a.vendor_id) : '',
         invoice_url: a.invoice_url || '',
         notes: a.notes || '',
+        maintenance_cadence: a.maintenance_cadence || '',
+        maintenance_task: a.maintenance_task || '',
       };
       setForm(next);
       setOriginal(next);
@@ -156,6 +161,20 @@ export default function AssetDetailPage({ params }) {
     [form.purchase_date, form.warranty_months],
   );
 
+  /**
+   * When this asset is next due a service.
+   *
+   * The same working-out the calendar does, so the asset's own page and the
+   * calendar can never disagree about the date.
+   */
+  const nextService = useMemo(() => {
+    if (!form.maintenance_cadence) return null;
+    return nextServiceDue({
+      maintenance_cadence: form.maintenance_cadence,
+      maintenance_since: asset?.maintenance_since || null,
+    });
+  }, [form.maintenance_cadence, asset?.maintenance_since]);
+
   /** What the person changed, said the way a person would say it. */
   const describeChange = (field, from, to) => {
     const labels = {
@@ -166,6 +185,7 @@ export default function AssetDetailPage({ params }) {
       extended_warranty: 'Extended warranty', extended_warranty_months: 'Extended warranty period',
       warranty_contact: 'Warranty contact', vendor_id: 'Vendor', invoice_url: 'Invoice',
       notes: 'Notes',
+      maintenance_cadence: 'Service schedule', maintenance_task: 'Service work',
     };
     const label = labels[field] || field;
     const value = (v) => {
@@ -232,6 +252,8 @@ export default function AssetDetailPage({ params }) {
         vendor_id: form.vendor_id || null,
         invoice_url: form.invoice_url || null,
         notes: form.notes,
+        maintenance_cadence: form.maintenance_cadence || null,
+        maintenance_task: form.maintenance_task || null,
         note: comment || null,
       };
 
@@ -479,6 +501,47 @@ export default function AssetDetailPage({ params }) {
                 <span className="field-label">Invoice link</span>
                 <input name="invoice_url" value={form.invoice_url} onChange={e => setField('invoice_url', e.target.value)} className="field text-sm" placeholder="https://…" />
               </label>
+
+              {/* ---- the service schedule ---- */}
+              <div className="md:col-span-3 border-t border-rule-soft pt-4">
+                <h3 className="font-serif text-base">Service schedule</h3>
+                <p className="text-xs text-ink-muted">
+                  Give this thing a service rhythm and it comes up on the Calendar on its own,
+                  where the job can be scheduled from. Leave it empty if it is not serviced on a schedule.
+                </p>
+              </div>
+              <label className="block">
+                <span className="field-label">How often is it serviced?</span>
+                <select
+                  name="maintenance_cadence"
+                  value={form.maintenance_cadence}
+                  onChange={e => setField('maintenance_cadence', e.target.value)}
+                  className="field text-sm bg-white"
+                >
+                  <option value="">Not on a schedule</option>
+                  {CADENCES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                </select>
+              </label>
+              <label className="block">
+                <span className="field-label">What is done</span>
+                <input
+                  name="maintenance_task"
+                  value={form.maintenance_task}
+                  onChange={e => setField('maintenance_task', e.target.value)}
+                  className="field text-sm"
+                  placeholder="Cleaning, filter change, gas check…"
+                />
+              </label>
+              <label className="block">
+                <span className="field-label">Next service due</span>
+                <input className="field text-sm bg-page text-ink-muted" disabled value={nextService || '—'} />
+                <span className="text-xs text-ink-muted mt-1 block">
+                  {form.maintenance_cadence
+                    ? 'Counted from the last time it was serviced'
+                    : 'Set a schedule above and this appears'}
+                </span>
+              </label>
+
               <label className="block md:col-span-3">
                 <span className="field-label">Notes</span>
                 <textarea name="notes" value={form.notes} rows={3} onChange={e => setField('notes', e.target.value)} className="field text-sm w-full" placeholder="Anything worth knowing about this thing…" />

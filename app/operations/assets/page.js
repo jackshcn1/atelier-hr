@@ -27,6 +27,7 @@ import {
   groupByCategory,
   assetFigures,
 } from '../../../lib/assets.js';
+import { CADENCES } from '../../../lib/calendar.js';
 
 const EMPTY_FORM = {
   category_id: '',
@@ -44,6 +45,8 @@ const EMPTY_FORM = {
   warranty_months: '12',
   vendor_id: '',
   notes: '',
+  maintenance_cadence: '',
+  maintenance_task: '',
 };
 
 export default function AssetsPage() {
@@ -164,6 +167,10 @@ export default function AssetsPage() {
         warranty_months: Number(form.warranty_months) || 0,
         vendor_id: form.vendor_id || null,
         notes: form.notes || null,
+        // The service schedule. Most things have none, and that is fine —
+        // only the equipment that needs looking after gets one.
+        maintenance_cadence: form.maintenance_cadence || null,
+        maintenance_task: form.maintenance_task || null,
       };
 
       const res = await fetch('/api/assets', {
@@ -409,6 +416,28 @@ export default function AssetsPage() {
               <div className="mb-4">
                 <label className="field-label" htmlFor="asset-notes">Notes</label>
                 <textarea className="field text-sm" rows={2} id="asset-notes" value={form.notes} onChange={e => setField('notes', e.target.value)} />
+              </div>
+
+              {/* The service schedule — how often this thing is looked after. */}
+              <div className="border-t border-[#ebe8e4] pt-4 mb-4">
+                <div className="text-xs font-medium text-[#6b635c] mb-1">Service schedule</div>
+                <p className="text-[11px] text-[#6b635c] mb-3">
+                  Most things need none. The ones that do — an AC that is serviced twice a year, a
+                  gas burner that is cleaned every three months — come round on the calendar.
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="field-label" htmlFor="asset-cadence">How often</label>
+                    <select className="field text-sm bg-white" id="asset-cadence" value={form.maintenance_cadence} onChange={e => setField('maintenance_cadence', e.target.value)}>
+                      <option value="">No scheduled service</option>
+                      {CADENCES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="field-label" htmlFor="asset-task">What is done</label>
+                    <input className="field text-sm" id="asset-task" placeholder="Cleaning, servicing…" value={form.maintenance_task} onChange={e => setField('maintenance_task', e.target.value)} />
+                  </div>
+                </div>
               </div>
 
               <button type="submit" disabled={saving} className="btn-primary text-sm px-4 py-2">

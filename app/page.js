@@ -48,6 +48,13 @@ export default function Home() {
       href: '/customers',
       accent: '#8a5a3c',
     },
+    {
+      title: 'Calendar',
+      subtitle: 'Everything Coming Up',
+      description: 'Routine service dates, compliance renewals and warranty expiries — with the job scheduled from here',
+      href: '/calendar',
+      accent: '#6b6b8a',
+    },
   ];
 
   return (

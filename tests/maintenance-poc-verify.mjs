@@ -75,6 +75,20 @@ async function check(name, fn) {
 
 console.log('maintenance POC');
 
+// **The asset's own state, remembered.**
+//
+// Approving a job puts the asset into Maintenance, and taking the POC off
+// puts the job back to Approved — which puts the asset into Maintenance too.
+// That is the app behaving correctly, but the test must not leave the asset
+// sitting in a state the owner never asked for.
+const ASSET = 'KICH00001';
+const { data: assetBefore } = await admin
+  .from('assets').select('status, pre_maintenance_status').eq('asset_number', ASSET).maybeSingle();
+const assetWas = {
+  status: assetBefore?.status ?? null,
+  pre_maintenance_status: assetBefore?.pre_maintenance_status ?? null,
+};
+
 try {
   // ---- a job to work with -------------------------------------------------
   const { data: poc } = await admin.from('maintenance_pocs').select('*').limit(1).maybeSingle();
@@ -174,7 +188,11 @@ try {
   // ---- leave the books exactly as they were found --------------------------
   await admin.from('maintenance_audit_logs').delete().eq('job_id', JOB_ID);
   await admin.from('maintenance_jobs').delete().eq('id', JOB_ID);
-  console.log('  (removed the test job)');
+  // The asset goes back to the state it was found in.
+  await admin.from('assets')
+    .update({ status: assetWas.status, pre_maintenance_status: assetWas.pre_maintenance_status })
+    .eq('asset_number', ASSET);
+  console.log('  (removed the test job, put the asset back)');
   await admin.auth.admin.signOut(minted.session.access_token);
 }
 

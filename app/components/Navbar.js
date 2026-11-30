@@ -204,6 +204,7 @@ export default function Navbar() {
   if (isLoginPage) return null;
 
   const currentModule = pathname.startsWith('/operations') ? 'operations' :
+                        pathname.startsWith('/calendar') ? 'calendar' :
                         pathname.startsWith('/sales') ? 'sales' :
                         pathname.startsWith('/marketing') ? 'marketing' :
                         pathname.startsWith('/customers') ? 'customers' :
@@ -232,6 +233,14 @@ export default function Navbar() {
       employee: [
         { label: 'Operations', links: [{ href: '/operations', label: 'Overview' }, { href: '/operations/assets', label: 'Assets' }, { href: '/operations/maintenance', label: 'Maintenance' }, { href: '/operations/maintenance-pocs', label: 'Maintenance POCs' }, { href: '/operations/compliance', label: 'Compliance' }] },
         { label: 'Settings', links: [{ href: '/settings/assets-config', label: 'Asset Config' }] },
+      ]
+    },
+    calendar: {
+      admin: [
+        { label: 'Calendar', links: [{ href: '/calendar', label: 'Coming Up' }] },
+      ],
+      employee: [
+        { label: 'Calendar', links: [{ href: '/calendar', label: 'Coming Up' }] },
       ]
     },
     sales: {

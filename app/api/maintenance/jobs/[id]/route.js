@@ -317,7 +317,7 @@ export async function PATCH(req, { params }) {
   if (changes.status === 'Approved' || changes.status === 'Rejected'
     || changes.status === 'Completed' || before.status === 'Completed') {
     try {
-      const { data: jobData } = await adminSupabase.from('maintenance_jobs').select('asset_serial').eq('id', id).single();
+      const { data: jobData } = await adminSupabase.from('maintenance_jobs').select('asset_serial, service_type').eq('id', id).single();
       if (jobData && jobData.asset_serial) {
         const { data: assetRow } = await adminSupabase
           .from('assets')
@@ -341,9 +341,23 @@ export async function PATCH(req, { params }) {
               .eq('asset_number', jobData.asset_serial);
           } else if (changes.status === 'Completed') {
             // Completed: the user picks the status the asset now carries.
+            const update = {
+              status: assetStatus || assetRow.pre_maintenance_status || 'Available',
+              pre_maintenance_status: null,
+            };
+            // **A routine service that is finished moves the asset's cycle on.**
+            //
+            // The service actually happened today, so the next one is a cadence
+            // from today — which is what puts the asset back on the calendar
+            // at the right time instead of where it was before the work.
+            if (jobData.service_type === 'Routine Service') {
+              const doneOn = new Date().toISOString().slice(0, 10);
+              update.last_maintenance_date = doneOn;
+              update.maintenance_since = doneOn;
+            }
             await adminSupabase
               .from('assets')
-              .update({ status: assetStatus || assetRow.pre_maintenance_status || 'Available', pre_maintenance_status: null })
+              .update(update)
               .eq('asset_number', jobData.asset_serial);
           } else if (before.status === 'Completed' && assetStatus) {
             // A completed job being put right: the asset's status only moves

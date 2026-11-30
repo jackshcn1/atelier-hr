@@ -88,6 +88,18 @@ console.log('completing a maintenance job');
 
 let driveFileId = null;
 
+// **The asset's own state, remembered.**
+//
+// Closing a job moves the asset to the status the person chose, so the test
+// must put it back to the state it was found in.
+const ASSET = 'KICH00001';
+const { data: assetBefore } = await admin
+  .from('assets').select('status, pre_maintenance_status').eq('asset_number', ASSET).maybeSingle();
+const assetWas = {
+  status: assetBefore?.status ?? null,
+  pre_maintenance_status: assetBefore?.pre_maintenance_status ?? null,
+};
+
 try {
   // ---- a job to work with -------------------------------------------------
   const { data: poc } = await admin.from('maintenance_pocs').select('*').limit(1).maybeSingle();
@@ -370,7 +382,12 @@ try {
     }
   }
 
-  console.log('  (removed the test job)');
+  // The asset goes back to the state it was found in.
+  await admin.from('assets')
+    .update({ status: assetWas.status, pre_maintenance_status: assetWas.pre_maintenance_status })
+    .eq('asset_number', ASSET);
+
+  console.log('  (removed the test job, put the asset back)');
   await admin.auth.admin.signOut(minted.session.access_token);
 }
 
