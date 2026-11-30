@@ -20,7 +20,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '../../../../lib/supabaseClient';
-import { CONDITIONS, STATUSES, STATUS_TONE, warrantyTill } from '../../../../lib/assets.js';
+import { CONDITIONS, STATUSES, STATUS_TONE, WITH_EMPLOYEE, warrantyTill } from '../../../../lib/assets.js';
 import { CADENCES, nextServiceDue } from '../../../../lib/calendar.js';
 
 const EMPTY_FORM = {
@@ -76,6 +76,15 @@ export default function AssetDetailPage({ params }) {
   const [showCommentDialog, setShowCommentDialog] = useState(false);
   const [pendingChanges, setPendingChanges] = useState(null);
   const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
+
+  // The two files that belong to an asset: a photograph of the thing, and the
+  // invoice it was bought on. They go into the restaurant's own Google Drive.
+  const [photoFile, setPhotoFile] = useState(null);
+  const [invoiceFile, setInvoiceFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [fileMessage, setFileMessage] = useState('');
+  const [fileError, setFileError] = useState('');
+
   const [maintenanceForm, setMaintenanceForm] = useState({
     serviceType: 'Routine Service',
     issues: Object.fromEntries(ISSUE_KEYS.map(k => [k, false])),
@@ -154,6 +163,59 @@ export default function AssetDetailPage({ params }) {
   const vendorName = (id) => vendors.find(v => String(v.id) === String(id))?.name || '';
 
   const setField = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
+
+  /**
+   * The status changed.
+   *
+   * A holder only means something when the status says the thing is with
+   * somebody, so moving away from that status lets the person go.
+   */
+  const setStatus = (value) => setForm(prev => ({
+    ...prev,
+    status: value,
+    assigned_employee_id: value === WITH_EMPLOYEE ? prev.assigned_employee_id : '',
+  }));
+
+  /**
+   * The holder is asked for when the status says so — and also when there is
+   * already a holder, so one is never quietly hidden.
+   */
+  const wantsHolder = form.status === WITH_EMPLOYEE || !!form.assigned_employee_id;
+
+  /**
+   * Put a file into Drive and attach it to this asset.
+   *
+   * The file id is never chosen here — the server reads it from the asset and
+   * writes the link back onto it.
+   */
+  const uploadFile = async (kind, file) => {
+    setUploading(true);
+    setFileMessage('');
+    setFileError('');
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      body.append('kind', kind);
+      body.append('asset_numbers', assetId);
+      const res = await fetch('/api/assets/files', {
+        method: 'POST',
+        headers: await authHeaders(),
+        body,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'The file could not be uploaded.');
+      setFileMessage(
+        kind === 'photo'
+          ? `The photograph is in Drive — ${json.name}.`
+          : `The invoice is in Drive — ${json.name}.`,
+      );
+      await load();
+    } catch (err) {
+      setFileError(err.message);
+    } finally {
+      setUploading(false);
+    }
+  };
 
   /** The warranty's last day, worked out from what was bought and the warranty. */
   const warrantyEnd = useMemo(
@@ -424,7 +486,7 @@ export default function AssetDetailPage({ params }) {
               </label>
               <label className="block">
                 <span className="field-label">Status</span>
-                <select name="status" value={form.status} onChange={e => setField('status', e.target.value)} className="field text-sm bg-white">
+                <select name="status" value={form.status} onChange={e => setStatus(e.target.value)} className="field text-sm bg-white">
                   {STATUSES.map(s => <option key={s}>{s}</option>)}
                 </select>
               </label>
@@ -435,18 +497,25 @@ export default function AssetDetailPage({ params }) {
                   {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                 </select>
               </label>
-              <label className="block">
-                <span className="field-label">With</span>
-                <select
-                  name="assigned_employee_id"
-                  value={form.assigned_employee_id}
-                  onChange={e => setField('assigned_employee_id', e.target.value)}
-                  className="field text-sm bg-white"
-                >
-                  <option value="">Nobody</option>
-                  {employees.map(e => <option key={e.employee_id} value={e.employee_id}>{e.name}</option>)}
-                </select>
-              </label>
+              {wantsHolder && (
+                <label className="block">
+                  <span className="field-label">With</span>
+                  <select
+                    name="assigned_employee_id"
+                    value={form.assigned_employee_id}
+                    onChange={e => setField('assigned_employee_id', e.target.value)}
+                    className="field text-sm bg-white"
+                  >
+                    <option value="">Nobody</option>
+                    {employees.map(e => <option key={e.employee_id} value={e.employee_id}>{e.name}</option>)}
+                  </select>
+                  <span className="text-xs text-ink-muted mt-1 block">
+                    {form.status === WITH_EMPLOYEE
+                      ? 'Only the people still with us'
+                      : 'Its status is not “With Employee” — saving will take it off the holder'}
+                  </span>
+                </label>
+              )}
               <label className="block">
                 <span className="field-label">Bought on</span>
                 <input name="purchase_date" type="date" value={form.purchase_date} onChange={e => setField('purchase_date', e.target.value)} className="field text-sm" />
@@ -501,6 +570,84 @@ export default function AssetDetailPage({ params }) {
                 <span className="field-label">Invoice link</span>
                 <input name="invoice_url" value={form.invoice_url} onChange={e => setField('invoice_url', e.target.value)} className="field text-sm" placeholder="https://…" />
               </label>
+
+              {/* ---- the paperwork: the photograph and the invoice ---- */}
+              <div className="md:col-span-3 border-t border-rule-soft pt-4">
+                <h3 className="font-serif text-base">The paperwork</h3>
+                <p className="text-xs text-ink-muted">
+                  Both files go into the restaurant’s own Google Drive, and the site serves them back —
+                  so nobody needs a Google account to see them.
+                </p>
+              </div>
+
+              <div className="block">
+                <span className="field-label">A photograph of it</span>
+                {asset.photo_url ? (
+                  <a
+                    href={`/api/assets/${encodeURIComponent(asset.asset_number)}/file?kind=photo`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`/api/assets/${encodeURIComponent(asset.asset_number)}/file?kind=photo`}
+                      alt={`A photograph of ${asset.name || asset.asset_number}`}
+                      className="w-full max-w-sm rounded-card border border-rule-soft object-cover"
+                      style={{ maxHeight: 220 }}
+                    />
+                  </a>
+                ) : (
+                  <p className="text-xs text-ink-muted">No photograph yet.</p>
+                )}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="field text-sm mt-2"
+                  onChange={e => {
+                    const file = e.target.files?.[0] || null;
+                    setPhotoFile(file);
+                    if (file) uploadFile('photo', file);
+                  }}
+                />
+                <span className="text-xs text-ink-muted mt-1 block">
+                  {uploading ? 'Uploading…' : 'A JPEG, a PNG or a WebP. It replaces the one that is there.'}
+                </span>
+              </div>
+
+              <div className="block">
+                <span className="field-label">The invoice it was bought on</span>
+                {asset.invoice_url && (
+                  <a
+                    href={`/api/assets/${encodeURIComponent(asset.asset_number)}/file?kind=invoice`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sm text-[#8b6f4e] underline block mb-2"
+                  >
+                    Open the invoice
+                  </a>
+                )}
+                <input
+                  type="file"
+                  accept="application/pdf,image/jpeg,image/png"
+                  className="field text-sm"
+                  onChange={e => {
+                    const file = e.target.files?.[0] || null;
+                    setInvoiceFile(file);
+                    if (file) uploadFile('invoice', file);
+                  }}
+                />
+                <span className="text-xs text-ink-muted mt-1 block">
+                  {uploading ? 'Uploading…' : 'A PDF or a photograph of it. It replaces the one that is there.'}
+                </span>
+              </div>
+
+              {fileMessage && (
+                <p className="md:col-span-3 text-xs text-[#15803D]">{fileMessage}</p>
+              )}
+              {fileError && (
+                <p className="md:col-span-3 text-xs text-[#A41B1B]">{fileError}</p>
+              )}
 
               {/* ---- the service schedule ---- */}
               <div className="md:col-span-3 border-t border-rule-soft pt-4">

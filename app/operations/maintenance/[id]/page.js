@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '../../../../lib/supabaseClient';
+import { STATUSES as ASSET_STATUS_OPTIONS } from '../../../../lib/assets.js';
 import StarRating from '../../../../app/components/StarRating';
 
 /**
@@ -288,7 +289,9 @@ export default function MaintenanceJobDetailPage() {
   const [duplicatePoc, setDuplicatePoc] = useState(null);
   const [pocSaving, setPocSaving] = useState(false);
 
-  const ASSET_STATUS_OPTIONS = ['Available', 'In-use', 'Employee-assigned', 'Returned', 'Discarded', 'Transferred', 'Sold'];
+  // The status the asset will carry once the job is closed. **The same list
+  // the register uses** — a job used to be able to close with a status the
+  // register had never heard of ("Employee-assigned").
   const statusColors = {
     'pending_approval': 'pill-warn',
     'Approved': 'pill-good',

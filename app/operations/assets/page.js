@@ -24,10 +24,41 @@ import {
   STATUSES,
   STATUS_TONE,
   CONDITION_TONE,
+  WITH_EMPLOYEE,
+  assetNumbers,
   groupByCategory,
   assetFigures,
+  warrantyTill,
 } from '../../../lib/assets.js';
 import { CADENCES } from '../../../lib/calendar.js';
+
+/**
+ * One field of the form.
+ *
+ * The form is long — an asset has a lot to say — so it is cut into sections
+ * with a heading each, and every field says what it is for.
+ */
+function Field({ id, label, hint, children }) {
+  return (
+    <div>
+      <label className="field-label" htmlFor={id}>{label}</label>
+      {children}
+      {hint && <span className="text-[11px] text-ink-muted mt-1 block">{hint}</span>}
+    </div>
+  );
+}
+
+/** One part of the form, under a heading. */
+function Section({ title, hint, cols = 3, children }) {
+  const columns = cols === 2 ? 'md:grid-cols-2' : cols === 4 ? 'md:grid-cols-4' : 'md:grid-cols-3';
+  return (
+    <div className="mb-6">
+      <h3 className="font-serif text-base mb-1">{title}</h3>
+      {hint && <p className="text-[11px] text-ink-muted mb-3">{hint}</p>}
+      <div className={`grid grid-cols-1 ${columns} gap-4`}>{children}</div>
+    </div>
+  );
+}
 
 const EMPTY_FORM = {
   category_id: '',
@@ -43,7 +74,11 @@ const EMPTY_FORM = {
   purchase_date: '',
   purchase_price: '',
   warranty_months: '12',
+  extended_warranty: false,
+  extended_warranty_months: '0',
+  warranty_contact: '',
   vendor_id: '',
+  invoice_url: '',
   notes: '',
   maintenance_cadence: '',
   maintenance_task: '',
@@ -57,6 +92,7 @@ export default function AssetsPage() {
   const [types, setTypes] = useState([]);
   const [locations, setLocations] = useState([]);
   const [employees, setEmployees] = useState([]);
+  const [vendors, setVendors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
@@ -69,6 +105,12 @@ export default function AssetsPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+
+  // The two files that belong to an asset: a photograph of the thing, and the
+  // invoice it was bought on. They are chosen here and uploaded once the
+  // assets are on the books.
+  const [photoFile, setPhotoFile] = useState(null);
+  const [invoiceFile, setInvoiceFile] = useState(null);
 
   /** The bearer token the API route needs, so the database's own rules apply. */
   const authHeaders = useCallback(async () => {
@@ -89,6 +131,7 @@ export default function AssetsPage() {
       setTypes(json.types || []);
       setLocations(json.locations || []);
       setEmployees(json.employees || []);
+      setVendors(json.vendors || []);
     } catch (err) {
       setLoadError(err.message);
     } finally {
@@ -105,10 +148,44 @@ export default function AssetsPage() {
   const typeById = useMemo(() => new Map(types.map(t => [t.id, t])), [types]);
 
   // The types that belong to the category chosen in the form.
-  const typesForForm = useMemo(
-    () => types.filter(t => !form.category_id || t.category === categories.find(c => String(c.id) === String(form.category_id))?.name),
-    [types, categories, form.category_id],
+  //
+  // **Nothing until a category is picked** — the type list belongs to a
+  // category, and offering every type at once offered a type with no
+  // category behind it.
+  const typesForForm = useMemo(() => {
+    if (!form.category_id) return [];
+    const categoryName = categories.find(c => String(c.id) === String(form.category_id))?.name;
+    return types.filter(t => t.category === categoryName);
+  }, [types, categories, form.category_id]);
+
+  /**
+   * The numbers this form is about to hand out.
+   *
+   * The same working-out the server does, so a person can see what is coming
+   * before they save it — twelve chairs become twelve numbers, not one row
+   * saying twelve.
+   */
+  const previewNumbers = useMemo(() => {
+    const category = categories.find(c => String(c.id) === String(form.category_id));
+    const type = types.find(t => String(t.id) === String(form.type_id));
+    if (!category || !type) return [];
+    const quantity = Math.max(1, Number(form.quantity) || 1);
+    return assetNumbers(
+      category.prefix,
+      type.prefix,
+      quantity,
+      assets.map(a => a.asset_number).filter(Boolean),
+    );
+  }, [form.category_id, form.type_id, form.quantity, categories, types, assets]);
+
+  /** The warranty's last day — the same working-out the register and the calendar do. */
+  const warrantyEnd = useMemo(
+    () => warrantyTill(form.purchase_date, Number(form.warranty_months) || 0),
+    [form.purchase_date, form.warranty_months],
   );
+
+  /** Whether the holder is asked for at all. */
+  const wantsHolder = form.status === WITH_EMPLOYEE;
 
   const figures = useMemo(() => assetFigures(assets), [assets]);
 
@@ -137,11 +214,46 @@ export default function AssetsPage() {
 
   const setField = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
 
+  /**
+   * The status changed.
+   *
+   * A holder only means something when the status says the thing is with
+   * somebody, so moving away from that status lets the person go.
+   */
+  const setStatus = (value) => setForm(prev => ({
+    ...prev,
+    status: value,
+    assigned_employee_id: value === WITH_EMPLOYEE ? prev.assigned_employee_id : '',
+  }));
+
   const openForm = () => {
-    setForm({ ...EMPTY_FORM, category_id: categories[0] ? String(categories[0].id) : '' });
+    setForm({ ...EMPTY_FORM });
+    setPhotoFile(null);
+    setInvoiceFile(null);
     setError('');
     setMessage('');
     setShowForm(true);
+  };
+
+  /**
+   * Put a file into Drive and attach it to the assets it belongs to.
+   *
+   * One file can serve a whole batch: twelve chairs bought together share the
+   * invoice, and one photograph of the model covers all twelve.
+   */
+  const uploadFile = async (kind, file, numbers) => {
+    const body = new FormData();
+    body.append('file', file);
+    body.append('kind', kind);
+    body.append('asset_numbers', numbers.join(','));
+    const res = await fetch('/api/assets/files', {
+      method: 'POST',
+      headers: await authHeaders(),
+      body,
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, error: json.error || 'The file could not be uploaded.' };
+    return { ok: true, name: json.name };
   };
 
   const save = async (e) => {
@@ -151,6 +263,7 @@ export default function AssetsPage() {
     setMessage('');
     try {
       const quantity = Math.max(1, Number(form.quantity) || 1);
+      const status = form.status || 'Available';
       const body = {
         category_id: form.category_id || null,
         type_id: form.type_id || null,
@@ -160,12 +273,19 @@ export default function AssetsPage() {
         brand: form.brand || null,
         model_name: form.model_name || null,
         condition: form.condition,
-        status: form.status,
-        assigned_employee_id: form.assigned_employee_id || null,
+        status,
+        // The holder belongs to the status: only a thing that is *with* an
+        // employee is assigned to one.
+        assigned_employee_id: status === WITH_EMPLOYEE ? (form.assigned_employee_id || null) : null,
         purchase_date: form.purchase_date || null,
         purchase_price: form.purchase_price === '' ? null : Number(form.purchase_price),
         warranty_months: Number(form.warranty_months) || 0,
+        warranty_till: warrantyEnd,
+        extended_warranty: form.extended_warranty,
+        extended_warranty_months: Number(form.extended_warranty_months) || 0,
+        warranty_contact: form.warranty_contact || null,
         vendor_id: form.vendor_id || null,
+        invoice_url: form.invoice_url || null,
         notes: form.notes || null,
         // The service schedule. Most things have none, and that is fine —
         // only the equipment that needs looking after gets one.
@@ -180,11 +300,25 @@ export default function AssetsPage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'The asset could not be saved.');
-      setMessage(
-        json.created === 1
-          ? 'Added to the register.'
-          : `${json.created} assets added to the register.`,
-      );
+
+      const created = (json.assets || []).map(a => a.asset_number);
+
+      // **The assets go on the books first, then the files go up.** A failed
+      // upload must never lose the asset itself, so the two are separate
+      // steps and a failure in the second is said out loud.
+      const problems = [];
+      for (const [kind, file] of [['invoice', invoiceFile], ['photo', photoFile]]) {
+        if (!file || created.length === 0) continue;
+        const up = await uploadFile(kind, file, created);
+        if (!up.ok) problems.push(`${kind === 'photo' ? 'The photograph' : 'The invoice'} could not be uploaded: ${up.error}`);
+      }
+
+      const added = json.created === 1
+        ? 'Added to the register.'
+        : `${json.created} assets added to the register.`;
+      setMessage(problems.length ? `${added} ${problems.join(' ')}` : added);
+      setPhotoFile(null);
+      setInvoiceFile(null);
       setShowForm(false);
       await load();
       // Open the category the new things landed in, so they can be seen
@@ -319,19 +453,17 @@ export default function AssetsPage() {
         {showForm && (
           <form onSubmit={save} className="panel bg-white border border-rule rounded-card shadow-sm mb-8">
             <div className="panel-body p-6 lg:p-8">
-              <div className="flex items-center justify-between mb-5">
+              <div className="flex items-center justify-between mb-6">
                 <h2 className="font-serif text-xl">Add to the register</h2>
                 <button type="button" onClick={() => setShowForm(false)} className="btn-quiet text-xs px-2.5 py-1.5">Cancel</button>
               </div>
 
-              <p className="text-sm text-ink-muted mb-5">
-                Enter a quantity of more than one and each one gets its own number — twelve tables become twelve assets,
-                not one row saying twelve.
-              </p>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                <div>
-                  <label className="field-label" htmlFor="asset-category">Category</label>
+              {/* ---- what it is ---- */}
+              <Section
+                title="What it is"
+                hint="The number is made from the category and the type, and it is worked out in the order the register already holds them."
+              >
+                <Field id="asset-category" label="Category">
                   <select
                     className="field text-sm bg-white"
                     id="asset-category" value={form.category_id}
@@ -340,104 +472,181 @@ export default function AssetsPage() {
                     <option value="">Choose</option>
                     {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
-                </div>
-                <div>
-                  <label className="field-label" htmlFor="asset-type">Type</label>
-                  <select className="field text-sm bg-white" id="asset-type" value={form.type_id} onChange={e => setField('type_id', e.target.value)} required>
+                </Field>
+                <Field id="asset-type" label="Type">
+                  <select
+                    className="field text-sm bg-white" id="asset-type" value={form.type_id}
+                    onChange={e => setField('type_id', e.target.value)} required
+                  >
                     <option value="">Choose</option>
                     {typesForForm.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
                   </select>
-                </div>
-                <div>
-                  <label className="field-label" htmlFor="asset-quantity">How many</label>
-                  <input type="number" min="1" max="200" className="field text-sm" id="asset-quantity" value={form.quantity} onChange={e => setField('quantity', e.target.value)} />
-                </div>
+                </Field>
+                <Field id="asset-quantity" label="How many" hint="More than one gives each one its own number.">
+                  <input
+                    type="number" min="1" max="200" className="field text-sm"
+                    id="asset-quantity" value={form.quantity}
+                    onChange={e => setField('quantity', e.target.value)}
+                  />
+                </Field>
+              </Section>
+
+              {/* The numbers it is about to hand out. */}
+              <div className="-mt-4 mb-6">
+                {previewNumbers.length === 0 ? (
+                  <p className="text-[11px] text-ink-muted">
+                    Choose a type and the number it will carry is shown here.
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-ink-muted">
+                    The number{previewNumbers.length > 1 ? 's' : ''} it will carry:{' '}
+                    <span className="font-medium text-ink">
+                      {previewNumbers.length > 1
+                        ? `${previewNumbers[0]} – ${previewNumbers[previewNumbers.length - 1]}`
+                        : previewNumbers[0]}
+                    </span>
+                    {previewNumbers.length > 1 && (
+                      <span> — {previewNumbers.length} of them, one each.</span>
+                    )}
+                  </p>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                <div>
-                  <label className="field-label" htmlFor="asset-name">Name</label>
-                  <input className="field text-sm" id="asset-name" value={form.name} onChange={e => setField('name', e.target.value)} placeholder="Leave blank to use the type" />
-                </div>
-                <div>
-                  <label className="field-label" htmlFor="asset-location">Where it is</label>
+              {/* ---- which one ---- */}
+              <Section title="Which one" cols={3}>
+                <Field id="asset-name" label="Name" hint="Leave blank to use the type.">
+                  <input className="field text-sm" id="asset-name" value={form.name} onChange={e => setField('name', e.target.value)} />
+                </Field>
+                <Field id="asset-brand" label="Brand">
+                  <input className="field text-sm" id="asset-brand" value={form.brand} onChange={e => setField('brand', e.target.value)} />
+                </Field>
+                <Field id="asset-model" label="Model">
+                  <input className="field text-sm" id="asset-model" value={form.model_name} onChange={e => setField('model_name', e.target.value)} />
+                </Field>
+              </Section>
+
+              {/* ---- where it is and who has it ---- */}
+              <Section title="Where it is, and who has it" cols={4}>
+                <Field id="asset-location" label="Where it is">
                   <select className="field text-sm bg-white" id="asset-location" value={form.location_id} onChange={e => setField('location_id', e.target.value)}>
                     <option value="">Not set</option>
                     {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                   </select>
-                </div>
-                <div>
-                  <label className="field-label" htmlFor="asset-brand">Brand</label>
-                  <input className="field text-sm" id="asset-brand" value={form.brand} onChange={e => setField('brand', e.target.value)} />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
-                <div>
-                  <label className="field-label" htmlFor="asset-condition">Condition</label>
+                </Field>
+                <Field id="asset-condition" label="Condition">
                   <select className="field text-sm bg-white" id="asset-condition" value={form.condition} onChange={e => setField('condition', e.target.value)}>
                     {CONDITIONS.map(c => <option key={c}>{c}</option>)}
                   </select>
-                </div>
-                <div>
-                  <label className="field-label" htmlFor="asset-status">Status</label>
-                  <select className="field text-sm bg-white" id="asset-status" value={form.status} onChange={e => setField('status', e.target.value)}>
+                </Field>
+                <Field id="asset-status" label="Status">
+                  <select className="field text-sm bg-white" id="asset-status" value={form.status} onChange={e => setStatus(e.target.value)}>
                     {STATUSES.map(s => <option key={s}>{s}</option>)}
                   </select>
-                </div>
-                <div>
-                  <label className="field-label" htmlFor="asset-holder">With</label>
-                  <select className="field text-sm bg-white" id="asset-holder" value={form.assigned_employee_id} onChange={e => setField('assigned_employee_id', e.target.value)}>
-                    <option value="">Nobody</option>
-                    {employees.map(e => <option key={e.employee_id} value={e.employee_id}>{e.name}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="field-label" htmlFor="asset-model">Model</label>
-                  <input className="field text-sm" id="asset-model" value={form.model_name} onChange={e => setField('model_name', e.target.value)} />
-                </div>
-              </div>
+                </Field>
+                {wantsHolder && (
+                  <Field id="asset-holder" label="With" hint="Only the people still with us.">
+                    <select
+                      className="field text-sm bg-white" id="asset-holder" value={form.assigned_employee_id}
+                      onChange={e => setField('assigned_employee_id', e.target.value)} required
+                    >
+                      <option value="">Choose</option>
+                      {employees.map(e => <option key={e.employee_id} value={e.employee_id}>{e.name}</option>)}
+                    </select>
+                  </Field>
+                )}
+              </Section>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                <div>
-                  <label className="field-label" htmlFor="asset-purchased">Bought on</label>
+              {/* ---- the money and the warranty ---- */}
+              <Section
+                title="What it cost, and what it is covered for"
+                cols={3}
+                hint="The warranty runs from the day it was bought, and its last day comes up on the calendar."
+              >
+                <Field id="asset-purchased" label="Bought on">
                   <input type="date" className="field text-sm" id="asset-purchased" value={form.purchase_date} onChange={e => setField('purchase_date', e.target.value)} />
-                </div>
-                <div>
-                  <label className="field-label" htmlFor="asset-price">Buying price (₹)</label>
+                </Field>
+                <Field id="asset-price" label="Buying price (₹)">
                   <input type="number" min="0" className="field text-sm" id="asset-price" value={form.purchase_price} onChange={e => setField('purchase_price', e.target.value)} />
-                </div>
-                <div>
-                  <label className="field-label" htmlFor="asset-warranty">Warranty (months)</label>
+                </Field>
+                <Field id="asset-vendor" label="Bought from">
+                  <select className="field text-sm bg-white" id="asset-vendor" value={form.vendor_id} onChange={e => setField('vendor_id', e.target.value)}>
+                    <option value="">Not set</option>
+                    {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+                  </select>
+                </Field>
+                <Field id="asset-warranty" label="Warranty (months)">
                   <input type="number" min="0" className="field text-sm" id="asset-warranty" value={form.warranty_months} onChange={e => setField('warranty_months', e.target.value)} />
-                </div>
-              </div>
+                </Field>
+                <Field id="asset-warranty-until" label="Covered until">
+                  <input className="field text-sm bg-page text-ink-muted" disabled id="asset-warranty-until" value={warrantyEnd || '—'} />
+                </Field>
+                <Field id="asset-warranty-contact" label="Warranty contact">
+                  <input className="field text-sm" id="asset-warranty-contact" value={form.warranty_contact} onChange={e => setField('warranty_contact', e.target.value)} />
+                </Field>
+                <Field id="asset-extended" label="Extended warranty">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox" id="asset-extended" className="h-4 w-4"
+                      checked={form.extended_warranty}
+                      onChange={e => setField('extended_warranty', e.target.checked)}
+                    />
+                    <span>Yes</span>
+                    {form.extended_warranty && (
+                      <input
+                        type="number" min="0" placeholder="Months" className="field text-sm w-24 ml-2"
+                        value={form.extended_warranty_months}
+                        onChange={e => setField('extended_warranty_months', e.target.value)}
+                      />
+                    )}
+                  </div>
+                </Field>
+              </Section>
 
-              <div className="mb-4">
+              {/* ---- the paperwork ---- */}
+              <Section
+                title="The paperwork"
+                cols={2}
+                hint="Both files go into the restaurant's own Google Drive, and the site serves them back — one photograph covers the whole batch, and one invoice covers everything bought on it."
+              >
+                <Field id="asset-photo" label="A photograph of it" hint="A JPEG, a PNG or a WebP.">
+                  <input
+                    type="file" id="asset-photo" accept="image/jpeg,image/png,image/webp"
+                    className="field text-sm"
+                    onChange={e => setPhotoFile(e.target.files?.[0] || null)}
+                  />
+                  {photoFile && <span className="text-[11px] text-ink-muted mt-1 block">{photoFile.name}</span>}
+                </Field>
+                <Field id="asset-invoice" label="The invoice it was bought on" hint="A PDF or a photograph of it.">
+                  <input
+                    type="file" id="asset-invoice" accept="application/pdf,image/jpeg,image/png"
+                    className="field text-sm"
+                    onChange={e => setInvoiceFile(e.target.files?.[0] || null)}
+                  />
+                  {invoiceFile && <span className="text-[11px] text-ink-muted mt-1 block">{invoiceFile.name}</span>}
+                </Field>
+              </Section>
+
+              {/* ---- the service schedule ---- */}
+              <Section
+                title="Service schedule"
+                cols={2}
+                hint="Most things need none. The ones that do — an AC that is serviced twice a year, a gas burner that is cleaned every three months — come round on the calendar."
+              >
+                <Field id="asset-cadence" label="How often">
+                  <select className="field text-sm bg-white" id="asset-cadence" value={form.maintenance_cadence} onChange={e => setField('maintenance_cadence', e.target.value)}>
+                    <option value="">No scheduled service</option>
+                    {CADENCES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                  </select>
+                </Field>
+                <Field id="asset-task" label="What is done">
+                  <input className="field text-sm" id="asset-task" placeholder="Cleaning, servicing…" value={form.maintenance_task} onChange={e => setField('maintenance_task', e.target.value)} />
+                </Field>
+              </Section>
+
+              {/* ---- notes ---- */}
+              <div className="mb-6">
                 <label className="field-label" htmlFor="asset-notes">Notes</label>
                 <textarea className="field text-sm" rows={2} id="asset-notes" value={form.notes} onChange={e => setField('notes', e.target.value)} />
-              </div>
-
-              {/* The service schedule — how often this thing is looked after. */}
-              <div className="border-t border-[#ebe8e4] pt-4 mb-4">
-                <div className="text-xs font-medium text-[#6b635c] mb-1">Service schedule</div>
-                <p className="text-[11px] text-[#6b635c] mb-3">
-                  Most things need none. The ones that do — an AC that is serviced twice a year, a
-                  gas burner that is cleaned every three months — come round on the calendar.
-                </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="field-label" htmlFor="asset-cadence">How often</label>
-                    <select className="field text-sm bg-white" id="asset-cadence" value={form.maintenance_cadence} onChange={e => setField('maintenance_cadence', e.target.value)}>
-                      <option value="">No scheduled service</option>
-                      {CADENCES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="field-label" htmlFor="asset-task">What is done</label>
-                    <input className="field text-sm" id="asset-task" placeholder="Cleaning, servicing…" value={form.maintenance_task} onChange={e => setField('maintenance_task', e.target.value)} />
-                  </div>
-                </div>
               </div>
 
               <button type="submit" disabled={saving} className="btn-primary text-sm px-4 py-2">

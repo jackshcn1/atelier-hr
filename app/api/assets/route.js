@@ -19,7 +19,7 @@
  */
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
-import { assetNumbers, warrantyTill } from '../../../lib/assets.js';
+import { assetNumbers, warrantyTill, holderFor, WITH_EMPLOYEE } from '../../../lib/assets.js';
 import { currentActor } from '../../../lib/actor.js';
 
 /** A job that is still open means the thing is in Maintenance. */
@@ -233,6 +233,22 @@ export async function POST(req) {
     return NextResponse.json({ error: 'That is too many at once — add up to 200 at a time.' }, { status: 400 });
   }
 
+  // **The holder is set only when the status says so.**
+  //
+  // A thing that is Available and still signed out to somebody is two truths
+  // disagreeing, and the register's "With a person" figure counts it twice
+  // over. So the server decides, not the page: a holder means the status is
+  // "With Employee", and nothing else.
+  for (const entry of incoming) {
+    const status = entry.status || 'Available';
+    if (status === WITH_EMPLOYEE && !entry.assigned_employee_id) {
+      return NextResponse.json(
+        { error: 'Say who holds it, or pick a different status.' },
+        { status: 400 },
+      );
+    }
+  }
+
   const [{ data: categories }, { data: types }, { data: existing }] = await Promise.all([
     supabase.from('asset_categories').select('*'),
     supabase.from('asset_types').select('*'),
@@ -280,7 +296,7 @@ export async function POST(req) {
         extended_warranty_months: entry.extended_warranty_months ?? 0,
         warranty_contact: entry.warranty_contact || null,
         vendor_id: entry.vendor_id ? Number(entry.vendor_id) : null,
-        assigned_employee_id: entry.assigned_employee_id || null,
+        assigned_employee_id: holderFor(entry.status || 'Available', entry.assigned_employee_id),
         notes: entry.notes || null,
         is_new: entry.is_new === undefined ? true : !!entry.is_new,
         // The service schedule, when the asset has one. The cycle runs from
@@ -357,6 +373,27 @@ export async function PATCH(req) {
     const after = body[field] === '' ? null : body[field];
     if (String(before ?? '') !== String(after ?? '')) changes[field] = after;
   }
+
+  // **The holder is set only when the status says so.**
+  //
+  // The status after the change decides whether there is a holder at all, and
+  // a status of "With Employee" with nobody holding it is a record that lies
+  // — so it is refused, and the person is asked to say who holds it.
+  const statusAfter = changes.status ?? current.status;
+  const holderAfter = Object.prototype.hasOwnProperty.call(changes, 'assigned_employee_id')
+    ? changes.assigned_employee_id
+    : current.assigned_employee_id;
+  if (statusAfter === WITH_EMPLOYEE && !holderAfter) {
+    return NextResponse.json(
+      { error: 'Say who holds it, or pick a different status.' },
+      { status: 400 },
+    );
+  }
+  const holder = holderFor(statusAfter, holderAfter);
+  if (String(current.assigned_employee_id ?? '') !== String(holder ?? '')) {
+    changes.assigned_employee_id = holder;
+  }
+
   if (Object.keys(changes).length === 0) {
     return NextResponse.json({ asset: current, changed: [] });
   }
