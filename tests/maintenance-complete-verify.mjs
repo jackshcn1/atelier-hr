@@ -192,6 +192,9 @@ try {
   const stageSelect = page.locator('select:has(option[value="pending_approval"])');
   await stageSelect.selectOption('Completed');
   await page.waitForTimeout(1200);
+  // The list of POCs is fetched from the server — wait for it rather than
+  // guess, or a slow server looks like a form with nobody in it.
+  await page.waitForSelector('input[type=checkbox]', { timeout: 30000 }).catch(() => {});
 
   await check('the completion box asks for the status of the asset', async () =>
     (await page.locator('text=Asset Status After Completion').count()) > 0);
