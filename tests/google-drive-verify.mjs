@@ -16,9 +16,26 @@
 
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { existsSync, readFileSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { google } from 'googleapis';
 import { accountEmail, fileBytes } from '../lib/googleUserDrive.js';
+import { connectionStatus } from '../lib/googleConnections.js';
+
+// The real environment, when this machine has one — so the checks below can
+// ask the database whether a connection is there, rather than stopping at
+// "no database on this machine".
+if (existsSync('.env.local')) {
+  for (const line of readFileSync('.env.local', 'utf8').split('\n')) {
+    if (!line.trim() || line.trim().startsWith('#')) continue;
+    const i = line.indexOf('=');
+    if (i < 0) continue;
+    process.env[line.slice(0, i).trim()] = line
+      .slice(i + 1)
+      .trim()
+      .replace(/^["']|["']$/g, '');
+  }
+}
 
 let passed = 0;
 async function check(name, fn) {
@@ -106,6 +123,45 @@ await check('something that is not a file at all is turned away', async () => {
   assert.equal(await fileBytes(null), null);
   assert.equal(await fileBytes(undefined), null);
   assert.equal(await fileBytes('a string'), null);
+});
+
+// ---------------------------------------------------------------------------
+// The name has to be where it is used
+// ---------------------------------------------------------------------------
+
+await check('asking whether a connection is there does not die on a name that is not in scope', async () => {
+  // **A re-export is not an import.** `export { oauthConfigured } from
+  // './googleOAuth.js'` publishes the name to the *other* modules and leaves
+  // it out of *this* module's own scope — so `connectionStatus()`, which
+  // calls it, threw *"oauthConfigured is not defined"* the moment anyone
+  // asked whether a connection was there. The Customer Overview asked, and
+  // the page died.
+  //
+  // Nothing caught it, because no check ever called the function.
+  let result = null;
+  let thrown = null;
+  try {
+    result = await connectionStatus('google_business');
+  } catch (error) {
+    thrown = error;
+  }
+
+  if (result) {
+    assert.equal(typeof result.connected, 'boolean');
+    assert.ok('email' in result);
+    return;
+  }
+
+  // A machine with no database configured is a different thing entirely, and
+  // it is allowed to stop the call — but a name that is not in scope is not.
+  assert.ok(
+    !/is not defined/.test(String(thrown?.message || '')),
+    `connectionStatus() failed on a name that is not in scope: ${thrown?.message}`,
+  );
+  assert.ok(
+    /Supabase is not configured/.test(String(thrown?.message || '')),
+    `connectionStatus() failed for an unexpected reason: ${thrown?.message}`,
+  );
 });
 
 console.log(`\n${passed} check(s) passed`);
