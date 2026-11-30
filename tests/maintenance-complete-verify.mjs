@@ -174,7 +174,10 @@ try {
 
   // The picker itself, as a person sees it.
   await page.locator('button:has-text("Assign / Pick POC"), button:has-text("Add another")').first().click();
-  await page.waitForTimeout(1200);
+  // The list is fetched from the server — wait for it rather than guess how
+  // long it takes, or a slow server looks like a wrong order.
+  await page.waitForSelector(`text=${POCs.four}`, { timeout: 30000 }).catch(() => {});
+  await page.waitForTimeout(500);
   await check('the picker shows the best-rated POC first', async () => {
     const body = await page.content();
     const four = body.indexOf(POCs.four);

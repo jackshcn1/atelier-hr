@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '../../../../lib/supabaseClient';
+import StarRating from '../../../../app/components/StarRating';
 
 /**
  * The line items of an estimate, or of what the work actually cost — the same
@@ -766,9 +767,7 @@ export default function MaintenanceJobDetailPage() {
                       <span className="text-sm font-medium">{p.name}</span>
                       <span className="text-xs text-[#6b635c]">{p.speciality}</span>
                       <span className="text-xs text-[#6b635c]">{p.contact_primary || ''}</span>
-                      <span className="text-amber-500 text-xs ml-auto">
-                        {'★'.repeat(p.star_rating ?? 5)}{'☆'.repeat(Math.max(0, 5 - (p.star_rating ?? 5)))}
-                      </span>
+                      <StarRating rating={p.star_rating} className="text-amber-500 text-xs ml-auto" />
                     </label>
                   ))}
                 </div>
@@ -864,12 +863,10 @@ export default function MaintenanceJobDetailPage() {
                         <div className="font-medium text-sm flex items-center gap-2">
                           {p.name}
                           {/* The rating, so ten electricians can be compared at a glance */}
-                          <span
+                          <StarRating
+                            rating={p.star_rating}
                             className="text-amber-500 text-xs tracking-tight"
-                            title={`${p.star_rating ?? 5} out of 5`}
-                          >
-                            {'★'.repeat(p.star_rating ?? 5)}{'☆'.repeat(Math.max(0, 5 - (p.star_rating ?? 5)))}
-                          </span>
+                          />
                         </div>
                         <div className="text-xs text-[#6b635c]">{p.speciality} · {p.contact_primary || ''}</div>
                       </div>
@@ -974,7 +971,7 @@ export default function MaintenanceJobDetailPage() {
                 <span className="font-medium">{job.maintenance_pocs.name}</span>
                 <span className="text-xs text-[#6b635c]"><strong>Speciality:</strong> {job.maintenance_pocs.speciality || '—'}</span>
                 <span className="text-xs text-[#6b635c]"><strong>Contact:</strong> {job.maintenance_pocs.contact_primary || '—'}</span>
-                <span className="text-xs text-[#6b635c]"><strong>Rating:</strong> <span className="text-amber-500">{'★'.repeat(job.maintenance_pocs.star_rating ?? 5)}{'☆'.repeat(5 - (job.maintenance_pocs.star_rating ?? 5))}</span></span>
+                <span className="text-xs text-[#6b635c]"><strong>Rating:</strong> <StarRating rating={job.maintenance_pocs.star_rating} /></span>
                 <select className="field text-[11px] py-1 px-2 bg-white w-40" value={job.maintenance_pocs.stage || 'New'} onChange={e => handlePocStageUpdate(job.maintenance_pocs.id, e.target.value)}>
                   {POC_STAGES.map(s => <option key={s} value={s}>{s}</option>)}
                 </select>

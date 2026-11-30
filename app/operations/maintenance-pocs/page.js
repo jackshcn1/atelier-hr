@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import StarRating from '../../components/StarRating';
 
 const BASE_SPECIALITIES = [
   'AC Technician', 'Appliance Repair', 'Carpenter', 'Electrician', 'General Contractor', 'Masonry', 'Painter', 'Plumber'
@@ -359,8 +360,8 @@ export default function MaintenancePOCsPage() {
                     <h3 className="font-serif text-xl text-[#1e1812]">{poc.name}</h3>
                     <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-[#f6f4f2] text-[#8b6f4e] text-xs font-medium">{poc.speciality}</span>
                   </div>
-                  <div className="text-amber-500 font-bold text-sm" title={`${poc.star_rating ?? poc.rating ?? 5} / 5 stars`}>
-                    {'★'.repeat(poc.star_rating ?? poc.rating ?? 5)}{'☆'.repeat(5 - (poc.star_rating ?? poc.rating ?? 5))}
+                  <div className="text-amber-500 font-bold text-sm" title={poc.star_rating != null ? `${poc.star_rating} / 5 stars` : 'Not rated yet'}>
+                    <StarRating rating={poc.star_rating} className="text-amber-500 font-bold text-sm" />
                   </div>
                 </div>
 
