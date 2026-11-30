@@ -27,33 +27,81 @@ function formatQuote(q) {
   return q;
 }
 
-export async function GET(req, { params }) {
-  const { id } = await params;
-
-  // Use service role to bypass RLS for audit logs
-  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+/** The service-role client — it reads the parts of a job that RLS keeps from the browser. */
+function serviceClient() {
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false }
   });
+}
 
-  // 1. Fetch job
+/**
+ * The job as the page needs it: the job itself, the POC on it, its quotes and
+ * its history.
+ *
+ * **The GET and the PATCH both answer with this.** A change used to answer
+ * with the bare job row — no POC, no quotes, no history — and the page put
+ * that straight into its state. So completing a job made its POC, its
+ * estimates and its whole audit log disappear from the screen, even though
+ * every one of them was still on the books. The row the page gets back is now
+ * always the whole job.
+ *
+ * @param {object} supabase a service-role client
+ * @param {string} id the job's id
+ */
+async function readJob(supabase, id) {
   const { data: job, error: jobErr } = await supabase
     .from('maintenance_jobs')
-    .select('id, asset_serial, asset_name, service_type, priority, status, issues, comments, requested_by, requested_at, assigned_poc_id')
+    .select('*')
     .eq('id', id)
     .single();
+  if (jobErr) throw jobErr;
 
-  if (jobErr) return NextResponse.json({ error: jobErr.message }, { status: 500 });
-
-  // 2. Fetch relations
   const [{ data: pocs }, { data: quotes }, { data: logs }] = await Promise.all([
-    job.assigned_poc_id ? supabase.from('maintenance_pocs').select('*').eq('id', job.assigned_poc_id).maybeSingle() : { data: null },
+    job.assigned_poc_id
+      ? supabase.from('maintenance_pocs').select('*').eq('id', job.assigned_poc_id).maybeSingle()
+      : { data: null },
     supabase.from('job_quotes').select('*').eq('job_id', id),
     supabase.from('maintenance_audit_logs').select('*').eq('job_id', id)
   ]);
 
-  const formattedQuotes = (quotes || []).map(formatQuote);
+  return {
+    ...job,
+    maintenance_pocs: pocs || null,
+    job_quotes: (quotes || []).map(formatQuote),
+    maintenance_audit_logs: logs || [],
+  };
+}
 
-  return NextResponse.json({ job: { ...job, maintenance_pocs: pocs, job_quotes: formattedQuotes, maintenance_audit_logs: logs } });
+/**
+ * The whole job, for the answer.
+ *
+ * If the read back fails, the changed row on its own is still better than
+ * nothing — so it is used, and the failure is said out loud in the log.
+ */
+async function wholeJob(adminSupabase, id, fallback) {
+  try {
+    return await readJob(adminSupabase, id);
+  } catch (err) {
+    console.error(`The job could not be read back: ${err.message}`);
+    return fallback;
+  }
+}
+
+export async function GET(req, { params }) {
+  const { id } = await params;
+
+  // Use service role to bypass RLS for audit logs
+  const supabase = serviceClient();
+
+  try {
+    const job = await readJob(supabase, id);
+    return NextResponse.json({ job });
+  } catch (err) {
+    if (err?.code === 'PGRST116') {
+      return NextResponse.json({ error: 'That job is not on the books.' }, { status: 404 });
+    }
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
 }
 
 /** The fields that are said in the audit log, in words. */
@@ -78,6 +126,8 @@ export async function PATCH(req, { params }) {
     global: { headers: { Authorization: 'Bearer ' + token } },
     auth: { persistSession: false }
   });
+  // The answer is read back with the service role, so the job comes back whole.
+  const adminSupabase = serviceClient();
   const body = await req.json();
   // asset_status is a UI-only field: which status the asset gets when the job completes.
   const { asset_status: assetStatus, ...updates } = body;
@@ -200,7 +250,7 @@ export async function PATCH(req, { params }) {
       // itself is still saved.
       console.error(`The job was changed but its history was not written: ${logErr.message}`);
       return NextResponse.json({
-        job: data,
+        job: await wholeJob(adminSupabase, id, data),
         historyWritten: false,
         historyError: logErr.message,
       });
@@ -209,9 +259,6 @@ export async function PATCH(req, { params }) {
 
   if (changes.status === 'Approved' || changes.status === 'Rejected' || changes.status === 'Completed') {
     try {
-      const adminSupabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
-        auth: { persistSession: false }
-      });
       const { data: jobData } = await adminSupabase.from('maintenance_jobs').select('asset_serial').eq('id', id).single();
       if (jobData && jobData.asset_serial) {
         const { data: assetRow } = await adminSupabase
@@ -247,5 +294,5 @@ export async function PATCH(req, { params }) {
       console.error('Asset status sync error:', e);
     }
   }
-  return NextResponse.json({ job: data, historyWritten: true });
+  return NextResponse.json({ job: await wholeJob(adminSupabase, id, data), historyWritten: true });
 }

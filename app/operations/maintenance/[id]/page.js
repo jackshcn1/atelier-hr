@@ -12,6 +12,8 @@ export default function MaintenanceJobDetailPage() {
   const [job, setJob] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  // True when the job could be read but the rest of it could not.
+  const [partial, setPartial] = useState(false);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
   const canEdit = job && (job.status !== 'Completed' && job.status !== 'Rejected' && job.status !== 'Approved');
   const isAdminCanEdit = isAdmin && canEdit;
@@ -36,6 +38,10 @@ export default function MaintenanceJobDetailPage() {
   const [editForm, setEditForm] = useState({ service_type: '', comments: '', priority: 'normal' });
   const [showCompletedPicker, setShowCompletedPicker] = useState(false);
   const [completedStatus, setCompletedStatus] = useState('Available');
+  // The photograph of the finished work, chosen in the completion box.
+  const [jobPhoto, setJobPhoto] = useState(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoBroken, setPhotoBroken] = useState(false);
   const [pendingStageChange, setPendingStageChange] = useState(null);
   const [showEstimateModal, setShowEstimateModal] = useState(false);
   const [estDate, setEstDate] = useState(new Date().toISOString().split('T')[0]);
@@ -44,6 +50,25 @@ export default function MaintenanceJobDetailPage() {
   const [editingEstimate, setEditingEstimate] = useState(null);
 
   const POC_STAGES = ['New','Called','Not answering','Waiting on quote','Working','Completed','Replaced / Rejected'];
+
+  /**
+   * Read the whole job back — the job, the POC on it, its estimates and its
+   * history — and put it on the screen.
+   *
+   * Every change ends here. The route answers with the whole job, so this is
+   * one place that knows how to read one, and no handler can leave the page
+   * showing half a job.
+   */
+  const refreshJob = async () => {
+    const supabase = createClient();
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await fetch(`/api/maintenance/jobs/${jobId}`, {
+      headers: session ? { 'Authorization': `Bearer ${session.access_token}` } : {}
+    });
+    const d = await res.json().catch(() => ({}));
+    if (d.job) setJob(d.job);
+    return d.job;
+  };
 
   const SPECIALITY_OPTIONS = [
   'AC Technician', 'Appliance Repair', 'Carpenter', 'Electrician', 'General Contractor', 'Masonry', 'Painter', 'Plumber', 'Other', 'Add New'
@@ -86,11 +111,7 @@ export default function MaintenanceJobDetailPage() {
       });
       if (!res.ok) throw new Error('Failed to assign POC');
       setShowPocPicker(false);
-      const refreshRes = await fetch(`/api/maintenance/jobs/${jobId}`, {
-        headers: session ? { 'Authorization': `Bearer ${session.access_token}` } : {}
-      });
-      const d = await refreshRes.json();
-      if (d.job) setJob(d.job);
+      await refreshJob();
     } catch (err) {
       alert(err.message);
     }
@@ -194,10 +215,8 @@ export default function MaintenanceJobDetailPage() {
         setShowPocPicker(false);
         setShowPocForm(false);
         setPocForm({ name: '', speciality: 'Electrician', contact: '', alternateContact: '', reference: '', notes: '', rating: 5 });
-        // Refresh job to reflect assigned POC
-        const refreshRes = await fetch(`/api/maintenance/jobs/${jobId}`);
-        const refreshD = await refreshRes.json();
-        if (refreshD.job) setJob(refreshD.job);
+        // Read the job back to reflect the assigned POC.
+        await refreshJob();
       } else if (d.error === 'duplicate_contact') {
         setDuplicatePoc(d.existing_poc);
       } else {
@@ -239,6 +258,39 @@ export default function MaintenanceJobDetailPage() {
   };
   const statusLabel = (s) => (s === 'pending_approval' ? 'Pending approval' : s);
 
+  /**
+   * Put a photograph of the finished work into the job.
+   *
+   * The picture is saved to the restaurant's Google Drive and the job keeps
+   * the link, so the photo is found by reading the job. The job's history
+   * records who added it.
+   */
+  const uploadPhoto = async (file) => {
+    if (!file) return false;
+    setPhotoBusy(true);
+    setPhotoBroken(false);
+    try {
+      const supabase = createClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      const form = new FormData();
+      form.append('file', file);
+      const res = await fetch(`/api/maintenance/jobs/${jobId}/photo`, {
+        method: 'POST',
+        headers: session ? { 'Authorization': `Bearer ${session.access_token}` } : {},
+        body: form,
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || 'The photograph was not saved.');
+      await refreshJob();
+      return true;
+    } catch (err) {
+      alert(err.message);
+      return false;
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
   const confirmComplete = async () => {
     setShowCompletedPicker(false);
     if (!pendingStageChange) return;
@@ -258,6 +310,12 @@ export default function MaintenanceJobDetailPage() {
       const d = await res.json();
       if (d.job) setJob(d.job);
       setPendingStageChange(null);
+      setJobPhoto(null);
+
+      // The photograph goes in after the job is closed — a completed job can
+      // still be given its picture, and a failed picture never undoes the
+      // completion.
+      if (jobPhoto) await uploadPhoto(jobPhoto);
     } catch (err) {
       alert(err.message);
     } finally {
@@ -287,11 +345,7 @@ export default function MaintenanceJobDetailPage() {
       });
       if (!res.ok) throw new Error('Failed to update stage');
       // The change history is written by the server, which knows who did it.
-      const refreshRes = await fetch(`/api/maintenance/jobs/${jobId}`, {
-        headers: session ? { 'Authorization': `Bearer ${session.access_token}` } : {}
-      });
-      const d = await refreshRes.json();
-      if (d.job) setJob(d.job);
+      await refreshJob();
     } catch (err) {
       setJob(prev => ({ ...prev, status: oldStatus }));
       alert(err.message);
@@ -311,8 +365,10 @@ export default function MaintenanceJobDetailPage() {
         body: JSON.stringify({ status: 'Approved' })
       });
       if (!res.ok) throw new Error('Failed to approve');
-      // The change history is written by the server, which knows who did it.
-      setJob({ ...job, status: 'Approved' });
+      // The server writes the history and knows who wrote it, so the answer it
+      // gives back is the whole job — the history included.
+      const d = await res.json();
+      if (d.job) setJob(d.job);
     } catch (err) {
       alert(err.message);
     }
@@ -332,11 +388,7 @@ export default function MaintenanceJobDetailPage() {
       });
       if (!res.ok) throw new Error('Failed to update job');
       // The change history is written by the server, which knows what changed.
-      const refreshRes = await fetch(`/api/maintenance/jobs/${jobId}`, {
-        headers: session ? { 'Authorization': `Bearer ${session.access_token}` } : {}
-      });
-      const d = await refreshRes.json();
-      if (d.job) setJob(d.job);
+      await refreshJob();
       setIsEditing(false);
     } catch (err) {
       alert(err.message);
@@ -366,9 +418,9 @@ export default function MaintenanceJobDetailPage() {
       if (!res.ok) throw new Error(d.error || 'Failed to reject');
 
       // The rejection is written into the change history by the server, which
-      // knows who rejected it and why.
-
-      setJob({ ...job, status: 'Rejected', rejection_reason: reason });
+      // knows who rejected it and why — so the answer it gives back is the
+      // whole job, history included.
+      if (d.job) setJob(d.job);
       setShowRejectDialog(false);
       setRejectionReason('');
     } catch (err) {
@@ -391,14 +443,19 @@ export default function MaintenanceJobDetailPage() {
         }
         setError(d.error || `Request failed with status ${res.status}`);
 
-        // Fallback: query Supabase directly from the browser (session-scoped by RLS)
+        // The route could not be read. The job itself is read straight from the
+        // books so the page is not blank — but the POC, the estimates and the
+        // history are **not** faked as empty. A page that quietly says "no POC,
+        // no estimates, no history" is worse than one that says it could not
+        // load them, so the gap is shown instead.
         const { data: direct, error: directErr } = await supabase
           .from('maintenance_jobs')
           .select('*')
           .eq('id', jobId)
           .maybeSingle();
         if (direct) {
-          setJob({ ...direct, maintenance_pocs: null, job_quotes: [], maintenance_audit_logs: [] });
+          setJob({ ...direct });
+          setPartial(true);
         } else if (directErr) {
           setError(`${d.error || 'Request failed'} | Fallback: ${directErr.message}`);
         }
@@ -454,10 +511,8 @@ export default function MaintenanceJobDetailPage() {
       setEstLines([{name:'',units:1,cost:0}]);
       setEstDate(new Date().toISOString().split('T')[0]);
       setEstPoc('');
-      // Refresh job
-      const refresh = await fetch(`/api/maintenance/jobs/${jobId}`, { headers: session ? { Authorization: `Bearer ${session.access_token}` } : {} });
-      const refreshData = await refresh.json();
-      if (refreshData.job) setJob(refreshData.job);
+      // Read the job back with its estimates.
+      await refreshJob();
     } catch (e) { alert(e.message); }
   };
 
@@ -475,11 +530,7 @@ export default function MaintenanceJobDetailPage() {
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || 'Failed to approve');
-      const r = await fetch(`/api/maintenance/jobs/${jobId}`, {
-        headers: session ? { 'Authorization': `Bearer ${session.access_token}` } : {}
-      });
-      const refreshData = await r.json();
-      if (refreshData.job) setJob(refreshData.job);
+      await refreshJob();
     } catch (e) { alert(e.message); }
   };
 
@@ -497,11 +548,7 @@ export default function MaintenanceJobDetailPage() {
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || 'Failed to reject');
-      const r = await fetch(`/api/maintenance/jobs/${jobId}`, {
-        headers: session ? { 'Authorization': `Bearer ${session.access_token}` } : {}
-      });
-      const refreshData = await r.json();
-      if (refreshData.job) setJob(refreshData.job);
+      await refreshJob();
     } catch (e) { alert(e.message); }
   };
 
@@ -531,6 +578,14 @@ export default function MaintenanceJobDetailPage() {
             </div>
           )}
         </div>
+
+        {/* Some of the job could not be loaded — said out loud, not faked as empty. */}
+        {partial && (
+          <div className="bg-amber-50 border border-amber-200 text-amber-900 text-xs rounded p-3 mb-6">
+            Some of this job could not be loaded, so the maintenance POC, the estimates and the history are
+            missing from the screen. Refresh the page to try again.
+          </div>
+        )}
 
         {/* Rejection Reason Dialog */}
         {showRejectDialog && (
@@ -575,6 +630,19 @@ export default function MaintenanceJobDetailPage() {
                 >
                   {ASSET_STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
+              </label>
+              <label className="block mt-4">
+                <span className="text-xs font-medium text-[#6b635c] mb-1 block">Photograph of the finished work (optional)</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={e => setJobPhoto(e.target.files?.[0] || null)}
+                  className="field text-sm w-full"
+                />
+                <span className="text-[11px] text-[#6b635c]">
+                  The picture is saved to the restaurant&rsquo;s Google Drive, in the
+                  &ldquo;Atelier - Maintenance job photos&rdquo; folder.
+                </span>
               </label>
               <div className="flex gap-3 mt-5">
                 <button onClick={confirmComplete} className="btn-primary text-sm px-4 py-2">Complete Job</button>
@@ -837,7 +905,49 @@ export default function MaintenanceJobDetailPage() {
           {/* Completion Report */}
           <section className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
             <h2 className="font-serif text-xl mb-4">Completion Report</h2>
-            <p className="text-xs text-[#6b635c]">Not completed yet — editable until status reaches Completed.</p>
+            {job.completion_image ? (
+              <div>
+                {photoBroken ? (
+                  <p className="text-xs text-[#6b635c]">
+                    The photograph is on the books, but it could not be shown just now. Open it in Drive below.
+                  </p>
+                ) : (
+                  <img
+                    src={`/api/maintenance/jobs/${job.id}/photo`}
+                    alt="The finished work"
+                    className="rounded border border-[#ebe8e4] max-h-96 w-auto"
+                    onError={() => setPhotoBroken(true)}
+                  />
+                )}
+                <div className="flex items-center gap-3 mt-3 flex-wrap">
+                  <a href={job.completion_image} target="_blank" rel="noreferrer" className="text-xs text-[#8b6f4e] underline">Open in Google Drive</a>
+                  <label className="btn-secondary text-xs px-3 py-1 cursor-pointer">
+                    {photoBusy ? 'Saving...' : 'Replace the photograph'}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={e => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); }}
+                    />
+                  </label>
+                </div>
+              </div>
+            ) : job.status === 'Completed' ? (
+              <div className="flex items-center gap-3 flex-wrap">
+                <p className="text-xs text-[#6b635c]">No photograph of the finished work yet.</p>
+                <label className="btn-secondary text-xs px-3 py-1 cursor-pointer">
+                  {photoBusy ? 'Saving...' : 'Add a photograph'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={e => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); }}
+                  />
+                </label>
+              </div>
+            ) : (
+              <p className="text-xs text-[#6b635c]">Not completed yet — editable until status reaches Completed.</p>
+            )}
           </section>
 
           {/* Audit Log */}
