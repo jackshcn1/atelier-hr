@@ -626,6 +626,36 @@ scope Google's own Business Profile setup guide names is the same one. The
 `businessprofile` scope is the newer one for the v1 APIs; `business.manage`
 covers all of them and is what this site asks for.
 
+### The Overview asks whether Google is connected — so that function must work (30 Nov 2026)
+
+**The Overview page died on 30 November 2026 with *"oauthConfigured is not
+defined"*.** The cause was one line, in `lib/googleConnections.js`:
+
+```js
+export { oauthConfigured } from './googleOAuth.js';   // ← a re-export, NOT an import
+```
+
+**A re-export publishes the name to other modules and leaves it out of this
+module's own scope.** `connectionStatus()` — three lines further down — calls
+it, so the moment anything asked whether a Google connection was there, the
+call threw. The Customer Overview asks on every load, so the page was dead.
+
+```js
+import { oauthConfigured } from './googleOAuth.js';
+// …
+export { oauthConfigured };
+```
+
+**Nothing caught it, because no check ever called the function.** There is now
+one that does (`npm run test:drive`), and it fails with the bug back and passes
+with the fix in.
+
+**The rule:** *a re-export is not an import.* `export { x } from './y.js'` is
+for handing a name **on**; if the module also **uses** the name, it has to be
+imported as well. **Every other error in the app says what is wrong** — this
+one said only that a name was missing, and the name was in the file, **just not
+in its scope**.
+
 ### How the listing is found — the place id is under `metadata`
 
 Our listing is found by its **place id** (`ChIJ2dZj-yO7BTsR3dRz2zTaMjg`) and
