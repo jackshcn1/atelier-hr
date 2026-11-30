@@ -221,19 +221,63 @@ so exactly **₹5,020 has been paid** (order `10757`, a ₹5,025 bill with ₹5
 left). So `customer_orders.amount` is the **face value** of a bill (what was
 paid plus what was not), not the balance.
 
-**The real gap is six bills.** These were recorded as due **in full** and are
-still not on the report — ₹30,913 in total:
+**The real gap is seven bills.** These were recorded as due **in full** (nothing
+received) and are still not on the report — ₹35,938 in total. What Petpooja's
+own records say about each:
 
-- `18467` ARCH GLOBAL SERVICES, 17 Sep, ₹9,998, "Due Payment"
-- `18530` ARCH GLOBAL SERVICES, 18 Sep, ₹8,775, "Due Payment"
-- `14529` SEASON 2 PEROORKKADA, 11 Aug, ₹6,190, "Part Payment"
-- `Memo` V LOGIC INNOVATIONS PVT LTD, 29 Nov, ₹2,600, "Part Payment"
-- `Memo` SEASON 2 PEROORKKADA, 15 Oct, ₹2,200, "Part Payment"
-- `13857` MATHEW, 5 Aug, ₹1,150, "Part Payment"
+**Cancelled in Petpooja — nothing is owed, and nothing ever will be (₹28,598):**
 
-Most are certainly paid since. The two **"Memo"** rows are the ones worth a
-human eye: "Memo" is a **hand-entered** sale, and both are recent. Nothing in
-the books can settle them — only Petpooja can.
+- `Memo` V LOGIC INNOVATIONS PVT LTD, 29 Nov, ₹2,600 — **Cancelled**
+- `Memo` SEASON 2 PEROORKKADA, 15 Oct, ₹2,200 — **Cancelled**
+- `18467` ARCH GLOBAL SERVICES, 17 Sep, ₹9,998 — **Cancelled**
+- `18530` ARCH GLOBAL SERVICES, 18 Sep, ₹8,775 — **Cancelled**
+- `9727` FAVORITE CONSTRUCTIONS, 29 Jun, ₹5,025 — **Cancelled**
+
+**Live bills, nothing received, but no open invoice balance (₹7,340):**
+
+- `14529` SEASON 2 PEROORKKADA, 11 Aug, ₹6,190 — **Printed**
+- `13857` MATHEW, 5 Aug, ₹1,150 — **Printed**
+
+Only those two need a human eye. The report is an **invoice** report, and a
+hand-entered sale with no invoice number ("Memo") never appears on it whatever
+its payment state — so a Memo bill's absence proves nothing on its own. For
+these two the sale records show nothing received, yet Petpooja's invoice
+module shows no balance open, which means it was settled or written off.
+
+**How a bill's real payment state is read (30 Nov 2026).** Two Petpooja
+sources, both pulled read-only:
+
+- **The Due Payment Report's own columns** are `Invoice No. | Date | Customer
+  Name | Customer Phone | Settled By | Total | Received Amount | Remaining
+  Amount`. **"Received Amount" is the money actually received** and "Remaining
+  Amount" is what is still owed — so the report answers the question directly
+  rather than by inference. The report's first row is a **Total** row
+  (`Total | Received | Remaining`).
+- **The All Orders export** carries the sale's **Status** (`Printed`,
+  `Cancelled`) and one row per payment, with its method (`Due Payment`,
+  `Unpaid`, `Cash`, `Card`, `UPI`…) and amount. **"Cancelled" is the answer
+  for a dead bill** — that is what settled the five above.
+
+**A figure that is "as of the last pull" can be hours out of date — and
+out of date by lakhs.** On 30 Nov the last pull (09:58 IST) read ₹62,190. At
+17:40 the same report read **₹3,98,310**, because in between GUIDEHOUSE
+placed two orders (`26101` at 11:00 and `26102` at 11:05) worth **₹3,36,120**
+— the same four items both times (Amuk Kool 180 Ml, Cake Pcs 30, Cookies Pcs
+15, Mr.makhana Black Salt 21 Gm), both **"Due Payment"**, nothing received.
+The site could not show them because the pull had already run.
+
+**Reading a report without touching the books.** The engine can be pointed at
+a stub database so the live books are unreachable:
+
+```
+SUPABASE_URL="http://127.0.0.1:<port>" SUPABASE_SERVICE_ROLE_KEY="stub" \
+NEXT_PUBLIC_SUPABASE_URL="http://127.0.0.1:<port>" \
+SYNC_REPORTS="due_payment" SYNC_FINANCE_ONLY=1 node scripts/petpooja-sync.mjs
+```
+
+The stub answers every query with an empty result, so the report is really
+pulled and the answer is written nowhere. `scripts/petpooja-config.json`
+supplies the Petpooja login.
 
 **A number that is exact about a narrower thing must say so.** The page should
 not let "₹62,190 outstanding" be read as the whole of what is owed.
