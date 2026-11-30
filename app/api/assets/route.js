@@ -20,6 +20,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { assetNumbers, warrantyTill } from '../../../lib/assets.js';
+import { currentActor } from '../../../lib/actor.js';
 
 /** A job that is still open means the thing is in Maintenance. */
 const OPEN_JOB_STATUSES = [
@@ -83,29 +84,6 @@ function writeRefused(error) {
     return 'Only an administrator, or someone with the settings permission, can change the asset register.';
   }
   return message;
-}
-
-/**
- * Who is doing this.
- *
- * The change history says a name, not a session — so the person is looked up
- * from the token that made the request, not from whoever happens to be first
- * in the list.
- */
-async function currentActor(supabase, token) {
-  try {
-    const { data: userData } = await supabase.auth.getUser(token);
-    const user = userData?.user;
-    if (!user) return 'Someone';
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('display_name, email')
-      .eq('id', user.id)
-      .maybeSingle();
-    return profile?.display_name || profile?.email || user.email || 'Someone';
-  } catch {
-    return 'Someone';
-  }
 }
 
 /**

@@ -27,7 +27,8 @@
     "test:compliance-reminders": "node tests/compliance-reminders-verify.mjs",
     "test:compliance-reminders-live": "node tests/compliance-reminders-live.mjs",
     "test:assets": "node tests/assets-verify.mjs",
-    "test:assets-page": "node tests/assets-page-verify.mjs"
+    "test:assets-page": "node tests/assets-page-verify.mjs",
+    "test:maintenance-poc": "node tests/maintenance-poc-verify.mjs"
   },
   "dependencies": {
     "@sparticuz/chromium": "^153.0.0",

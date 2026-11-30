@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { actorFromRequest } from '../../../../lib/actor.js';
 
 function formatQuote(q) {
   if (!q) return q;
@@ -127,11 +128,13 @@ export async function PATCH(req) {
     const { data: quoteRow } = await supabase.from('job_quotes').select('job_id, vendor_name').eq('id', id).maybeSingle();
     if (quoteRow) {
       const actionName = (is_approved || status === 'approved') ? 'Estimate Approved' : 'Estimate Rejected';
+      // The person who did it, taken from the request — not a placeholder.
+      const who = await actorFromRequest(req);
       await supabase.from('maintenance_audit_logs').insert({
         job_id: quoteRow.job_id,
-        user_name: 'Super Admin',
+        user_name: who,
         action: actionName.toLowerCase().replace(/ /g, '_'),
-        details: `Super Admin ${actionName.toLowerCase()} for ${quoteRow.vendor_name || 'Vendor Quote'}`
+        details: `${who} ${actionName.toLowerCase()} for ${quoteRow.vendor_name || 'Vendor Quote'}`
       });
     }
   } catch (e) {

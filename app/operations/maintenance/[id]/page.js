@@ -24,10 +24,10 @@ export default function MaintenanceJobDetailPage() {
     auditEntries.unshift({ timestamp: job.requested_at, user_name: job.requested_by || 'System', action: 'created', details: `Job ${job.id} raised for ${job.asset_serial}` });
   }
   if (job?.status === 'Approved' && !auditEntries.some(e => String(e.action || '').toLowerCase() === 'approved')) {
-    auditEntries.push({ timestamp: new Date().toISOString(), user_name: 'Super Admin', action: 'approved', details: 'Maintenance request approved' });
+    auditEntries.push({ timestamp: new Date().toISOString(), user_name: '', action: 'approved', details: 'Maintenance request approved' });
   }
   if (job?.status === 'Rejected' && job?.rejection_reason && !auditEntries.some(e => String(e.action || '').toLowerCase() === 'rejected')) {
-    auditEntries.push({ timestamp: new Date().toISOString(), user_name: 'Super Admin', action: 'rejected', details: `Rejected — ${job.rejection_reason}` });
+    auditEntries.push({ timestamp: new Date().toISOString(), user_name: '', action: 'rejected', details: `Rejected — ${job.rejection_reason}` });
   }
   // Sort by timestamp so audit order is preserved regardless of push/unshift
   auditEntries.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
@@ -160,6 +160,8 @@ export default function MaintenanceJobDetailPage() {
       return;
     }
     try {
+      const supabase = createClient();
+      const { data: { session } } = await supabase.auth.getSession();
       const res = await fetch('/api/maintenance/pocs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -177,11 +179,18 @@ export default function MaintenanceJobDetailPage() {
       const d = await res.json();
       if (d.poc) {
         // Assign the new POC to this job
-        await fetch(`/api/maintenance/jobs/${jobId}`, {
+        const assignRes = await fetch(`/api/maintenance/jobs/${jobId}`, {
           method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', 'Authorization': '' },
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': session ? `Bearer ${session.access_token}` : '',
+          },
           body: JSON.stringify({ assigned_poc_id: d.poc.id })
         });
+        if (!assignRes.ok) {
+          const assignErr = await assignRes.json().catch(() => ({}));
+          throw new Error(assignErr.error || 'The new POC was created but could not be assigned to the job.');
+        }
         setShowPocPicker(false);
         setShowPocForm(false);
         setPocForm({ name: '', speciality: 'Electrician', contact: '', alternateContact: '', reference: '', notes: '', rating: 5 });
@@ -277,13 +286,7 @@ export default function MaintenanceJobDetailPage() {
         body: JSON.stringify({ status: newStage })
       });
       if (!res.ok) throw new Error('Failed to update stage');
-      try {
-        await fetch('/api/maintenance/audit', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': session ? `Bearer ${session.access_token}` : '' },
-          body: JSON.stringify({ job_id: jobId, user_name: 'Super Admin', action: 'stage_changed', details: `Stage changed from ${oldStatus} to ${newStage}` })
-        });
-      } catch (_) {}
+      // The change history is written by the server, which knows who did it.
       const refreshRes = await fetch(`/api/maintenance/jobs/${jobId}`, {
         headers: session ? { 'Authorization': `Bearer ${session.access_token}` } : {}
       });
@@ -308,13 +311,7 @@ export default function MaintenanceJobDetailPage() {
         body: JSON.stringify({ status: 'Approved' })
       });
       if (!res.ok) throw new Error('Failed to approve');
-      try {
-        await fetch('/api/maintenance/audit', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-          body: JSON.stringify({ job_id: jobId, user_name: 'Super Admin', action: 'approved', details: 'Maintenance request approved' })
-        });
-      } catch (_) {}
+      // The change history is written by the server, which knows who did it.
       setJob({ ...job, status: 'Approved' });
     } catch (err) {
       alert(err.message);
@@ -334,13 +331,7 @@ export default function MaintenanceJobDetailPage() {
         body: JSON.stringify(editForm)
       });
       if (!res.ok) throw new Error('Failed to update job');
-      try {
-        await fetch('/api/maintenance/audit', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': session ? `Bearer ${session.access_token}` : '' },
-          body: JSON.stringify({ job_id: jobId, user_name: 'Super Admin', action: 'overview_updated', details: 'Overview details updated' })
-        });
-      } catch (_) {}
+      // The change history is written by the server, which knows what changed.
       const refreshRes = await fetch(`/api/maintenance/jobs/${jobId}`, {
         headers: session ? { 'Authorization': `Bearer ${session.access_token}` } : {}
       });
@@ -374,23 +365,8 @@ export default function MaintenanceJobDetailPage() {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || 'Failed to reject');
 
-      // Record rejection in the job audit log
-      try {
-        await fetch('/api/maintenance/audit', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${session.access_token}`
-          },
-          body: JSON.stringify({
-            job_id: jobId,
-            user_name: 'Super Admin',
-            action: 'rejected',
-            details: `Maintenance request rejected by Super Admin — ${reason}`,
-            comment: reason,
-          })
-        });
-      } catch (_) {}
+      // The rejection is written into the change history by the server, which
+      // knows who rejected it and why.
 
       setJob({ ...job, status: 'Rejected', rejection_reason: reason });
       setShowRejectDialog(false);
@@ -655,7 +631,16 @@ export default function MaintenanceJobDetailPage() {
                   pocs.length === 0 ? <div className="text-sm text-[#6b635c]">No matching POCs.</div> : pocs.map(p => (
                     <div key={p.id} className="flex items-center justify-between bg-[#f6f4f2] p-3 rounded">
                       <div>
-                        <div className="font-medium text-sm">{p.name}</div>
+                        <div className="font-medium text-sm flex items-center gap-2">
+                          {p.name}
+                          {/* The rating, so ten electricians can be compared at a glance */}
+                          <span
+                            className="text-amber-500 text-xs tracking-tight"
+                            title={`${p.star_rating ?? 5} out of 5`}
+                          >
+                            {'★'.repeat(p.star_rating ?? 5)}{'☆'.repeat(Math.max(0, 5 - (p.star_rating ?? 5)))}
+                          </span>
+                        </div>
                         <div className="text-xs text-[#6b635c]">{p.speciality} · {p.contact_primary || ''}</div>
                       </div>
                       <button onClick={() => handleAssignPoc(p)} className="btn-primary text-xs px-3 py-1">Select</button>
@@ -858,7 +843,14 @@ export default function MaintenanceJobDetailPage() {
           {/* Audit Log */}
           <section className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
             <h2 className="font-serif text-xl mb-4">Audit Log</h2>
-            {job.status === 'Approved' && <div className="pill-good text-xs px-2 py-1 mb-3 inline-block">Approved — Maintenance request approved by Super Admin</div>}
+            {job.status === 'Approved' && (
+              <div className="pill-good text-xs px-2 py-1 mb-3 inline-block">
+                Approved — maintenance request approved{(() => {
+                  const entry = auditEntries.find(e => String(e.action || '').toLowerCase() === 'approved');
+                  return entry?.user_name ? ` by ${entry.user_name}` : '';
+                })()}
+              </div>
+            )}
             {job.status === 'Rejected' && job.rejection_reason && <div className="pill-bad text-xs px-2 py-1 mb-3 inline-block">Rejected — {job.rejection_reason}</div>}
             <div className="space-y-2 text-xs">
               {auditEntries.length > 0 ? (

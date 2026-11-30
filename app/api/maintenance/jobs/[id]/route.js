@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
+import { currentActor } from '../../../../../lib/actor.js';
 
 function formatQuote(q) {
   if (!q) return q;
@@ -55,10 +56,24 @@ export async function GET(req, { params }) {
   return NextResponse.json({ job: { ...job, maintenance_pocs: pocs, job_quotes: formattedQuotes, maintenance_audit_logs: logs } });
 }
 
+/** The fields that are said in the audit log, in words. */
+const FIELD_WORDS = {
+  service_type: 'service type',
+  comments: 'comments',
+  priority: 'priority',
+  issues: 'issues',
+  asset_name: 'asset name',
+  requested_by: 'raised by',
+};
+
 export async function PATCH(req, { params }) {
   const { id } = await params;
   const authHeader = req.headers.get('Authorization') || '';
-  const token = authHeader.replace(/^Bearer\s+/i, '');
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  if (!token) {
+    return NextResponse.json({ error: 'Sign in to change a maintenance job.' }, { status: 401 });
+  }
+
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
     global: { headers: { Authorization: 'Bearer ' + token } },
     auth: { persistSession: false }
@@ -66,10 +81,133 @@ export async function PATCH(req, { params }) {
   const body = await req.json();
   // asset_status is a UI-only field: which status the asset gets when the job completes.
   const { asset_status: assetStatus, ...updates } = body;
-  const { data, error } = await supabase.from('maintenance_jobs').update(updates).eq('id', id).select().single();
+
+  // What the job looks like before the change — the audit log is written
+  // against this, not against what was asked for.
+  const { data: before, error: readErr } = await supabase
+    .from('maintenance_jobs')
+    .select('id, status, assigned_poc_id, service_type, comments, priority, issues, asset_serial, rejection_reason')
+    .eq('id', id)
+    .maybeSingle();
+  if (readErr) return NextResponse.json({ error: readErr.message }, { status: 500 });
+  if (!before) {
+    return NextResponse.json({ error: 'That job is not on the books.' }, { status: 404 });
+  }
+
+  const changes = { ...updates };
+
+  // **Choosing a POC puts the job in Assigned.**
+  //
+  // A job that has been approved but has nobody on it is a job that waits.
+  // So picking the person who will do the work moves it on by itself, and
+  // taking that person off puts it back in the queue.
+  const pocChanged = Object.prototype.hasOwnProperty.call(changes, 'assigned_poc_id')
+    && String(changes.assigned_poc_id ?? '') !== String(before.assigned_poc_id ?? '');
+  if (pocChanged) {
+    if (changes.assigned_poc_id && before.status === 'Approved') {
+      changes.status = 'Assigned';
+    } else if (!changes.assigned_poc_id && before.status === 'Assigned') {
+      changes.status = 'Approved';
+    }
+  }
+
+  const { data, error } = await supabase.from('maintenance_jobs').update(changes).eq('id', id).select().single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  if (updates.status === 'Approved' || updates.status === 'Rejected' || updates.status === 'Completed') {
+  // ---- the change history -------------------------------------------------
+  // Every change is written down here, on the server, by whoever made it —
+  // so a change made from the asset page, the job page or a script is all
+  // recorded the same way.
+  const actor = await currentActor(supabase, token);
+  const now = new Date().toISOString();
+  const rows = [];
+
+  if (pocChanged) {
+    const pocId = changes.assigned_poc_id;
+    const poc = pocId
+      ? (await supabase.from('maintenance_pocs').select('id, name, speciality, contact_primary').eq('id', pocId).maybeSingle()).data
+      : null;
+    const previous = before.assigned_poc_id
+      ? (await supabase.from('maintenance_pocs').select('id, name').eq('id', before.assigned_poc_id).maybeSingle()).data
+      : null;
+
+    if (poc) {
+      rows.push({
+        job_id: id,
+        user_name: actor,
+        action: 'poc_assigned',
+        details: `Assigned ${poc.name}${poc.speciality ? ` (${poc.speciality})` : ''} as the maintenance POC`,
+        comment: poc.contact_primary ? `Contact ${poc.contact_primary}` : null,
+        timestamp: now,
+      });
+    } else {
+      rows.push({
+        job_id: id,
+        user_name: actor,
+        action: 'poc_removed',
+        details: previous
+          ? `Removed ${previous.name} from the job`
+          : 'Removed the maintenance POC from the job',
+        comment: null,
+        timestamp: now,
+      });
+    }
+  }
+
+  if (changes.status && changes.status !== before.status) {
+    const action = {
+      Approved: 'approved',
+      Rejected: 'rejected',
+      Completed: 'completed',
+    }[changes.status] || 'stage_changed';
+    const details = {
+      Approved: 'Maintenance request approved',
+      Rejected: changes.rejection_reason
+        ? `Rejected — ${changes.rejection_reason}`
+        : 'Maintenance request rejected',
+      Completed: 'Job completed',
+    }[changes.status] || `Stage changed from ${before.status} to ${changes.status}`;
+    rows.push({
+      job_id: id,
+      user_name: actor,
+      action,
+      details,
+      comment: null,
+      timestamp: now,
+    });
+  }
+
+  const otherFields = Object.keys(changes).filter(
+    field => !['status', 'assigned_poc_id', 'rejection_reason'].includes(field)
+      && String(changes[field] ?? '') !== String(before[field] ?? ''),
+  );
+  if (otherFields.length) {
+    rows.push({
+      job_id: id,
+      user_name: actor,
+      action: 'overview_updated',
+      details: `Updated the ${otherFields.map(f => FIELD_WORDS[f] || f).join(', the ')}`,
+      comment: null,
+      timestamp: now,
+    });
+  }
+
+  if (rows.length) {
+    const { error: logErr } = await supabase.from('maintenance_audit_logs').insert(rows);
+    if (logErr) {
+      // A change that was saved but not recorded is worse than one that was
+      // refused — the record would lie. It is said out loud, and the change
+      // itself is still saved.
+      console.error(`The job was changed but its history was not written: ${logErr.message}`);
+      return NextResponse.json({
+        job: data,
+        historyWritten: false,
+        historyError: logErr.message,
+      });
+    }
+  }
+
+  if (changes.status === 'Approved' || changes.status === 'Rejected' || changes.status === 'Completed') {
     try {
       const adminSupabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
         auth: { persistSession: false }
@@ -83,20 +221,20 @@ export async function PATCH(req, { params }) {
           .maybeSingle();
 
         if (assetRow) {
-          if (updates.status === 'Approved') {
+          if (changes.status === 'Approved') {
             // Remember the status the asset had before maintenance so it can be restored on rejection.
             const pre = assetRow.pre_maintenance_status || (assetRow.status && assetRow.status !== 'Maintenance' ? assetRow.status : null);
             await adminSupabase
               .from('assets')
               .update({ status: 'Maintenance', pre_maintenance_status: pre })
               .eq('asset_number', jobData.asset_serial);
-          } else if (updates.status === 'Rejected') {
+          } else if (changes.status === 'Rejected') {
             // Rejected: revert to the status the asset had before maintenance.
             await adminSupabase
               .from('assets')
               .update({ status: assetRow.pre_maintenance_status || 'Available', pre_maintenance_status: null })
               .eq('asset_number', jobData.asset_serial);
-          } else if (updates.status === 'Completed') {
+          } else if (changes.status === 'Completed') {
             // Completed: the user picks the status the asset now carries.
             await adminSupabase
               .from('assets')
@@ -109,5 +247,5 @@ export async function PATCH(req, { params }) {
       console.error('Asset status sync error:', e);
     }
   }
-  return NextResponse.json({ job: data });
+  return NextResponse.json({ job: data, historyWritten: true });
 }
