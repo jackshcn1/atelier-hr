@@ -204,12 +204,36 @@ pulls **group 9** (purchase invoices) only — the bills *you* owe. The money ow
    you what is outstanding *now*, never what was outstanding then.
 2. **The report covers credit bills only.** Every one of the 12 open invoices
    matches an order in `customer_orders` whose payment type is **"Due
-   Payment"**. Since 1 Aug 2026 the books hold **186 counter bills** that
-   Petpooja marks "part unpaid" (pick-up, delivery, dine-in) worth
-   **₹3,80,902 of bill value** — and **none** of them are on the report. We
-   hold the full bill for those, not the balance, so the books cannot say how
-   much of that is still owed. Petpooja's own view is that it is not
-   outstanding; the number is simply narrower than "everyone who might owe".
+   Payment"**. The books hold **411 bills since 6 Mar 2026** that Petpooja's
+   *sales* export labels "part unpaid" or "Due Payment" and that are **not** on
+   the report — ₹9,92,109 of bill value. **None of those is money owed.** See
+   below.
+
+**"Part unpaid" in the sales export is a record of how the bill was taken, not
+of what is still owed (checked 30 Nov 2026).** The Executive Sales Summary
+records the payment mode as it stood **at the moment of sale**, and Petpooja
+never updates it. A bill still carrying the label today is one that was
+**paid** — otherwise it would be on the Due Payment Report.
+
+The proof is in the arithmetic of the twelve bills that *are* on the report:
+their bill value adds up to **₹67,210**, of which **₹62,190** is still owed —
+so exactly **₹5,020 has been paid** (order `10757`, a ₹5,025 bill with ₹5
+left). So `customer_orders.amount` is the **face value** of a bill (what was
+paid plus what was not), not the balance.
+
+**The real gap is six bills.** These were recorded as due **in full** and are
+still not on the report — ₹30,913 in total:
+
+- `18467` ARCH GLOBAL SERVICES, 17 Sep, ₹9,998, "Due Payment"
+- `18530` ARCH GLOBAL SERVICES, 18 Sep, ₹8,775, "Due Payment"
+- `14529` SEASON 2 PEROORKKADA, 11 Aug, ₹6,190, "Part Payment"
+- `Memo` V LOGIC INNOVATIONS PVT LTD, 29 Nov, ₹2,600, "Part Payment"
+- `Memo` SEASON 2 PEROORKKADA, 15 Oct, ₹2,200, "Part Payment"
+- `13857` MATHEW, 5 Aug, ₹1,150, "Part Payment"
+
+Most are certainly paid since. The two **"Memo"** rows are the ones worth a
+human eye: "Memo" is a **hand-entered** sale, and both are recent. Nothing in
+the books can settle them — only Petpooja can.
 
 **A number that is exact about a narrower thing must say so.** The page should
 not let "₹62,190 outstanding" be read as the whole of what is owed.
