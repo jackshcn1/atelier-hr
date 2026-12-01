@@ -53,6 +53,22 @@ check('extra spacing does not matter', () => {
   assert.ok(sameVendor('G K PAINTS', 'g k paints'));
 });
 
+check('initials written apart are the same initials written together', () => {
+  // The agency's own name, written two ways by two people. It was one supplier
+  // split into two rows on the books, and the money went with it.
+  assert.ok(sameVendor('KR Agency', 'K R Agency'));
+  assert.ok(sameVendor('K R Agency', 'k  r  agency'));
+  assert.equal(vendorNameKey('K R Agency'), 'kr agency');
+  assert.equal(vendorNameKey('A J AGENCIES'), 'aj agencies');
+});
+
+check('a longer word is never joined to its neighbour', () => {
+  // Only single letters are joined up. Two suppliers whose names differ by a
+  // space inside a word must stay two suppliers.
+  assert.ok(!sameVendor('BSP VEGETABLES AND FRUITS', 'BSPVEGETABLES AND FRUITS'));
+  assert.ok(!sameVendor('FRESH FISH CO', 'FRESHFISH CO'));
+});
+
 check('a missing apostrophe is NOT folded by the rule — that is a judgement', () => {
   // "Baker's Hub" and "Bakers Hub" are the same shop, but the rule cannot
   // know that: an apostrophe reads as a separator, so the two spellings
