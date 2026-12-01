@@ -109,15 +109,79 @@ await check('a span of months adds the months up', async () => {
   near(d.net_pl, revenue - costs - salary, 'net profit');
 });
 
-await check('the money owed by customers is where things stand now, not a sum', async () => {
+await check('the money owed is where things stand now, not a sum', async () => {
   const span = await json(await dashboardGET(req('/api/finance/dashboard?month=2026-11&range=3')));
   const latest = await json(await dashboardGET(req('/api/finance/dashboard?month=2026-11')));
   if (Math.abs(span.body.data.receivables.totals.outstanding - latest.body.data.receivables.totals.outstanding) > 0.01) {
-    throw new Error('the span added the money owed up instead of reporting where things stand');
+    throw new Error('the span added the money owed by customers up instead of reporting where things stand');
   }
-  // The bills, on the other hand, do add up across the span.
-  if (span.body.data.payables.totals.unpaid < latest.body.data.payables.totals.unpaid) {
-    throw new Error('the span lost some of the unpaid bills');
+  // The bills owed to suppliers are a balance as well. A bill unpaid in
+  // September is still unpaid in November, so the span reports the same
+  // figure a single month does.
+  if (Math.abs(span.body.data.payables.totals.unpaid - latest.body.data.payables.totals.unpaid) > 0.01) {
+    throw new Error('the span added the unpaid bills up instead of reporting where things stand');
+  }
+});
+
+await check('the money owed is the same whichever month you look at, because it carries forward', async () => {
+  const nov = await json(await dashboardGET(req('/api/finance/dashboard?month=2026-11')));
+  const dec = await json(await dashboardGET(req('/api/finance/dashboard?month=2026-12')));
+  if (Math.abs(nov.body.data.receivables.totals.outstanding - dec.body.data.receivables.totals.outstanding) > 0.01) {
+    throw new Error('the money owed by customers changed with the month — it is a balance, not a monthly flow');
+  }
+  if (Math.abs(nov.body.data.payables.totals.unpaid - dec.body.data.payables.totals.unpaid) > 0.01) {
+    throw new Error('the money owed to suppliers changed with the month — it is a balance, not a monthly flow');
+  }
+});
+
+await check('the money owed to suppliers carries the older bills forward', async () => {
+  const d = dash.body.data;
+  // Every unpaid bill in the books, whichever month it is from.
+  const rows = await readAllRows((from, to) =>
+    sb
+      .from('expenses')
+      .select('amount, debit_note, invoice_date')
+      .or('payment_status.is.null,payment_status.neq.paid')
+      .range(from, to));
+
+  let allTotal = 0;
+  let olderTotal = 0;
+  for (const row of rows || []) {
+    if (Number(row.debit_note || 0) > 0) continue; // a credit note is not a bill
+    const amount = Number(row.amount || 0);
+    allTotal += amount;
+    if (String(row.invoice_date || '') < '2026-12-01') olderTotal += amount;
+  }
+
+  if (olderTotal <= 0) throw new Error('there are no older unpaid bills in the books to carry forward');
+  if (Math.abs(d.payables.totals.unpaid - allTotal) > 1) {
+    throw new Error(`the page says ₹${d.payables.totals.unpaid} is owed, but the books hold ₹${allTotal} of unpaid bills`);
+  }
+  if (d.payables.totals.unpaid < olderTotal - 1) {
+    throw new Error(`the payable ₹${d.payables.totals.unpaid} left out ₹${olderTotal} of bills from earlier months`);
+  }
+});
+
+await check('the money owed by customers says when it was read, and the lines add up', () => {
+  const t = dash.body.data.receivables.totals;
+  if (!t.asOf) throw new Error('no as-of time on the money owed by customers');
+  if (t.invoiceCount > 0 && t.outstanding <= 0) {
+    throw new Error('there are open invoices but nothing is outstanding');
+  }
+  const sum = dash.body.data.receivables.customers.reduce((s, line) => s + line.amount, 0);
+  if (Math.abs(sum - t.outstanding) > 0.01) {
+    throw new Error(`the customer lines add up to ₹${sum}, but the amount is ₹${t.outstanding}`);
+  }
+});
+
+await check('the finance pages agree about the money owed', async () => {
+  const cash = await json(await cashflowGET(req('/api/finance/cashflow')));
+  const pnl = await json(await pnlGET(req('/api/finance/pnl')));
+  if (Math.abs(cash.body.data.receivables.totals.outstanding - dash.body.data.receivables.totals.outstanding) > 0.01) {
+    throw new Error('the cashflow page and the dashboard disagree about the money owed by customers');
+  }
+  if (Math.abs(pnl.body.data.payables.unpaid - dash.body.data.payables.totals.unpaid) > 0.01) {
+    throw new Error('the P&L and the dashboard disagree about the money owed to suppliers');
   }
 });
 
@@ -325,21 +389,38 @@ await check('the bills answer with what is owed to each supplier', () => {
   if (typeof d.totals.unpaid !== 'number') throw new Error('no unpaid total');
 });
 
-await check('the dashboard counts the bills it says are on record', () => {
+await check('the dashboard counts the bills it says are on record', async () => {
   // A head query returns the number in `count`, not in `data`. Reading the
   // wrong one made every month look as though it had no bills at all.
   const billsRow = dash.body.data.readiness.find((r) => r.key === 'bills');
   if (!billsRow) throw new Error('no bills row in the readiness list');
-  if (billsRow.state !== 'ok') throw new Error(`bills reported as "${billsRow.state}": ${billsRow.detail}`);
   const count = Number(billsRow.detail.replace(/[^0-9]/g, ''));
-  if (count !== dash.body.data.payables.totals.billCountTotal) {
-    throw new Error(`readiness says ${count} bills, the dashboard says ${dash.body.data.payables.totals.billCountTotal}`);
+  if (count !== dash.body.data.bills.onRecord) {
+    throw new Error(`readiness says ${count} bills, the dashboard says ${dash.body.data.bills.onRecord}`);
   }
+  // The state follows the count — bills on record, or none. A month can
+  // honestly have no bills yet: the first of the month has had none.
+  const state = dash.body.data.bills.onRecord > 0 ? 'ok' : 'empty';
+  if (billsRow.state !== state) {
+    throw new Error(`bills reported as "${billsRow.state}": ${billsRow.detail}`);
+  }
+
+  // A month that certainly has bills, so the count is proved against a
+  // number and not against an empty month.
+  const nov = await json(await dashboardGET(req('/api/finance/dashboard?month=2026-11')));
+  const novRow = nov.body.data.readiness.find((r) => r.key === 'bills');
+  if (!novRow) throw new Error('no bills row for November');
+  if (novRow.state !== 'ok') throw new Error(`November's bills reported as "${novRow.state}": ${novRow.detail}`);
+  const novCount = Number(novRow.detail.replace(/[^0-9]/g, ''));
+  if (novCount !== nov.body.data.bills.onRecord) {
+    throw new Error(`readiness says ${novCount} bills for November, the dashboard says ${nov.body.data.bills.onRecord}`);
+  }
+  if (novCount <= 0) throw new Error('November has bills on record, but the dashboard counts none');
 });
 
 await check('a credit note is a credit back, not a bill to pay', () => {
   const t = dash.body.data.payables.totals;
-  if (t.credit > 0 && t.billCountTotal !== t.billCount && t.unpaid === t.credit) {
+  if (t.credit > 0 && t.unpaid === t.credit) {
     throw new Error('the payable is the credit instead of the bills');
   }
   // What you owe is the invoices; the credit notes are money coming back.

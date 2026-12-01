@@ -1,7 +1,7 @@
 import { getSupabase } from '../../../../lib/supabaseServer.js';
 import { financePeriod, lastMonthKeys, elapsedFraction } from '../../../../lib/financePeriod.js';
 import { monthCosts } from '../../../../lib/financeCosts.js';
-import { monthPosition, monthReadiness } from '../../../../lib/financePosition.js';
+import { currentPosition, monthBills, monthReadiness } from '../../../../lib/financePosition.js';
 import { cycleEndingIn, salaryForCycle } from '../../../../lib/financeSalary.js';
 import { monthsOnRecord, rangeDashboard } from '../../../../lib/financeRange.js';
 import { forecastHistory, buildForecast } from '../../../../lib/financeForecast.js';
@@ -89,7 +89,14 @@ export async function GET(req) {
     const netProfitOrLoss = revenue.total - costs.total - salary.amount;
 
     // The balance-sheet side: what customers owe, what suppliers are owed.
-    const position = await monthPosition(supabase, period);
+    //
+    // These are balances, not monthly flows, so they are not scoped to the
+    // month this page reports on. A bill unpaid in November is still unpaid in
+    // December, and it carries forward into the new month.
+    const position = await currentPosition(supabase);
+
+    // The bills on record for this month — what the readiness line counts.
+    const bills = await monthBills(supabase, period);
 
     // How much of the month's picture is actually filled in. A profit shown
     // without its fixed costs is not a real profit, so the pages are told
@@ -107,7 +114,7 @@ export async function GET(req) {
       revenueAsOf: revenueRow?.window_end || null,
       // The bills on record for the month — paid or not, and not counting
       // the credit notes, which are a credit back rather than a bill.
-      variableBillCount: position.payables.totals.billCountTotal,
+      variableBillCount: bills.count,
       fixedCostCount: costs.standing.length,
       standingOutstanding: costs.standingOutstanding.length,
       pettyEntryCount: pettyEntryCount || 0,
@@ -165,6 +172,9 @@ export async function GET(req) {
           elapsed: { [period.key]: elapsed },
         }),
         ...position,
+        // The bills this month has — the month's own bills, not the balance
+        // that carries forward.
+        bills: { onRecord: bills.count },
         readiness,
         // The parts of the month that are not filled in yet.
         missing: readiness

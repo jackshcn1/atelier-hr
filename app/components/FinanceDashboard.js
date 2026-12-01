@@ -121,6 +121,9 @@ export default function FinanceDashboard() {
 
   const isProfit = data.net_pl >= 0;
   const formatINR = (num) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(num);
+  // When a figure was read, in the reader's own time.
+  const asOfText = (value) =>
+    new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
   const period = data.period;
 
   // The month's costs, salary included. Salary is an operating cost, so it
@@ -132,7 +135,8 @@ export default function FinanceDashboard() {
   //
   // The month named is the last month of the span, so the arrows move the
   // whole window. Everything on the page is then the sum of those months,
-  // except the money owed by customers, which is where things stand today.
+  // except the money owed — by customers and to suppliers — which is where
+  // things stand today.
   const months = data.range?.months || 1;
   const isRange = months > 1;
   const spanName = isRange ? `the last ${months} months` : `for ${period.label}`;
@@ -666,16 +670,20 @@ export default function FinanceDashboard() {
       {/* Where the business stands.
           Money owed by customers is money that will come in; money owed to
           suppliers is money that will go out. Neither is in the P&L, and
-          both change what the month is really worth. */}
+          both change what the month is really worth.
+
+          Neither belongs to a month. They are balances — a bill unpaid in
+          November is still unpaid in December — so they carry forward and
+          the page says so. */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <div className="bg-white p-6 rounded-2xl border border-[#ebe8e4] shadow-sm">
           <div className="flex items-center justify-between mb-4 pb-4 border-b border-[#f2efec]">
             <h3 className="font-serif text-xl font-medium text-[#1e1812]">Money owed by customers</h3>
             <span className="text-xs font-medium px-2.5 py-1 bg-[#f6f4f2] text-[#8b6f4e] rounded-full">
-              {isRange ? 'as of now' : period.label}
+              as of now
             </span>
           </div>
-          {data.receivables?.totals?.customerCount > 0 ? (
+          {data.receivables?.totals?.invoiceCount > 0 ? (
             <>
               <div className="flex items-end justify-between mb-4">
                 <div>
@@ -691,24 +699,37 @@ export default function FinanceDashboard() {
                   </p>
                 </div>
               </div>
-              <table className="w-full text-sm">
-                <tbody>
-                  {data.receivables.customers.slice(0, 6).map((row) => (
-                    <tr key={row.customer} className="border-t border-[#f2efec]">
-                      <td className="py-2 pr-2 truncate">{row.customer}</td>
-                      <td className="py-2 text-right text-[#6b635c] text-xs whitespace-nowrap">{row.invoices} inv</td>
-                      <td className="py-2 pl-2 text-right font-medium whitespace-nowrap">{formatINR(row.amount)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              {data.receivables?.customers?.length > 0 ? (
+                <table className="w-full text-sm">
+                  <tbody>
+                    {data.receivables.customers.slice(0, 6).map((row) => (
+                      <tr key={row.customer} className="border-t border-[#f2efec]">
+                        <td className="py-2 pr-2 truncate">{row.customer}</td>
+                        <td className="py-2 text-right text-[#6b635c] text-xs whitespace-nowrap">{row.invoices} inv</td>
+                        <td className="py-2 pl-2 text-right font-medium whitespace-nowrap">{formatINR(row.amount)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p className="text-sm text-[#6b635c]">
+                  The customer list could not be written — this is the amount the last pull found.
+                </p>
+              )}
+              {data.receivables.totals.asOf && (
+                <p className="text-xs text-[#8b6f4e] mt-3">
+                  As of {asOfText(data.receivables.totals.asOf)} — every invoice still open, from any month.
+                </p>
+              )}
               <Link href="/finance/cashflow" className="inline-block mt-4 text-xs text-[#8b6f4e] hover:underline">
                 See the full list on Cashflow →
               </Link>
             </>
           ) : (
             <p className="text-sm text-[#6b635c]">
-              Nothing pulled yet — the nightly sync fills this in from the Due Payment report.
+              {data.receivables?.totals?.asOf
+                ? `Nothing is owed as of ${asOfText(data.receivables.totals.asOf)} — the last pull found no open invoice.`
+                : 'Nothing pulled yet — the nightly sync fills this in from the Due Payment report.'}
             </p>
           )}
         </div>
@@ -717,7 +738,7 @@ export default function FinanceDashboard() {
           <div className="flex items-center justify-between mb-4 pb-4 border-b border-[#f2efec]">
             <h3 className="font-serif text-xl font-medium text-[#1e1812]">Money owed to suppliers</h3>
             <span className="text-xs font-medium px-2.5 py-1 bg-[#f6f4f2] text-[#8b6f4e] rounded-full">
-              {isRange ? `last ${months} months` : period.label}
+              as of now
             </span>
           </div>
           {data.payables?.totals?.billCount > 0 ? (
@@ -735,7 +756,7 @@ export default function FinanceDashboard() {
                 </div>
               </div>
               <p className="text-sm text-[#6b635c]">
-                {data.payables.totals.billCount} unpaid bill(s) from the {isRange ? `${months} months` : period.label} bills.
+                {data.payables.totals.billCount} unpaid bill(s) on record — every bill still owed, from any month.
               </p>
               {data.payables.totals.credit > 0 && (
                 <p className="text-sm text-[#6b635c] mt-1">
@@ -749,7 +770,7 @@ export default function FinanceDashboard() {
             </>
           ) : (
             <p className="text-sm text-[#6b635c]">
-              Nothing unpaid for this month — every bill on record has been settled.
+              Nothing unpaid — every bill on record has been settled.
             </p>
           )}
         </div>

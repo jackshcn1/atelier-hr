@@ -151,12 +151,12 @@ window rather than changing its length. The width of the span lives in
 `?range=N`, next to the month.
 
 `lib/financeRange.js` does the adding up, using the same helpers the single
-month uses (`monthCosts`, `salaryForCycle`, `monthPosition`), so the two cannot
+month uses (`monthCosts`, `salaryForCycle`, `monthBills`), so the two cannot
 disagree. Two things are deliberately **not** added up:
 
-- **the money owed by customers** — it is a snapshot of where things stand
-  today, not a monthly flow, so the latest month's figure is the one that is
-  true now. The bills *are* added up, because bills are a flow;
+- **the money owed — by customers and to suppliers** — both are balances, not
+  monthly flows, so a span of months reports the same figure a single month
+  does (see the rule below);
 - **the costs that carry no date** — they belong to no month, so a span counts
   them once (in its first month) rather than once for every month in it.
 
@@ -171,7 +171,64 @@ month on the clock**, not only the months with a sales figure: the costs go
 back to March 2026, long before the sales figures do, and a month with only
 costs on it is still a month worth looking at.
 
-## The money owed by customers is a snapshot, and only of Petpooja's credit bills (30 Nov 2026)
+## The money owed is a balance, and it carries forward (1 Dec 2026)
+
+**The owner's rule (1 Dec 2026): the money owed — by customers and to
+suppliers — is not based on a month.** A bill unpaid in November is still
+unpaid in December, so the figure must carry forward into the new month
+instead of starting again at zero. The owner asked for it to be pulled
+historically from **4 March 2026 to date**.
+
+**The rule in one line: money owed is a balance, not a monthly flow.**
+
+What changed, and where:
+
+- `lib/financePosition.js` now has **`currentPosition(supabase)`** — the
+  running position. `monthPosition()` is gone; what was left of it is
+  `monthBills()`, which counts the **bills a month has** (the readiness
+  line) and nothing else.
+- **Money owed by customers** is read from the **latest pull**, not from the
+  rows of the month on the picker. The new table
+  `public.finance_receivable_pulls` records every pull: when it was made,
+  how many invoices it found and how much. The page reads the newest pull
+  for the amount and the time, and the invoice rows of that pull's month
+  for the breakdown.
+- **Money owed to suppliers** is read from the books: every bill on record
+  that has not been paid, **whatever month it is from**. On 1 Dec 2026 that
+  was 416 bills across 19 suppliers, ₹16,17,371 — the oldest unpaid bill
+  is dated 6 March 2026, so the books already cover the window the owner
+  asked for.
+- Every finance page reads the **same** running position — the dashboard,
+  the P&L and the cashflow page — so no two of them can disagree. The page
+  badge says **"as of now"** on both panels, and the cashflow page's
+  "As of …" line is the time of the last pull.
+
+**Why the pull had to be written down.** A pull that finds no open invoice
+writes **no rows** — and a page that reads rows alone cannot tell "nothing
+is owed" from "never pulled", so it shows nothing. That is exactly the
+blank panel the owner opened on 1 December. `finance_receivable_pulls` makes
+the two different: the pull record is written **before** the rows, so a
+write that fails half way leaves the **amount** on the page rather than
+taking it away, and a pull that found nothing still says so.
+
+The two are compared on the way out — the invoice count in the pull against
+the number of rows — and `breakdownStale` says when the customer list is
+not the same picture as the amount.
+
+**The migration** `20261201060000_add_finance_receivable_pulls.sql` also
+backfills the pull that produced the invoices already on record, so the
+page had a pull to read from the moment it was deployed.
+
+**What did NOT change:** the month picker, the revenue, the costs, the
+salary and the readiness line. The "Bills" readiness row still counts the
+**month's own** bills — it is the month's bills, not the balance that
+carries forward.
+
+**The revenue table's `synced_at` and this table's `pulled_at`** are the
+same idea: a figure that is "as of the last pull" has to be able to say
+when that was.
+
+
 
 The figure on the Cashflow page — "money owed by customers" — is read from
 `finance_receivables`, and it is worth being exact about what it is.
@@ -179,8 +236,9 @@ The figure on the Cashflow page — "money owed by customers" — is read from
 **Where it comes from.** Petpooja's **Due Payment Report** (custom report 73),
 pulled by the nightly sync as **report group 5**. The sync writes every invoice
 the report still shows money on into `finance_receivables`, under the **current
-calendar month**, and the page reads that table — the page never talks to
-Petpooja.
+calendar month**, and writes the pull itself down in
+`finance_receivable_pulls`. The page reads **the latest pull** — not the rows
+of the month on the picker — and never talks to Petpooja.
 
 **The window it asks for.** `2026-03-04` (hardcoded — Petpooja's data starts
 there) to **today**. So it is "everything since 4 March that is still
@@ -201,7 +259,9 @@ pulls **group 9** (purchase invoices) only — the bills *you* owe. The money ow
 1. **Only November has a snapshot.** The table was created on 17 Nov 2026, and
    a month keeps only the last snapshot taken in it — so October and earlier show
    **nothing**. It cannot be reconstructed afterwards: the report always tells
-   you what is outstanding *now*, never what was outstanding then.
+   you what is outstanding *now*, never what was outstanding then. (The page no
+   longer reads a month's rows at all — it reads the latest pull — so this
+   limit only matters for looking back.)
 2. **The report covers credit bills only.** Every one of the 12 open invoices
    matches an order in `customer_orders` whose payment type is **"Due
    Payment"**. The books hold **411 bills since 6 Mar 2026** that Petpooja's
@@ -407,9 +467,9 @@ than waiting for the next scheduled run. See
 
 ## The dashboards say what is missing
 
-`lib/financePosition.js` returns, for a month, the money owed by customers,
-the money owed to suppliers, and a **readiness** list — each part of the
-picture marked `ok`, `empty` or `pending`. The dashboard and the P&L both
+`lib/financePosition.js` returns the **running position** (the money owed, by
+customers and to suppliers, as of now) and a **readiness** list — each part of
+the picture marked `ok`, `empty` or `pending`. The dashboard and the P&L both
 show it.
 
 This matters because a profit shown without its fixed costs is not a real

@@ -799,6 +799,14 @@ function parseWorkbookBuffer(buffer) {
  * month's rows, so the page always shows the latest picture, and a month that
  * is over keeps the picture it was left with.
  *
+ * Every pull is also written down in `finance_receivable_pulls` — how many
+ * invoices it found, how much, and when. The pull is what the page reads for
+ * the amount and the time, so a pull that finds nothing is still visible: a
+ * pull that writes no rows looks exactly like a pull that never ran.
+ *
+ * The pull is written **before** the rows, so that a write that fails half
+ * way leaves the amount on the page rather than taking it away.
+ *
  * @param {object} supabase a Supabase service-role client
  * @param {object} creditResult the result of parseCreditRecovery()
  * @param {string} [monthKey] 'YYYY-MM'; today in IST by default
@@ -807,13 +815,19 @@ async function saveReceivablesSnapshot(supabase, creditResult, monthKey) {
   const month = monthKey || monthKeyOf();
   const invoices = creditResult?.openInvoices || [];
 
+  // One time for the whole pull, so every row of this pull carries the same
+  // stamp — and so the pull and its rows say the same moment.
+  const stamp = new Date().toISOString();
+
   // The same invoice can appear twice in the report; one row is enough.
   const seen = new Set();
   const payload = [];
+  let outstanding = 0;
   for (const row of invoices) {
-    const key = `${row.invoice} ${row.customer}`;
+    const key = `${row.invoice}\0${row.customer}`;
     if (seen.has(key)) continue;
     seen.add(key);
+    outstanding += Number(row.remaining || 0);
     payload.push({
       month,
       invoice_no: row.invoice || '',
@@ -823,10 +837,21 @@ async function saveReceivablesSnapshot(supabase, creditResult, monthKey) {
       age_days: row.ageDays || 0,
       is_overdue: !!row.isOverdue,
       source: 'petpooja:due_payment_report',
-      synced_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      synced_at: stamp,
+      updated_at: stamp,
     });
   }
+
+  const { error: pullError } = await supabase
+    .from('finance_receivable_pulls')
+    .insert({
+      month,
+      pulled_at: stamp,
+      invoice_count: payload.length,
+      outstanding: Math.round(outstanding * 100) / 100,
+      source: 'petpooja:due_payment_report',
+    });
+  if (pullError) throw new Error(pullError.message);
 
   const { error: deleteError } = await supabase
     .from('finance_receivables')
@@ -842,7 +867,12 @@ async function saveReceivablesSnapshot(supabase, creditResult, monthKey) {
     if (error) throw new Error(error.message);
   }
 
-  return { month, count: payload.length };
+  return {
+    month,
+    count: payload.length,
+    outstanding: Math.round(outstanding * 100) / 100,
+    pulledAt: stamp,
+  };
 }
 
 /**
@@ -2570,7 +2600,7 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
           // one.
           try {
             const snapshot = await saveReceivablesSnapshot(supabase, creditResult);
-            console.log(`  💳 Money owed by customers (${snapshot.month}): ${snapshot.count} open invoice(s)`);
+            console.log(`  💳 Money owed by customers (${snapshot.month}): ${snapshot.count} open invoice(s), ₹${snapshot.outstanding.toLocaleString('en-IN')}`);
           } catch (receivableErr) {
             console.error(`  ⚠️ Could not save the money owed by customers: ${receivableErr.message}`);
           }

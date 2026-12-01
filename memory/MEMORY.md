@@ -8,6 +8,7 @@
 - [Database Access & Migration State](database-access-and-migration-state.md) — exec_sql RPCs, backup command, migration ledger reconciliation (2026-11-14)
 - [Petpooja Hosted Sync](petpooja-hosted-sync.md) — why the sync runs on Vercel (Petpooja blocks datacenter IPs), the four report groups, hosting rules and constraints
 - [The Thousand-Row Rule](finance-thousand-row-rule.md) — the database stops a plain read at 1,000 rows and says nothing; a read that means "every row" has to page for it
+- [The Finance Calendar Month](finance-calendar-month.md) — the plain calendar month for the finance pages; **the money owed is a balance and carries forward**, the pull that says how fresh the money owed by customers is, and what the Due Payment report really covers
 - [Cancelled Petpooja Documents](petpooja-cancelled-documents.md) — a cancelled document is not a bill; Petpooja keeps them with an "Unpaid" column and they came in as money owed
 - [The Twice-Weekly Purchase Refresh](petpooja-purchase-refresh.md) — the last 90 days of purchases are re-read on Mondays and Thursdays, so a bill Petpooja edited, paid, cancelled or deleted is in the books within days; the "Check Petpooja for payments" button that asks for it by hand; the two-strikes-three-days rule; and the supplier-tag bug of 24 Nov 2026 that wrote 649 duplicate bills
 - [Finance Salary & Standing Costs](finance-salary-and-standing-costs.md) — salary forecast frozen at the 1st after the cycle ends, replaced by the real payroll; standing costs as a checklist the invoice replaces

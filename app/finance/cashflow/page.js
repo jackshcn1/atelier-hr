@@ -204,7 +204,7 @@ export default function CashflowPage() {
           ) : (
             <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-8 text-center">
               <p className="text-[#6b635c] text-sm">
-                No money owed is recorded for {period?.label || 'this month'}.
+                No money is owed by customers right now.
               </p>
               <p className="text-xs text-[#8b6f4e] mt-2">
                 It comes from the Petpooja Due Payment report, which the finance sync pulls once a day.
