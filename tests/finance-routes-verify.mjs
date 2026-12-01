@@ -49,6 +49,7 @@ const { writeInvoiceSheet } = await import('../lib/invoiceSheet.js');
 const { monthCosts } = await import('../lib/financeCosts.js');
 const { readAllRows } = await import('../lib/supabaseServer.js');
 const { normalizePaymentStatus } = await import('../lib/expenseHelpers.js');
+const { vendorNameKey } = await import('../lib/vendorName.js');
 const { financePeriod } = await import('../lib/financePeriod.js');
 const { createClient } = await import('@supabase/supabase-js');
 
@@ -469,21 +470,29 @@ await check('the supplier list counts every bill, not the first thousand', async
       .range(from, to)
   );
 
+  // A credit note is money coming back, so it is counted on its own and is
+  // not netted off what is owed. What is owed is the invoice, at its amount.
   const expected = new Map();
   for (const bill of all) {
     const name = (bill.vendor_name || '').trim();
     if (!name) continue;
-    const line = expected.get(name) || { count: 0, unpaid: 0, paid: 0 };
-    const amount = Number(bill.amount || 0) - Number(bill.debit_note || 0);
-    line.count += 1;
-    if (normalizePaymentStatus(bill.payment_status) === 'paid') line.paid += amount;
-    else line.unpaid += amount;
-    expected.set(name, line);
+    const key = vendorNameKey(name);
+    const line = expected.get(key) || { count: 0, unpaid: 0, paid: 0, credit: 0 };
+    const amount = Number(bill.amount || 0);
+    const credit = Number(bill.debit_note || 0);
+    if (credit > 0) {
+      line.credit += credit;
+    } else {
+      line.count += 1;
+      if (normalizePaymentStatus(bill.payment_status) === 'paid') line.paid += amount;
+      else line.unpaid += amount;
+    }
+    expected.set(key, line);
   }
 
   let checked = 0;
   for (const row of vend.body.data) {
-    const line = expected.get(row.name);
+    const line = expected.get(vendorNameKey(row.name));
     if (!line) continue;
     checked += 1;
     if (row.bills.billCount !== line.count) {
@@ -492,8 +501,22 @@ await check('the supplier list counts every bill, not the first thousand', async
     if (Math.abs(row.bills.unpaid - line.unpaid) > 1) {
       throw new Error(`${row.name} is short by ₹${Math.round(line.unpaid - row.bills.unpaid)}`);
     }
+    if (Math.abs(row.bills.credit - line.credit) > 1) {
+      throw new Error(`${row.name} is short by ₹${Math.round(line.credit - row.bills.credit)} of credit`);
+    }
   }
   if (checked === 0) throw new Error('no supplier could be checked');
+});
+
+// The Suppliers page and the "money owed to suppliers" panel must never
+// disagree about what is owed. The panel reads the running position; the
+// supplier list reads the bills. Same bills, same rule, same figure.
+await check('what the supplier list says is owed is what the panel says is owed', () => {
+  const panel = dash.body.data?.payables?.totals?.unpaid;
+  if (typeof panel !== 'number') throw new Error('the panel has no figure');
+  if (Math.abs(vend.body.totals.unpaid - panel) > 1) {
+    throw new Error(`the list says ₹${vend.body.totals.unpaid}, the panel says ₹${panel}`);
+  }
 });
 
 // A bill cannot be written straight into the books.
@@ -575,6 +598,92 @@ if (madeId) {
     /* the delete above is the assertion */
   });
 }
+
+// The same supplier written two ways.
+//
+// "KR Agency" and "K R Agency" are one agency, and they were two rows on the
+// books: the money split, and the Suppliers page called the second one a
+// supplier that was not on the list. A bill naming the agency with its
+// initials apart must land on the same supplier.
+await check('a supplier whose initials are written apart is the same supplier', async () => {
+  const { data: keeper } = await sb.from('vendors').select('id, name').eq('name', 'KR Agency').maybeSingle();
+  if (!keeper) throw new Error('KR Agency is not on the list');
+
+  const { data: testBill, error: insertError } = await sb
+    .from('expenses')
+    .insert({
+      vendor_name: 'K R Agency',
+      amount: 1234,
+      debit_note: 0,
+      invoice_number: 'SPLIT-CHECK-1',
+      invoice_date: '2026-08-01',
+      payment_status: 'unpaid',
+      category: 'Other',
+      cost_type: 'variable',
+      entry_type: 'actual',
+      status: 'approved',
+      source: 'manual',
+      description: 'Name variance check',
+    })
+    .select('id')
+    .single();
+  if (insertError) throw insertError;
+
+  try {
+    const after = await json(await vendorsGET(req('/api/finance/vendors')));
+    const row = after.body.data.find((v) => v.id === keeper.id);
+    if (!row) throw new Error('the supplier is not on the list');
+    if (row.bills.unpaid < 1234) {
+      throw new Error(`the bill was not counted: ${row.bills.unpaid}`);
+    }
+    if (after.body.notOnList.includes('K R Agency')) {
+      throw new Error('the agency was called a supplier that is not on the list');
+    }
+  } finally {
+    await sb.from('expenses').delete().eq('id', testBill.id);
+  }
+});
+
+// One supplier, in full.
+const { GET: supplierGET } = await import('../app/api/finance/vendors/[id]/route.js');
+await check('a supplier answers with its details, its bills and its dues', async () => {
+  const { data: keeper } = await sb.from('vendors').select('id, name').eq('name', 'KR Agency').maybeSingle();
+  if (!keeper) throw new Error('KR Agency is not on the list');
+
+  const detail = await json(await supplierGET(req(`/api/finance/vendors/${keeper.id}`), { params: { id: keeper.id } }));
+  if (detail.status !== 200) throw new Error(`status ${detail.status}`);
+  if (detail.body.vendor.name !== 'KR Agency') throw new Error('the wrong supplier');
+  if (!Array.isArray(detail.body.bills)) throw new Error('no bills');
+  if (!Array.isArray(detail.body.creditNotes)) throw new Error('no debit notes');
+  if (typeof detail.body.totals.dues !== 'number') {
+    throw new Error('no figure for what is owed');
+  }
+
+  // The figure on this page must be the figure on the list, and the figure on
+  // the list must be the figure on the money-owed panel.
+  const list = await json(await vendorsGET(req('/api/finance/vendors')));
+  const row = list.body.data.find((v) => v.id === keeper.id);
+  if (!row) throw new Error('the supplier is not on the list');
+  if (Math.abs(row.bills.unpaid - detail.body.totals.dues) > 1) {
+    throw new Error(`the list says ₹${row.bills.unpaid}, the supplier's own page says ₹${detail.body.totals.dues}`);
+  }
+
+  // Every bill on record for this supplier is on its page.
+  const { data: bills } = await sb
+    .from('expenses')
+    .select('id, debit_note')
+    .eq('vendor_name', 'KR Agency');
+  if (!bills) throw new Error('could not read the bills');
+  const realBills = bills.filter((bill) => Number(bill.debit_note || 0) <= 0).length;
+  if (detail.body.bills.length !== realBills) {
+    throw new Error(`the page shows ${detail.body.bills.length} bills, the table holds ${realBills}`);
+  }
+});
+
+await check('a supplier that is not on the list is refused, not invented', async () => {
+  const detail = await json(await supplierGET(req('/api/finance/vendors/99999999'), { params: { id: '99999999' } }));
+  if (detail.status !== 404) throw new Error(`status ${detail.status}`);
+});
 
 // The accountant's invoice sheet, written into the live books.
 //

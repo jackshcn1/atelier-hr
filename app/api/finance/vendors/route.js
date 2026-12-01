@@ -40,6 +40,12 @@ export async function GET(request) {
     // What each supplier's bills add up to. Keyed by the normalised name, so
     // every spelling of one supplier lands on one row. The label kept beside
     // it is the name as written on the bill, which is what a person reads.
+    //
+    // A credit note — goods sent back to a supplier — is **not** a bill and is
+    // not netted off what is owed. It is money coming back, so it is kept
+    // apart and counted on its own. This is the same rule the Bills page and
+    // the "money owed to suppliers" figure go by, so the three cannot
+    // disagree.
     const summary = new Map();
     const labelByKey = new Map();
     for (const bill of bills || []) {
@@ -50,14 +56,24 @@ export async function GET(request) {
       if (!key) continue;
       if (!labelByKey.has(key)) labelByKey.set(key, name);
 
-      const amount = Number(bill.amount || 0) - Number(bill.debit_note || 0);
+      const amount = Number(bill.amount || 0);
+      const credit = Number(bill.debit_note || 0);
       const line = summary.get(key) || {
         unpaid: 0,
         paid: 0,
+        credit: 0,
+        creditCount: 0,
         billCount: 0,
         unpaidCount: 0,
         lastBillDate: null,
       };
+
+      if (credit > 0) {
+        line.credit += credit;
+        line.creditCount += 1;
+        summary.set(key, line);
+        continue;
+      }
 
       line.billCount += 1;
       if (normalizePaymentStatus(bill.payment_status) === PAID) {
@@ -73,20 +89,25 @@ export async function GET(request) {
       summary.set(key, line);
     }
 
+    const empty = {
+      unpaid: 0,
+      paid: 0,
+      credit: 0,
+      creditCount: 0,
+      billCount: 0,
+      unpaidCount: 0,
+      lastBillDate: null,
+    };
+
     const rows = (vendors || []).map((vendor) => {
-      const line = summary.get(vendorNameKey(vendor.name)) || {
-        unpaid: 0,
-        paid: 0,
-        billCount: 0,
-        unpaidCount: 0,
-        lastBillDate: null,
-      };
+      const line = summary.get(vendorNameKey(vendor.name)) || empty;
       return {
         ...vendor,
         bills: {
           ...line,
           unpaid: Math.round(line.unpaid * 100) / 100,
           paid: Math.round(line.paid * 100) / 100,
+          credit: Math.round(line.credit * 100) / 100,
         },
       };
     });
@@ -107,7 +128,11 @@ export async function GET(request) {
       data: filtered,
       totals: {
         vendorCount: rows.length,
-        unpaid: Math.round(filtered.reduce((sum, vendor) => sum + vendor.bills.unpaid, 0) * 100) / 100,
+        // The headline figure is the whole picture, not the searched part of
+        // it — so it is the same figure the "money owed to suppliers" panel
+        // carries, and a search does not change what the page says is owed.
+        unpaid: Math.round(rows.reduce((sum, vendor) => sum + vendor.bills.unpaid, 0) * 100) / 100,
+        credit: Math.round(rows.reduce((sum, vendor) => sum + vendor.bills.credit, 0) * 100) / 100,
       },
       notOnList: missing,
     });
@@ -156,6 +181,7 @@ export async function POST(request) {
           email: body.email || null,
           phone: body.phone || null,
           website: body.website || null,
+          gst_number: body.gst_number || null,
         },
       ])
       .select();
@@ -175,7 +201,7 @@ export async function PATCH(request) {
     if (!id) throw new Error('ID is required');
 
     const updates = {};
-    for (const column of ['name', 'description', 'contact_person', 'email', 'phone', 'website']) {
+    for (const column of ['name', 'description', 'contact_person', 'email', 'phone', 'website', 'gst_number']) {
       if (column in body) {
         const value = String(body[column] ?? '').trim();
         updates[column] = value === '' ? null : value;
