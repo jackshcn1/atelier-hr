@@ -118,7 +118,6 @@ export default function SupplierDetailPage({ params }) {
         kind: 'bill',
         date,
         number: bill.invoice_number || '—',
-        for: bill.category || bill.description || '—',
         amount: Number(bill.amount || 0),
         source: bill.source,
         file: bill.invoice_attachment,
@@ -140,7 +139,6 @@ export default function SupplierDetailPage({ params }) {
         kind: 'note',
         date,
         number: note.invoice_number || '—',
-        for: 'Goods returned',
         amount: Number(note.value || 0),
         source: note.source,
       });
@@ -255,7 +253,8 @@ export default function SupplierDetailPage({ params }) {
               <div className="max-w-md">
                 <h2 className="panel-title">What is due</h2>
                 <p className="text-sm text-ink-muted mt-1">
-                  Every bill not paid and every debit note, in date order — set a range to see one
+                  Every bill not paid and every debit note, in date order — what was bought in the
+                  payable column, goods sent back in the deductible column. Set a range to see one
                   period at a time.
                 </p>
               </div>
@@ -315,9 +314,9 @@ export default function SupplierDetailPage({ params }) {
                   <thead>
                     <tr>
                       <th className="table-head text-left">Date</th>
-                      <th className="table-head text-left">Invoice</th>
-                      <th className="table-head text-left">For</th>
-                      <th className="table-head text-right">Amount</th>
+                      <th className="table-head text-left">Invoice / Note</th>
+                      <th className="table-head text-right">Payable</th>
+                      <th className="table-head text-right">Deductible</th>
                       <th className="table-head text-right">Running total</th>
                     </tr>
                   </thead>
@@ -325,7 +324,7 @@ export default function SupplierDetailPage({ params }) {
                     {ledger.rows.map((row) => (
                       <tr key={row.key}>
                         <td className="table-cell whitespace-nowrap">{dateText(row.date)}</td>
-                        <td className="table-cell">
+                        <td className={`table-cell ${row.kind === 'note' ? 'text-emerald-700' : ''}`}>
                           {row.number}
                           {row.kind === 'bill' && row.file && (
                             <a
@@ -337,25 +336,16 @@ export default function SupplierDetailPage({ params }) {
                               See the invoice
                             </a>
                           )}
-                          {row.kind === 'note' && (
-                            <span className="block text-xs text-ink-muted">
-                              {sourceText(row.source)}
-                            </span>
-                          )}
                         </td>
-                        <td className="table-cell text-ink-muted">
-                          {row.for}
-                          {row.kind === 'note' && (
-                            <span className="block text-xs">Comes off what is owed</span>
-                          )}
+                        <td className="table-cell text-right font-medium">
+                          {row.kind === 'bill' ? money(row.amount) : ''}
                         </td>
                         <td
                           className={`table-cell text-right font-medium ${
                             row.kind === 'note' ? 'text-emerald-700' : ''
                           }`}
                         >
-                          {row.kind === 'note' ? '−' : ''}
-                          {money(row.amount)}
+                          {row.kind === 'note' ? `− ${money(row.amount)}` : ''}
                         </td>
                         <td className="table-cell text-right text-ink-muted whitespace-nowrap">
                           {money(row.balance)}
@@ -504,6 +494,7 @@ export default function SupplierDetailPage({ params }) {
                   <div key={note.id} className="flex items-start justify-between gap-4 py-2.5">
                     <dt className="text-sm text-ink-muted">
                       {dateText(note.date)} · {note.invoice_number || '—'}
+                      <span className="block text-xs">{sourceText(note.source)}</span>
                       <span className="block text-xs">
                         {note.open ? 'Comes off what is owed' : 'Already in a payment made'}
                       </span>

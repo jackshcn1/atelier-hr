@@ -83,7 +83,13 @@ It shows:
   disagree;
 - **the ledger** — every bill that is not paid and every debit note **that still
   has something to come off**, in **date order**, in one table with a **running
-  total** down the side. A debit note is a line in green with a leading **−**.
+  total** down the side. The table is **two amount columns**: **Payable** for
+  what was bought, **Deductible** for what was sent back. The invoice number
+  and the debit-note number share **one** column, and the date has **one**
+  column. **A debit note is a line in green** — its number and its amount, with
+  a leading **−** in the Deductable column. There is **no "For" column**: it said
+  "vendor" or "goods returned", and the two amount columns already say which is
+  which.
   **A note from a period whose bills were already paid is not drawn at all** —
   it is on file in the list under the ledger, but it is not part of what is
   due, and the ledger is a statement of what is due. The summary says how much
@@ -98,11 +104,13 @@ It shows:
   an example;
 - **the invoice history** — every bill, newest first, with how it was paid and
   where it came from;
-- **the debit notes on file** — every debit note and what it is worth.
+- **the debit notes on file** — every debit note and what it is worth, with where
+  it came from and whether it comes off anything.
 
 The debit notes used to have a table of their own. They do not any more: the
-ledger carries every one of them, with its state, so the same rows are not
-shown twice on one page.
+ledger carries the ones that come off, and the list under it carries the ones
+that were already in a payment made — so the same rows are not shown twice on
+one page.
 
 A debit note only comes off when it still has something to come off, and that
 is the same rule as everywhere else (`lib/debitNotes.js`). The ledger does not
