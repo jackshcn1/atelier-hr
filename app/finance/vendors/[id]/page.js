@@ -132,12 +132,12 @@ export default function SupplierDetailPage({ params }) {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10">
-          <div className="panel p-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+          <div className="panel p-6 figure-tile">
             <p className="figure-label text-ink-muted">Bills on record</p>
             <p className="figure mt-1">{totals.billCount}</p>
           </div>
-          <div className="panel p-6">
+          <div className="panel p-6 figure-tile">
             <p className="figure-label text-ink-muted">Still owed</p>
             <p className="figure mt-1">{money(totals.dues)}</p>
             <p className="text-xs text-ink-muted mt-1">
@@ -146,14 +146,14 @@ export default function SupplierDetailPage({ params }) {
                 ` · less ${money(totals.returnsOpen)} of goods returned`}
             </p>
           </div>
-          <div className="panel p-6">
+          <div className="panel p-6 figure-tile">
             <p className="figure-label text-ink-muted">Already paid</p>
             <p className="figure mt-1">{money(totals.paid)}</p>
             <p className="text-xs text-ink-muted mt-1">
               {settled.length} invoice{settled.length === 1 ? '' : 's'} settled
             </p>
           </div>
-          <div className="panel p-6">
+          <div className="panel p-6 figure-tile">
             <p className="figure-label text-ink-muted">Debit notes on file</p>
             <p className="figure mt-1">{money(totals.returns)}</p>
             <p className="text-xs text-ink-muted mt-1">

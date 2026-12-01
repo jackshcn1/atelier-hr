@@ -147,6 +147,17 @@
     @apply font-serif text-display text-ink tnum;
   }
 
+  /* A figure that has to fit inside its own tile. The font is sized from the
+     tile's width rather than the screen's, so a wide number shrinks into a
+     narrow tile instead of sticking out of it — and grows again when the tile
+     is wide. The container is the tile, so the tile decides the size. */
+  .figure-tile {
+    container-type: inline-size;
+  }
+  .figure-tile .figure {
+    font-size: clamp(1rem, 13cqi, 3.5rem);
+  }
+
   .figure-label {
     @apply text-[0.9375rem] text-ink-muted mt-3;
   }
