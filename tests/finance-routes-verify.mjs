@@ -783,6 +783,60 @@ await check('a supplier answers with its details, its bills and its dues', async
   }
 });
 
+// The supplier's own page is a ledger: every bill not paid and every debit
+// note, and the net of the two. The rows the page draws must add up to the
+// figures it shows — so a period the owner picks comes to the same net.
+await check('a supplier’s ledger rows add up to the figures on the page', async () => {
+  const { data: rows } = await sb
+    .from('vendors')
+    .select('id, name')
+    .order('name')
+    .limit(20);
+
+  for (const vendor of rows || []) {
+    const detail = await json(
+      await supplierGET(req(`/api/finance/vendors/${vendor.id}`), { params: { id: vendor.id } })
+    );
+    if (detail.status !== 200) continue;
+    const { bills: pageBills, debitNotes, totals } = detail.body;
+
+    const unpaid = pageBills
+      .filter((bill) => !bill.paid)
+      .reduce((sum, bill) => sum + Number(bill.amount || 0), 0);
+    if (Math.abs(unpaid - totals.unpaid) > 1) {
+      throw new Error(`${vendor.name}: the unpaid bills add up to ₹${unpaid}, the page says ₹${totals.unpaid}`);
+    }
+
+    const open = debitNotes
+      .filter((note) => note.open)
+      .reduce((sum, note) => sum + Number(note.value || 0), 0);
+    if (Math.abs(open - totals.returnsOpen) > 1) {
+      throw new Error(`${vendor.name}: the notes that come off add up to ₹${open}, the page says ₹${totals.returnsOpen}`);
+    }
+
+    const all = debitNotes.reduce((sum, note) => sum + Number(note.value || 0), 0);
+    if (Math.abs(all - totals.returns) > 1) {
+      throw new Error(`${vendor.name}: the notes on file add up to ₹${all}, the page says ₹${totals.returns}`);
+    }
+
+    if (Math.abs(totals.unpaid - totals.returnsOpen - totals.dues) > 1) {
+      throw new Error(`${vendor.name}: ₹${totals.unpaid} less ₹${totals.returnsOpen} is not ₹${totals.dues}`);
+    }
+
+    // Every row carries the date the ledger sorts it by.
+    for (const bill of pageBills) {
+      if (!String(bill.invoice_date || '').slice(0, 10)) {
+        throw new Error(`${vendor.name}: a bill has no date to sort the ledger by`);
+      }
+    }
+    for (const note of debitNotes) {
+      if (!String(note.date || '').slice(0, 10)) {
+        throw new Error(`${vendor.name}: a debit note has no date to sort the ledger by`);
+      }
+    }
+  }
+});
+
 await check('a supplier that is not on the list is refused, not invented', async () => {
   const detail = await json(await supplierGET(req('/api/finance/vendors/99999999'), { params: { id: '99999999' } }));
   if (detail.status !== 404) throw new Error(`status ${detail.status}`);
