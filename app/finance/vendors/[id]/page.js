@@ -44,6 +44,11 @@ export default function SupplierDetailPage({ params }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  // The period the owner is looking at. Empty on either side means "all of
+  // it" — so the page opens on everything on record, and a range narrows it.
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+
   const load = useCallback(async () => {
     try {
       const res = await fetch(`/api/finance/vendors/${id}`);
@@ -89,8 +94,85 @@ export default function SupplierDetailPage({ params }) {
   }
 
   const { vendor, bills, debitNotes, totals } = data;
-  const due = bills.filter((bill) => !bill.paid);
   const settled = bills.filter((bill) => bill.paid);
+
+  // The ledger.
+  //
+  // Every bill that is not paid and every debit note, in date order, with a
+  // running total — the statement for the period the owner is looking at.
+  //
+  // A debit note only comes off when it still has something to come off, and
+  // that is decided by the one rule in `lib/debitNotes.js`: a note raised
+  // before the bills were paid was already deducted from that payment. The
+  // note says so on its own row, and it leaves the running total alone.
+  const ledger = (() => {
+    const rows = [];
+
+    for (const bill of bills) {
+      if (bill.paid) continue;
+      const date = String(bill.invoice_date || '').slice(0, 10);
+      if (from && date < from) continue;
+      if (to && date > to) continue;
+      rows.push({
+        key: `bill-${bill.id}`,
+        kind: 'bill',
+        date,
+        number: bill.invoice_number || '—',
+        for: bill.category || bill.description || '—',
+        amount: Number(bill.amount || 0),
+        source: bill.source,
+        file: bill.invoice_attachment,
+      });
+    }
+
+    for (const note of debitNotes) {
+      const date = String(note.date || note.invoice_date || '').slice(0, 10);
+      if (from && date < from) continue;
+      if (to && date > to) continue;
+      rows.push({
+        key: `note-${note.id}`,
+        kind: 'note',
+        date,
+        number: note.invoice_number || '—',
+        for: 'Goods returned',
+        amount: Number(note.value || 0),
+        open: !!note.open,
+        source: note.source,
+      });
+    }
+
+    // Date order, and on the same day a bill comes before the note against it.
+    rows.sort((a, b) => {
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      if (a.kind === b.kind) return 0;
+      return a.kind === 'bill' ? -1 : 1;
+    });
+
+    let balance = 0;
+    let billsTotal = 0;
+    let returnsTotal = 0;
+    let returnsClosed = 0;
+
+    for (const row of rows) {
+      if (row.kind === 'bill') {
+        balance += row.amount;
+        billsTotal += row.amount;
+      } else if (row.open) {
+        balance -= row.amount;
+        returnsTotal += row.amount;
+      } else {
+        returnsClosed += row.amount;
+      }
+      row.balance = balance;
+    }
+
+    return { rows, billsTotal, returnsTotal, returnsClosed, net: billsTotal - returnsTotal };
+  })();
+
+  const ranged = !!(from || to);
+  const rangeText = ranged
+    ? `${from ? dateText(from) : 'the beginning'} to ${to ? dateText(to) : 'today'}`
+    : '';
 
   const details = [
     ['Supplier name', vendor.name],
@@ -165,74 +247,165 @@ export default function SupplierDetailPage({ params }) {
           </div>
         </div>
 
-        {totals.unpaidCount > 0 && (
+        {(bills.length > 0 || debitNotes.length > 0 || ranged) && (
           <div className="panel mb-10">
-            <div className="px-6 pt-6">
-              <h2 className="panel-title">Invoices still due</h2>
-              <p className="text-sm text-ink-muted mt-1">
-                What the restaurant still owes {vendor.name}, invoice by invoice.
-              </p>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr>
-                    <th className="table-head text-left">Date</th>
-                    <th className="table-head text-left">Invoice</th>
-                    <th className="table-head text-left">For</th>
-                    <th className="table-head text-right">Amount</th>
-                    <th className="table-head text-left">Invoice file</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {due.map((bill) => (
-                    <tr key={bill.id}>
-                      <td className="table-cell">{dateText(bill.invoice_date)}</td>
-                      <td className="table-cell">{bill.invoice_number || '—'}</td>
-                      <td className="table-cell text-ink-muted">{bill.category || bill.description || '—'}</td>
-                      <td className="table-cell text-right font-medium">{money(bill.amount)}</td>
-                      <td className="table-cell">
-                        {bill.invoice_attachment ? (
-                          <a
-                            href={bill.invoice_attachment}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-accent hover:underline"
-                          >
-                            See the invoice
-                          </a>
-                        ) : (
-                          <span className="text-ink-muted">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="px-6 pt-6 flex flex-wrap items-start justify-between gap-6">
+              <div className="max-w-md">
+                <h2 className="panel-title">What is due</h2>
+                <p className="text-sm text-ink-muted mt-1">
+                  Every bill not paid and every debit note, in date order — set a range to see one
+                  period at a time.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-end gap-3">
+                <div>
+                  <label className="field-label" htmlFor="range-from">From</label>
+                  <input
+                    id="range-from"
+                    type="date"
+                    className="field w-[9.5rem]"
+                    value={from}
+                    max={to || undefined}
+                    onChange={(event) => setFrom(event.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="range-to">To</label>
+                  <input
+                    id="range-to"
+                    type="date"
+                    className="field w-[9.5rem]"
+                    value={to}
+                    min={from || undefined}
+                    onChange={(event) => setTo(event.target.value)}
+                  />
+                </div>
+                {ranged && (
+                  <button
+                    type="button"
+                    className="btn-secondary text-xs px-3 py-2"
+                    onClick={() => {
+                      setFrom('');
+                      setTo('');
+                    }}
+                  >
+                    All time
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="px-6 pb-6 pt-2">
+            {ranged && (
+              <p className="px-6 pt-3 text-sm text-ink-muted">
+                Showing {rangeText}.
+              </p>
+            )}
+
+            <div className="px-6 pt-4 overflow-x-auto">
+              {ledger.rows.length === 0 ? (
+                <p className="text-sm text-ink-muted pb-2">
+                  {ranged
+                    ? 'Nothing in this period. Widen the range, or choose “All time”.'
+                    : `Nothing is owed on ${vendor.name} — no bill is unpaid, and there are no debit notes.`}
+                </p>
+              ) : (
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr>
+                      <th className="table-head text-left">Date</th>
+                      <th className="table-head text-left">Invoice</th>
+                      <th className="table-head text-left">For</th>
+                      <th className="table-head text-right">Amount</th>
+                      <th className="table-head text-right">Running total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ledger.rows.map((row) => (
+                      <tr key={row.key}>
+                        <td className="table-cell whitespace-nowrap">{dateText(row.date)}</td>
+                        <td className="table-cell">
+                          {row.number}
+                          {row.kind === 'bill' && row.file && (
+                            <a
+                              href={row.file}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="block text-xs text-accent hover:underline"
+                            >
+                              See the invoice
+                            </a>
+                          )}
+                          {row.kind === 'note' && (
+                            <span className="block text-xs text-ink-muted">
+                              {sourceText(row.source)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="table-cell text-ink-muted">
+                          {row.for}
+                          {row.kind === 'note' && (
+                            <span className="block text-xs">
+                              {row.open ? 'Comes off what is owed' : 'Already in a payment made'}
+                            </span>
+                          )}
+                        </td>
+                        <td
+                          className={`table-cell text-right font-medium ${
+                            row.kind === 'note' ? 'text-emerald-700' : ''
+                          }`}
+                        >
+                          {row.kind === 'note' ? '−' : ''}
+                          {money(row.amount)}
+                        </td>
+                        <td className="table-cell text-right text-ink-muted whitespace-nowrap">
+                          {money(row.balance)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            <div className="px-6 pb-6 pt-4">
               <div className="bg-page border border-rule rounded-card p-5">
-                <p className="text-sm font-medium text-ink">Adjustment against the debit notes</p>
+                <p className="text-sm font-medium text-ink">
+                  {ranged ? 'Net due for this period' : 'What is owed'}
+                </p>
                 <div className="mt-3 space-y-1.5 text-sm">
                   <div className="flex items-center justify-between gap-4">
-                    <span className="text-ink-muted">The bills not paid</span>
-                    <span className="font-medium">{money(totals.unpaid)}</span>
+                    <span className="text-ink-muted">
+                      The bills not paid{ranged ? ` (${rangeText})` : ''}
+                    </span>
+                    <span className="font-medium">{money(ledger.billsTotal)}</span>
                   </div>
                   <div className="flex items-center justify-between gap-4">
-                    <span className="text-ink-muted">Less the goods returned in this period</span>
-                    <span className="font-medium">− {money(totals.returnsOpen)}</span>
+                    <span className="text-ink-muted">Less the goods returned</span>
+                    <span className="font-medium">− {money(ledger.returnsTotal)}</span>
                   </div>
                   <div className="flex items-center justify-between gap-4 border-t border-rule pt-2">
-                    <span className="font-medium">What is owed</span>
-                    <span className="font-medium">{money(totals.dues)}</span>
+                    <span className="font-medium">
+                      {ranged ? 'Net due for this period' : 'What is owed'}
+                    </span>
+                    <span className="font-medium">{money(ledger.net)}</span>
                   </div>
                 </div>
+                {ledger.returnsClosed > 0 && (
+                  <p className="text-xs text-ink-muted mt-3">
+                    {money(ledger.returnsClosed)} of goods returned here was already deducted from a
+                    payment made, so it comes off nothing.
+                  </p>
+                )}
+                {ranged && (
+                  <p className="text-xs text-ink-muted mt-3">
+                    Across every period, {money(totals.dues)} is still owed.
+                  </p>
+                )}
                 <p className="text-xs text-ink-muted mt-3">
                   A debit note is a purchase return — goods sent back to the supplier — and it comes off
-                  what is owed. Only the ones raised in this period do: a debit note raised before the
-                  bills were paid was already deducted from that payment, so it has nothing left to
-                  reduce.
+                  what is owed. Only the ones raised in the period the bills are still unpaid do: a
+                  debit note raised before the bills were paid was already deducted from that payment,
+                  so it has nothing left to reduce.
                 </p>
               </div>
             </div>
@@ -315,52 +488,33 @@ export default function SupplierDetailPage({ params }) {
           </div>
         </div>
 
-        <div className="panel">
-          <div className="px-6 pt-6">
-            <h2 className="panel-title">Debit note history</h2>
-            <p className="text-sm text-ink-muted mt-1">
-              Goods sent back to {vendor.name}. Each one is a purchase return, and it comes off what is owed
-              when it was raised in the period the bills are still unpaid.
-            </p>
-          </div>
-          {debitNotes.length === 0 ? (
+        {debitNotes.length > 0 && (
+          <div className="panel">
+            <div className="px-6 pt-6">
+              <h2 className="panel-title">Debit notes on file</h2>
+              <p className="text-sm text-ink-muted mt-1">
+                Goods sent back to {vendor.name}. Each one is a purchase return, and it comes off what is owed
+                when it was raised in the period the bills are still unpaid. They are line items in the
+                statement above.
+              </p>
+            </div>
             <div className="px-6 pb-6 pt-3">
-              <p className="text-sm text-ink-muted">No debit notes on file for this supplier.</p>
+              <dl className="hairline-list">
+                {debitNotes.map((note) => (
+                  <div key={note.id} className="flex items-start justify-between gap-4 py-2.5">
+                    <dt className="text-sm text-ink-muted">
+                      {dateText(note.date)} · {note.invoice_number || '—'}
+                      <span className="block text-xs">
+                        {note.open ? 'Comes off what is owed' : 'Already in a payment made'}
+                      </span>
+                    </dt>
+                    <dd className="text-sm text-ink text-right whitespace-nowrap">{money(note.value)}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr>
-                    <th className="table-head text-left">Date</th>
-                    <th className="table-head text-left">Note</th>
-                    <th className="table-head text-left">For</th>
-                    <th className="table-head text-right">Returned</th>
-                    <th className="table-head text-left">Came from</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {debitNotes.map((note) => (
-                    <tr key={note.id}>
-                      <td className="table-cell">{dateText(note.date)}</td>
-                      <td className="table-cell">{note.invoice_number || '—'}</td>
-                      <td className="table-cell text-ink-muted">{note.category || 'Goods returned'}</td>
-                      <td className="table-cell text-right font-medium">{money(note.value)}</td>
-                      <td className="table-cell">
-                        {note.open ? (
-                          <span className="pill-warn">Comes off what is owed</span>
-                        ) : (
-                          <span className="pill-quiet">Already in a payment made</span>
-                        )}
-                      </td>
-                      <td className="table-cell text-ink-muted">{sourceText(note.source)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </main>
   );

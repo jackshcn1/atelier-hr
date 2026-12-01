@@ -81,13 +81,31 @@ It shows:
 - **still owed** — the unpaid bills, less the debit notes that come off them.
   This is the figure the panel carries for that supplier, so the two cannot
   disagree;
-- **the invoices still due**, invoice by invoice, with the invoice file;
-- **the adjustment against the debit notes** — the bills not paid, less the
-  goods returned in this period, and what is left once the returns are set off;
+- **the ledger** — every bill that is not paid and every debit note, in **date
+  order**, in one table with a **running total** down the side. A debit note is
+  a line in green with a leading **−**, and it says which state it is in:
+  *"comes off what is owed"* or *"already in a payment made"*. A note that is
+  already in a payment made is a memo line — it is shown, and it leaves the
+  running total alone;
+- **a date range** — two date boxes, **From** and **To**, and an **"All time"**
+  button. The page opens on everything on record, so the all-time net is
+  exactly the figure on the tile above it. Set a range and the ledger shows
+  that period only: *"the bills not paid in this period, less the goods
+  returned in it — the net due for this period"*, with *"across every period,
+  ₹X is still owed"* underneath, so the two numbers cannot be confused. The
+  range is **not** hard-coded to the pay cycle; the owner's 20-to-19 was only
+  an example;
 - **the invoice history** — every bill, newest first, with how it was paid and
   where it came from;
-- **the debit note history** — every debit note, each saying whether it
-  **comes off what is owed** or is **already in a payment made**.
+- **the debit notes on file** — every debit note and what it is worth.
+
+The debit notes used to have a table of their own. They do not any more: the
+ledger carries every one of them, with its state, so the same rows are not
+shown twice on one page.
+
+A debit note only comes off when it still has something to come off, and that
+is the same rule as everywhere else (`lib/debitNotes.js`). The ledger does not
+make up a second rule for a period.
 
 A supplier's **GST number** is on the `vendors` table (`gst_number`, added
 1 December 2026). It is typed in on the Suppliers page, which is where a
