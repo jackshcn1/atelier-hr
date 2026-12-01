@@ -1,6 +1,6 @@
 import { getSupabase, readAllRows } from '../../../../lib/supabaseServer.js';
-import { normalizePaymentStatus, PAID } from '../../../../lib/expenseHelpers.js';
 import { findDuplicateVendor, vendorNameKey } from '../../../../lib/vendorName.js';
+import { dueBySupplier } from '../../../../lib/debitNotes.js';
 
 // The supplier list.
 //
@@ -14,6 +14,20 @@ import { findDuplicateVendor, vendorNameKey } from '../../../../lib/vendorName.j
 // under the other spelling belongs to the same row. Joining on the exact
 // text split that supplier's money across two rows, and showed a row as
 // owing nothing while its bills sat elsewhere.
+// The position of a supplier with no bills on record.
+const empty = {
+  unpaid: 0,
+  paid: 0,
+  returns: 0,
+  returnsCount: 0,
+  returnsOpen: 0,
+  returnsOpenCount: 0,
+  billCount: 0,
+  unpaidCount: 0,
+  net: 0,
+  lastBillDate: null,
+};
+
 export async function GET(request) {
   try {
     const supabase = getSupabase();
@@ -41,73 +55,32 @@ export async function GET(request) {
     // every spelling of one supplier lands on one row. The label kept beside
     // it is the name as written on the bill, which is what a person reads.
     //
-    // A credit note — goods sent back to a supplier — is **not** a bill and is
-    // not netted off what is owed. It is money coming back, so it is kept
-    // apart and counted on its own. This is the same rule the Bills page and
-    // the "money owed to suppliers" figure go by, so the three cannot
-    // disagree.
-    const summary = new Map();
-    const labelByKey = new Map();
-    for (const bill of bills || []) {
-      const name = (bill.vendor_name || '').trim();
-      if (!name) continue;
-
-      const key = vendorNameKey(name);
-      if (!key) continue;
-      if (!labelByKey.has(key)) labelByKey.set(key, name);
-
-      const amount = Number(bill.amount || 0);
-      const credit = Number(bill.debit_note || 0);
-      const line = summary.get(key) || {
-        unpaid: 0,
-        paid: 0,
-        credit: 0,
-        creditCount: 0,
-        billCount: 0,
-        unpaidCount: 0,
-        lastBillDate: null,
-      };
-
-      if (credit > 0) {
-        line.credit += credit;
-        line.creditCount += 1;
-        summary.set(key, line);
-        continue;
-      }
-
-      line.billCount += 1;
-      if (normalizePaymentStatus(bill.payment_status) === PAID) {
-        line.paid += amount;
-      } else {
-        line.unpaid += amount;
-        line.unpaidCount += 1;
-      }
-      if (bill.invoice_date && (!line.lastBillDate || bill.invoice_date > line.lastBillDate)) {
-        line.lastBillDate = bill.invoice_date;
-      }
-
-      summary.set(key, line);
-    }
-
-    const empty = {
-      unpaid: 0,
-      paid: 0,
-      credit: 0,
-      creditCount: 0,
-      billCount: 0,
-      unpaidCount: 0,
-      lastBillDate: null,
-    };
+    // A **debit note** — goods sent back to the supplier — is not a bill. It
+    // comes off what is owed, but only the ones raised in the period the
+    // unpaid bills sit in: a debit note in a period whose bills were already
+    // paid was already deducted from that payment. The rule is in
+    // `lib/debitNotes.js`, the same one the money-owed panel goes by.
+    const due = dueBySupplier(bills || []);
 
     const rows = (vendors || []).map((vendor) => {
-      const line = summary.get(vendorNameKey(vendor.name)) || empty;
+      const line = due.get(vendorNameKey(vendor.name)) || empty;
       return {
         ...vendor,
         bills: {
-          ...line,
-          unpaid: Math.round(line.unpaid * 100) / 100,
-          paid: Math.round(line.paid * 100) / 100,
-          credit: Math.round(line.credit * 100) / 100,
+          // The unpaid bills, at their full amount.
+          unpaid: line.unpaid,
+          paid: line.paid,
+          // Every debit note on file.
+          returns: line.returns,
+          returnsCount: line.returnsCount,
+          // The ones that come off what is owed.
+          returnsOpen: line.returnsOpen,
+          returnsOpenCount: line.returnsOpenCount,
+          billCount: line.billCount,
+          unpaidCount: line.unpaidCount,
+          // What is owed, once the debit notes are set off.
+          net: line.net,
+          lastBillDate: line.lastBillDate,
         },
       };
     });
@@ -115,9 +88,9 @@ export async function GET(request) {
     // Suppliers that have bills but are not on the list yet. They are shown
     // so a bill is never invisible because its supplier was never added.
     const known = new Set(rows.map(vendor => vendorNameKey(vendor.name)));
-    const missing = [...summary.keys()]
-      .filter(key => !known.has(key))
-      .map(key => labelByKey.get(key));
+    const missing = [...due.values()]
+      .filter(line => !known.has(line.key))
+      .map(line => line.name);
 
     const filtered = search
       ? rows.filter((vendor) => vendor.name.toLowerCase().includes(search))
@@ -131,8 +104,11 @@ export async function GET(request) {
         // The headline figure is the whole picture, not the searched part of
         // it — so it is the same figure the "money owed to suppliers" panel
         // carries, and a search does not change what the page says is owed.
-        unpaid: Math.round(rows.reduce((sum, vendor) => sum + vendor.bills.unpaid, 0) * 100) / 100,
-        credit: Math.round(rows.reduce((sum, vendor) => sum + vendor.bills.credit, 0) * 100) / 100,
+        unpaid: Math.round(rows.reduce((sum, vendor) => sum + vendor.bills.net, 0) * 100) / 100,
+        // The unpaid bills before the debit notes come off them.
+        unpaidGross: Math.round(rows.reduce((sum, vendor) => sum + vendor.bills.unpaid, 0) * 100) / 100,
+        returns: Math.round(rows.reduce((sum, vendor) => sum + vendor.bills.returns, 0) * 100) / 100,
+        returnsOpen: Math.round(rows.reduce((sum, vendor) => sum + vendor.bills.returnsOpen, 0) * 100) / 100,
       },
       notOnList: missing,
     });

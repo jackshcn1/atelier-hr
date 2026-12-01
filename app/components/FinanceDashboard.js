@@ -758,10 +758,16 @@ export default function FinanceDashboard() {
               <p className="text-sm text-[#6b635c]">
                 {data.payables.totals.billCount} unpaid bill(s) on record — every bill still owed, from any month.
               </p>
-              {data.payables.totals.credit > 0 && (
+              {data.payables.totals.returnsOpen > 0 && (
                 <p className="text-sm text-[#6b635c] mt-1">
-                  ₹{data.payables.totals.credit.toLocaleString('en-IN')} of goods were returned in credit notes —
-                  a credit to claim, which is why the purchases cost less than the bills.
+                  ₹{(data.payables.totals.unpaid + data.payables.totals.returnsOpen).toLocaleString('en-IN')} of bills
+                  less ₹{data.payables.totals.returnsOpen.toLocaleString('en-IN')} of goods returned in debit notes.
+                </p>
+              )}
+              {data.payables.totals.returns > 0 && (
+                <p className="text-sm text-[#6b635c] mt-1">
+                  ₹{data.payables.totals.returns.toLocaleString('en-IN')} of goods have been returned to suppliers in
+                  total. The ones raised before the bills were paid were already deducted from those payments.
                 </p>
               )}
               <Link href="/finance/bills" className="inline-block mt-4 text-xs text-[#8b6f4e] hover:underline">

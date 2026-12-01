@@ -1,6 +1,8 @@
 import { getSupabase, readAllRows } from '../../../../lib/supabaseServer.js';
 import { financePeriod } from '../../../../lib/financePeriod.js';
 import { cleanExpensePatch, normalizePaymentStatus, PAID } from '../../../../lib/expenseHelpers.js';
+import { vendorNameKey } from '../../../../lib/vendorName.js';
+import { dueBySupplier, supplierDue } from '../../../../lib/debitNotes.js';
 
 // The expenses are the bills — what the restaurant has bought and what it
 // still owes for it.
@@ -85,101 +87,90 @@ export async function GET(request) {
 }
 
 // How much is owed to each supplier, and how long it has been owed.
+//
+// A **debit note** — goods sent back to the supplier — comes off what is owed,
+// but only the ones raised in the period the unpaid bills sit in: a debit note
+// in a period whose bills were already paid was already deducted from that
+// payment. The rule is in `lib/debitNotes.js`, the same one the money-owed
+// panel goes by.
 function billsByVendor(rows) {
-  const map = new Map();
+  const grouped = new Map();
 
   for (const row of rows) {
     const name = (row.vendor_name || '').trim() || 'Unknown vendor';
-    const amount = Number(row.amount || 0);
-    const credit = Number(row.debit_note || 0);
-    const paid = normalizePaymentStatus(row.payment_status) === PAID;
-
-    const line = map.get(name) || {
-      vendor: name,
-      unpaid: 0,
-      paid: 0,
-      credit: 0,
-      billCount: 0,
-      unpaidCount: 0,
-      oldestDays: 0,
-      oldestDate: null,
-    };
-
-    // A credit note is not a bill — it is goods sent back to the supplier.
-    // It is money coming back, so it is kept apart from what is owed.
-    if (credit > 0) {
-      line.credit += credit;
-      map.set(name, line);
-      continue;
-    }
-
-    line.billCount += 1;
-    if (paid) {
-      line.paid += amount;
-    } else {
-      line.unpaid += amount;
-      line.unpaidCount += 1;
-
-      if (row.invoice_date) {
-        const age = Math.floor((Date.now() - new Date(`${row.invoice_date}T00:00:00Z`)) / 86400000);
-        if (age > line.oldestDays) {
-          line.oldestDays = age;
-          line.oldestDate = row.invoice_date;
-        }
-      }
-    }
-
-    map.set(name, line);
+    // One supplier is one supplier, however it is spelled.
+    const key = vendorNameKey(name) || name.toLowerCase();
+    if (!grouped.has(key)) grouped.set(key, { vendor: name, key, rows: [] });
+    grouped.get(key).rows.push(row);
   }
 
-  return [...map.values()]
-    .map((line) => ({
-      ...line,
-      unpaid: Math.round(line.unpaid * 100) / 100,
-      paid: Math.round(line.paid * 100) / 100,
-      credit: Math.round(line.credit * 100) / 100,
-    }))
-    .sort((a, b) => b.unpaid - a.unpaid);
+  return [...grouped.values()]
+    .map((line) => {
+      const due = supplierDue(line.rows);
+      const oldest = line.rows
+        .filter((row) => Number(row.debit_note || 0) <= 0 && normalizePaymentStatus(row.payment_status) !== PAID)
+        .map((row) => row.invoice_date)
+        .filter(Boolean)
+        .sort()[0];
+
+      return {
+        ...line,
+        unpaid: due.unpaid,
+        paid: due.paid,
+        returns: due.returns,
+        returnsCount: due.returnsCount,
+        returnsOpen: due.returnsOpen,
+        returnsOpenCount: due.returnsOpenCount,
+        billCount: due.billCount,
+        unpaidCount: due.unpaidCount,
+        // What is owed, once the debit notes are set off.
+        net: due.net,
+        oldestDate: oldest || null,
+        oldestDays: oldest
+          ? Math.floor((Date.now() - new Date(`${oldest}T00:00:00Z`)) / 86400000)
+          : 0,
+      };
+    })
+    .sort((a, b) => b.net - a.net);
 }
 
 // The totals the bills page shows across every supplier.
+//
+// The same rule as everywhere else: what is owed is the unpaid bills less the
+// debit notes that come off them.
 function billTotals(rows) {
+  const due = dueBySupplier(rows);
+
   let unpaid = 0;
   let paid = 0;
-  let credit = 0;
+  let returns = 0;
+  let returnsOpen = 0;
   let unpaidCount = 0;
   let billCount = 0;
+  let vendorCount = 0;
 
-  for (const row of rows) {
-    const note = Number(row.debit_note || 0);
-    const amount = Number(row.amount || 0);
-
-    if (note > 0) {
-      credit += note;
-      continue;
-    }
-
-    billCount += 1;
-    if (normalizePaymentStatus(row.payment_status) === PAID) {
-      paid += amount;
-    } else {
-      unpaid += amount;
-      unpaidCount += 1;
-    }
+  for (const line of due.values()) {
+    paid += line.paid;
+    returns += line.returns;
+    returnsOpen += line.returnsOpen;
+    billCount += line.billCount;
+    if (line.unpaidCount === 0) continue;
+    vendorCount += 1;
+    unpaidCount += line.unpaidCount;
+    unpaid += line.net;
   }
-
-  const vendors = new Set(
-    rows.filter((row) => Number(row.debit_note || 0) <= 0).map((row) => (row.vendor_name || '').trim() || 'Unknown vendor')
-  );
 
   return {
     unpaid: Math.round(unpaid * 100) / 100,
+    // The unpaid bills before the debit notes come off them.
+    unpaidGross: Math.round((unpaid + returnsOpen) * 100) / 100,
     paid: Math.round(paid * 100) / 100,
-    credit: Math.round(credit * 100) / 100,
+    returns: Math.round(returns * 100) / 100,
+    returnsOpen: Math.round(returnsOpen * 100) / 100,
     total: Math.round((unpaid + paid) * 100) / 100,
     billCount,
     unpaidCount,
-    vendorCount: vendors.size,
+    vendorCount,
   };
 }
 

@@ -113,7 +113,7 @@ export async function GET(req) {
       revenueSynced: !!revenueRow,
       revenueAsOf: revenueRow?.window_end || null,
       // The bills on record for the month — paid or not, and not counting
-      // the credit notes, which are a credit back rather than a bill.
+      // the debit notes, which are goods sent back rather than a bill.
       variableBillCount: bills.count,
       fixedCostCount: costs.standing.length,
       standingOutstanding: costs.standingOutstanding.length,

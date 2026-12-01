@@ -84,7 +84,7 @@ function keeperOf(rows) {
 
 const rows = await readAllRows();
 
-// Only bills. A credit note is money coming back and is never a second copy
+// Only bills. A debit note is goods sent back and is never a second copy
 // of a bill, so it is left alone.
 const bills = rows.filter((row) => Number(row.debit_note || 0) <= 0);
 

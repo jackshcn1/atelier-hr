@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { normalizePaymentStatus } from '../../../lib/expenseHelpers.js';
 import { monthLabel, todayInIST } from '../../../lib/financePeriod.js';
 import { billsInPeriod, periodNote } from '../../../lib/financeBills.js';
+import { dueBySupplier } from '../../../lib/debitNotes.js';
 
 // The link to the invoice itself. Only a Drive link is followed — anything
 // else is not a link we put there.
@@ -13,7 +14,7 @@ const isDriveLink = (value) => String(value || '').startsWith('https://drive.goo
 const FILTERS = [
   { value: 'unpaid', label: 'Not paid yet' },
   { value: 'paid', label: 'Paid' },
-  { value: 'credit', label: 'Credit notes' },
+  { value: 'returns', label: 'Debit notes' },
   { value: 'all', label: 'All bills' },
 ];
 
@@ -231,64 +232,34 @@ export default function BillsPage() {
 
   // The bills, grouped by supplier.
   //
-  // A credit note — goods sent back to a supplier — is not something you
-  // owe. It is money coming back, so it is kept apart from the payable
-  // instead of quietly netting it away.
-  const grouped = new Map();
-  for (const bill of scoped) {
-    const name = (bill.vendor_name || '').trim() || 'Unknown vendor';
-    const amount = Number(bill.amount || 0);
-    const credit = Number(bill.debit_note || 0);
-    const isPaid = normalizePaymentStatus(bill.payment_status) === 'paid';
-
-    const line = grouped.get(name) || {
-      vendor: name,
-      unpaid: 0,
-      paid: 0,
-      credit: 0,
-      billCount: 0,
-      unpaidCount: 0,
-      oldestDate: null,
-      rows: [],
-    };
-
-    if (credit > 0) {
-      line.credit += credit;
-      line.rows.push(bill);
-      grouped.set(name, line);
-      continue;
-    }
-
-    line.billCount += 1;
-    line.rows.push(bill);
-    if (isPaid) {
-      line.paid += amount;
-    } else {
-      line.unpaid += amount;
-      line.unpaidCount += 1;
-      if (bill.invoice_date && (!line.oldestDate || bill.invoice_date < line.oldestDate)) {
-        line.oldestDate = bill.invoice_date;
-      }
-    }
-    grouped.set(name, line);
-  }
-
-  const vendors = [...grouped.values()].sort(
-    sort === 'name'
-      ? (a, b) => a.vendor.localeCompare(b.vendor)
-      : (a, b) => b.unpaid - a.unpaid
-  );
+  // One supplier is one supplier, however it is spelled, and a **debit note**
+  // — goods sent back to the supplier — comes off what is owed. Only the ones
+  // raised in the period the unpaid bills sit in: a debit note in a period
+  // whose bills were already paid was already deducted from that payment. The
+  // rule is in `lib/debitNotes.js`, the same one the money-owed panel and the
+  // Suppliers page go by.
+  const grouped = dueBySupplier(scoped);
+  const vendors = [...grouped.values()]
+    .map((line) => ({
+      ...line,
+      vendor: line.name,
+      // What is owed, once the debit notes are set off.
+      net: line.net,
+    }))
+    .sort((a, b) => (sort === 'name' ? a.vendor.localeCompare(b.vendor) : b.net - a.net));
 
   const visible = vendors.filter((line) => {
-    if (filter === 'unpaid') return line.unpaidCount > 0 || line.credit > 0;
+    if (filter === 'unpaid') return line.unpaidCount > 0 || line.returns > 0;
     if (filter === 'paid') return line.paid > 0;
-    if (filter === 'credit') return line.credit > 0;
+    if (filter === 'returns') return line.returns > 0;
     return true;
   });
 
-  const grandUnpaid = vendors.reduce((sum, line) => sum + line.unpaid, 0);
+  const grandUnpaid = vendors.reduce((sum, line) => sum + line.net, 0);
+  const grandUnpaidGross = vendors.reduce((sum, line) => sum + line.unpaid, 0);
   const grandPaid = vendors.reduce((sum, line) => sum + line.paid, 0);
-  const grandCredit = vendors.reduce((sum, line) => sum + line.credit, 0);
+  const grandReturns = vendors.reduce((sum, line) => sum + line.returns, 0);
+  const grandReturnsOpen = vendors.reduce((sum, line) => sum + line.returnsOpen, 0);
   const unpaidCount = vendors.reduce((sum, line) => sum + line.unpaidCount, 0);
 
   // The bills that are picked for a payment.
@@ -320,7 +291,11 @@ export default function BillsPage() {
           <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
             <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Still owed</p>
             <p className="text-[#1e1812] text-3xl font-medium">₹{grandUnpaid.toLocaleString('en-IN')}</p>
-            <p className="text-xs text-[#6b635c] mt-1">{unpaidCount} unpaid bill(s)</p>
+            <p className="text-xs text-[#6b635c] mt-1">
+              {unpaidCount} unpaid bill(s){' '}
+              {grandReturnsOpen > 0 &&
+                `· ₹${grandUnpaidGross.toLocaleString('en-IN')} less ₹${grandReturnsOpen.toLocaleString('en-IN')} of goods returned`}
+            </p>
           </div>
           <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
             <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Already paid</p>
@@ -328,9 +303,11 @@ export default function BillsPage() {
             <p className="text-xs text-[#6b635c] mt-1">Marked settled</p>
           </div>
           <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
-            <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Credit notes</p>
-            <p className="text-[#1e1812] text-3xl font-medium">₹{grandCredit.toLocaleString('en-IN')}</p>
-            <p className="text-xs text-[#6b635c] mt-1">Goods returned — a credit to claim</p>
+            <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Debit notes</p>
+            <p className="text-[#1e1812] text-3xl font-medium">₹{grandReturns.toLocaleString('en-IN')}</p>
+            <p className="text-xs text-[#6b635c] mt-1">
+              Goods returned to suppliers — ₹{grandReturnsOpen.toLocaleString('en-IN')} of it still comes off what is owed
+            </p>
           </div>
           <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
             <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Suppliers owed</p>
@@ -561,8 +538,13 @@ export default function BillsPage() {
                       </p>
                     </div>
                     <div className="text-right shrink-0">
-                      {line.unpaid > 0 && (
-                        <p className="font-medium text-[#c44c4c]">₹{line.unpaid.toLocaleString('en-IN')}</p>
+                      {line.net !== 0 && (
+                        <p className="font-medium text-[#c44c4c]">₹{line.net.toLocaleString('en-IN')}</p>
+                      )}
+                      {line.returnsOpen > 0 && (
+                        <p className="text-xs text-[#6b635c]">
+                          less ₹{line.returnsOpen.toLocaleString('en-IN')} returned
+                        </p>
                       )}
                       {line.paid > 0 && (
                         <p className="text-xs text-[#6b635c]">₹{line.paid.toLocaleString('en-IN')} paid</p>
@@ -585,17 +567,17 @@ export default function BillsPage() {
                       <tbody>
                         {line.rows
                           .filter((bill) => {
-                            const isCredit = Number(bill.debit_note || 0) > 0;
+                            const isDebitNote = Number(bill.debit_note || 0) > 0;
                             const isPaid = normalizePaymentStatus(bill.payment_status) === 'paid';
-                            if (filter === 'unpaid') return isCredit || !isPaid;
-                            if (filter === 'paid') return !isCredit && isPaid;
-                            if (filter === 'credit') return isCredit;
+                            if (filter === 'unpaid') return isDebitNote || !isPaid;
+                            if (filter === 'paid') return !isDebitNote && isPaid;
+                            if (filter === 'returns') return isDebitNote;
                             return true;
                           })
                           .map((bill) => {
-                            const isCredit = Number(bill.debit_note || 0) > 0;
+                            const isDebitNote = Number(bill.debit_note || 0) > 0;
                             const isPaid = normalizePaymentStatus(bill.payment_status) === 'paid';
-                            const amount = isCredit
+                            const amount = isDebitNote
                               ? -Number(bill.debit_note || 0)
                               : Number(bill.amount || 0);
                             return (
@@ -659,12 +641,12 @@ export default function BillsPage() {
                                   )}
                                 </td>
                                 <td className="table-cell text-[#6b635c]">{bill.invoice_date || '—'}</td>
-                                <td className={`table-cell text-right font-medium ${isCredit ? 'text-emerald-700' : ''}`}>
-                                  {isCredit ? '−' : ''}₹{Math.abs(amount).toLocaleString('en-IN')}
+                                <td className={`table-cell text-right font-medium ${isDebitNote ? 'text-emerald-700' : ''}`}>
+                                  {isDebitNote ? '−' : ''}₹{Math.abs(amount).toLocaleString('en-IN')}
                                 </td>
                                 <td className="table-cell text-right">
-                                  {isCredit ? (
-                                    <span className="pill pill-good">Credit note</span>
+                                  {isDebitNote ? (
+                                    <span className="pill pill-good">Debit note</span>
                                   ) : (
                                     <span className={`pill ${isPaid ? 'pill-good' : 'pill-warn'}`}>
                                       {isPaid ? 'Paid' : 'Not paid'}
@@ -675,7 +657,7 @@ export default function BillsPage() {
                                   )}
                                 </td>
                                 <td className="table-cell text-right">
-                                  {!isCredit && canMarkPaid(bill) && (
+                                  {!isDebitNote && canMarkPaid(bill) && (
                                     isPaid ? (
                                       <button
                                         onClick={() => {
@@ -695,7 +677,7 @@ export default function BillsPage() {
                                       </button>
                                     )
                                   )}
-                                  {!isCredit && !canMarkPaid(bill) && (
+                                  {!isDebitNote && !canMarkPaid(bill) && (
                                     <span className="text-xs text-[#6b635c]">From Petpooja</span>
                                   )}
                                 </td>

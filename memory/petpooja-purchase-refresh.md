@@ -214,6 +214,12 @@ pull writes to from then on. **183 rows were taken out**, the money owed to
 suppliers went from ₹16,02,371 to **₹9,64,506**, and the books ended with
 **2,534 bills and 0 written twice**.
 
+**What that ₹9,64,506 is.** It is the unpaid bills at their full amount. What
+is actually owed is that **less the debit notes raised in the period those
+bills sit in** — see `supplier-detail.md`. On 1 December 2026 that took the
+figure down to **₹9,31,792**. The other **₹2,54,492** of debit notes sat in
+already-paid periods and came off nothing.
+
 **The lesson.** A repair is not done until the books say so. The bug was fixed
 in the code on 24 November and the damage it had done was still in the books a
 week later, because the two are different work: one stops the next copy, the

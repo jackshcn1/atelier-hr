@@ -1,11 +1,12 @@
 import { getSupabase, readAllRows } from '../../../../../lib/supabaseServer.js';
 import { normalizePaymentStatus, PAID } from '../../../../../lib/expenseHelpers.js';
 import { vendorNameKey } from '../../../../../lib/vendorName.js';
+import { supplierDue } from '../../../../../lib/debitNotes.js';
 
 // One supplier, in full.
 //
 // The Suppliers page shows a line per supplier. This is what is behind that
-// line: who the supplier is, every bill they have sent, every credit note
+// line: who the supplier is, every bill they have sent, every debit note
 // against them, and what is still owed.
 //
 // **A bill is found by the supplier's NORMALISED name** (see
@@ -14,10 +15,12 @@ import { vendorNameKey } from '../../../../../lib/vendorName.js';
 // way, and every spelling of it is the same supplier's bill — otherwise the
 // money splits and half of a supplier's history is missing from their page.
 //
-// **A credit note is not a bill.** It is goods sent back, so it is money
-// coming back rather than something owed. It is counted on its own and is
-// never quietly netted off what is owed — the same rule the Bills page and
-// the "money owed to suppliers" figure go by.
+// **A debit note is not a bill.** It is goods sent back to the supplier, and
+// it comes off what is owed — but only the ones raised in the period the
+// unpaid bills sit in, because a debit note in a period whose bills were
+// already paid was already deducted from that payment. The rule is in
+// `lib/debitNotes.js`, the same one the money-owed panel and the Bills page
+// go by.
 
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
 
@@ -51,68 +54,71 @@ export async function GET(request, { params }) {
     );
 
     const key = vendorNameKey(vendor.name);
-    const bills = [];
-    const creditNotes = [];
-    let unpaid = 0;
-    let paid = 0;
-    let credit = 0;
-    let unpaidCount = 0;
-
-    for (const row of rows || []) {
+    const mine = (rows || []).filter((row) => {
       const name = (row.vendor_name || '').trim();
-      if (!name) continue;
-      if (vendorNameKey(name) !== key) continue;
+      if (!name) return false;
+      return vendorNameKey(name) === key;
+    });
 
+    // What is owed, and the debit notes that come off it.
+    const due = supplierDue(mine);
+
+    const bills = [];
+    const debitNotes = [];
+
+    for (const row of mine) {
       const amount = Number(row.amount || 0);
       const note = Number(row.debit_note || 0);
 
       if (note > 0) {
-        creditNotes.push({
+        debitNotes.push({
           ...row,
-          credit: round2(note),
+          // What this debit note is worth. The row's own `amount` is zero —
+          // a purchase return is not a bill of anything.
+          value: round2(note),
           date: row.invoice_date,
+          // Whether this one still has something to come off, or whether it
+          // was already deducted from a payment made for its period.
+          open:
+            !!due.oldestUnpaidDate &&
+            String(row.invoice_date || '').slice(0, 10) >= due.oldestUnpaidDate,
         });
-        credit += note;
         continue;
-      }
-
-      const isPaid = normalizePaymentStatus(row.payment_status) === PAID;
-      if (isPaid) paid += amount;
-      else {
-        unpaid += amount;
-        unpaidCount += 1;
       }
 
       bills.push({
         ...row,
         amount: round2(amount),
-        paid: isPaid,
+        paid: normalizePaymentStatus(row.payment_status) === PAID,
       });
     }
 
     // Newest first — the bill that arrived last is the one being asked about.
     const byDateDesc = (a, b) => String(b.invoice_date || '').localeCompare(String(a.invoice_date || ''));
     bills.sort(byDateDesc);
-    creditNotes.sort(byDateDesc);
+    debitNotes.sort(byDateDesc);
 
     return Response.json({
       success: true,
       vendor,
       bills,
-      creditNotes,
+      debitNotes,
       totals: {
-        // What is owed: the invoices that have not been paid, at their full
-        // amount. This is the same figure the "money owed to suppliers"
-        // panel and the Bills page carry for this supplier.
-        dues: round2(unpaid),
-        unpaidCount,
-        paid: round2(paid),
-        billCount: bills.length,
-        // The credit on file — goods returned, to be set off or claimed.
-        credit: round2(credit),
-        creditCount: creditNotes.length,
-        // What is left once the credit on file is set off against the dues.
-        net: round2(unpaid - credit),
+        // What is owed: the unpaid bills, less the debit notes that come off
+        // them. This is the figure the "money owed to suppliers" panel and the
+        // Bills page carry for this supplier.
+        dues: due.net,
+        // The unpaid bills, before the debit notes come off them.
+        unpaid: due.unpaid,
+        unpaidCount: due.unpaidCount,
+        paid: due.paid,
+        billCount: due.billCount,
+        // Every debit note on file.
+        returns: due.returns,
+        returnsCount: due.returnsCount,
+        // The ones that come off what is owed.
+        returnsOpen: due.returnsOpen,
+        returnsOpenCount: due.returnsOpenCount,
       },
     });
   } catch (error) {

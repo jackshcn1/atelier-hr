@@ -36,17 +36,39 @@ enough — the pull writes the sheet's spelling back the next night. The
 correction is made in **both** places: the `Supplier` cell on the sheet and the
 row in the books.
 
-## A credit note is not a bill, and is not netted off what is owed
+## A debit note is a purchase return, and only some of them come off what is owed
 
-A debit note is goods sent back: money coming back, not something owed. So it
-is counted on its own — never quietly reduced from the payable.
+There are **no credit notes** in this app. What Petpooja pulls are **debit
+notes** — purchase returns: goods sent back to the supplier. They are the
+`debit_note` column on `expenses`, and every row of them has `amount = 0`,
+because a return is not a bill of anything.
 
-This is the rule the Bills page, the "money owed to suppliers" panel and the
-supplier list all go by, so the three figures are the same figure. Before
-1 December 2026 the Suppliers page netted the credits off what was owed, and
-said **₹13,15,165** while the panel said **₹16,02,371** — the difference was
-exactly the ₹2,87,206 of credit notes. It also counted credit notes as bills
-(2,716 bills where the panel counted 415 unpaid bills).
+The owner's rule, given on 1 December 2026:
+
+> Money owed = the unpaid bills **less the debit notes raised in the period
+> those unpaid bills sit in**.
+
+A debit note in a period whose bills were **already paid** was already
+deducted from the payment made for that period, so it has nothing left to
+reduce — it comes off nothing. A debit note raised in the period where the bills
+are **still unpaid** has not been absorbed by anything, so it comes off what is
+owed.
+
+So the period is the one a supplier's unpaid bills sit in: **a debit note
+dated on or after that supplier's oldest unpaid bill** is one that still has
+something to come off.
+
+The rule lives in **`lib/debitNotes.js`** — `isDebitNote()`, `supplierDue()` and
+`dueBySupplier()` — so the panel, the Bills page, the supplier list and the
+supplier's own page cannot disagree about it.
+
+On the books on 1 December 2026 there were **246 debit notes worth ₹2,87,206**,
+and only **₹32,714 of that** came off what was owed; the other **₹2,54,492**
+sat in already-paid periods. The money owed to suppliers went from
+**₹9,64,506** to **₹9,31,792**.
+
+**A debit note is never a bill.** It is never counted as one, and it is never
+the thing that is paid. It only ever comes off.
 
 ## The supplier's own page
 
@@ -56,18 +78,24 @@ supplier's bills lands on the same page.
 
 It shows:
 
-- **still owed** — the invoices that have not been paid, at their full amount.
+- **still owed** — the unpaid bills, less the debit notes that come off them.
   This is the figure the panel carries for that supplier, so the two cannot
   disagree;
 - **the invoices still due**, invoice by invoice, with the invoice file;
-- **the adjustment against the credit notes** — what is owed, less the credit
-  notes on file, and what is left once the returns are set off. The note says
-  plainly that the books count the full amount, because a credit is a claim on
-  the supplier rather than a reduction of what is owed;
+- **the adjustment against the debit notes** — the bills not paid, less the
+  goods returned in this period, and what is left once the returns are set off;
 - **the invoice history** — every bill, newest first, with how it was paid and
   where it came from;
-- **the debit note history** — every credit note.
+- **the debit note history** — every debit note, each saying whether it
+  **comes off what is owed** or is **already in a payment made**.
 
 A supplier's **GST number** is on the `vendors` table (`gst_number`, added
 1 December 2026). It is typed in on the Suppliers page, which is where a
 supplier is added and edited — the supplier's own page only shows it.
+
+## One name for one thing
+
+The debit-note family is called `returns` / `returnsOpen` / `returnsCount` in
+the API and in `lib/debitNotes.js` — never `credit`. The P&L side keeps the
+accounting word, because there a purchase return genuinely **is** a credit
+against cost of purchases.

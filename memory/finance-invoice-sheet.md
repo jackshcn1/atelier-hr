@@ -209,9 +209,9 @@ every bill the sheet does not own, so a bill that never went near Petpooja
 said so. It means *"this bill's paid state is not ours to change here"*. The
 28 rows that were neither Petpooja's nor the sheet's were 27 **purchase
 returns** (goods returned to Ambrosia and Wholegrains, 20 Oct – 17 Nov) and
-one bill of the owner's — and a purchase return is a credit, so it never
-carries the label at all. Once the owner's bill was taken over, nothing was
-mislabelled.
+one bill of the owner's — and a purchase return is a debit note, not a bill of
+anything, so it never carries the label at all. Once the owner's bill was taken
+over, nothing was mislabelled.
 
 ## The setup that is needed before any of it works
 

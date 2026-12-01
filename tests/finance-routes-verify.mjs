@@ -141,25 +141,98 @@ await check('the money owed to suppliers carries the older bills forward', async
   const rows = await readAllRows((from, to) =>
     sb
       .from('expenses')
-      .select('amount, debit_note, invoice_date')
+      .select('vendor_name, amount, debit_note, invoice_date, payment_status')
       .or('payment_status.is.null,payment_status.neq.paid')
       .range(from, to));
 
   let allTotal = 0;
   let olderTotal = 0;
   for (const row of rows || []) {
-    if (Number(row.debit_note || 0) > 0) continue; // a credit note is not a bill
+    if (Number(row.debit_note || 0) > 0) continue; // a debit note is not a bill
     const amount = Number(row.amount || 0);
     allTotal += amount;
     if (String(row.invoice_date || '') < '2026-12-01') olderTotal += amount;
   }
 
   if (olderTotal <= 0) throw new Error('there are no older unpaid bills in the books to carry forward');
-  if (Math.abs(d.payables.totals.unpaid - allTotal) > 1) {
-    throw new Error(`the page says ₹${d.payables.totals.unpaid} is owed, but the books hold ₹${allTotal} of unpaid bills`);
+
+  // What is owed: the unpaid bills, less the debit notes that come off them.
+  const owed = expectedOwed(rows || []);
+  if (Math.abs(d.payables.totals.unpaid - owed) > 1) {
+    throw new Error(`the page says ₹${d.payables.totals.unpaid} is owed, but the books hold ₹${owed}`);
   }
-  if (d.payables.totals.unpaid < olderTotal - 1) {
-    throw new Error(`the payable ₹${d.payables.totals.unpaid} left out ₹${olderTotal} of bills from earlier months`);
+  // The bills from earlier months are carried forward. The comparison is on
+  // the bills themselves, because the money owed is what they come to after
+  // the debit notes in that period are set off.
+  if (d.payables.totals.unpaidGross < olderTotal - 1) {
+    throw new Error(`the payable ₹${d.payables.totals.unpaidGross} left out ₹${olderTotal} of bills from earlier months`);
+  }
+});
+
+// What the books say is owed, worked out here from the raw rows: the unpaid
+// bills of each supplier, less the debit notes raised in the period those
+// bills sit in. A debit note in a period whose bills were already paid was
+// already deducted from that payment, so it comes off nothing.
+function expectedOwed(rows) {
+  const byVendor = new Map();
+  for (const row of rows) {
+    const name = (row.vendor_name || '').trim() || 'Unknown vendor';
+    if (!byVendor.has(name)) byVendor.set(name, []);
+    byVendor.get(name).push(row);
+  }
+
+  let total = 0;
+  for (const list of byVendor.values()) {
+    const unpaid = list.filter(
+      (row) => Number(row.debit_note || 0) <= 0 && normalizePaymentStatus(row.payment_status) !== 'paid'
+    );
+    if (unpaid.length === 0) continue;
+
+    const oldest = unpaid
+      .map((row) => String(row.invoice_date || '').slice(0, 10))
+      .filter(Boolean)
+      .sort()[0];
+    const open = list
+      .filter((row) => Number(row.debit_note || 0) > 0)
+      .filter((row) => String(row.invoice_date || '').slice(0, 10) >= oldest)
+      .reduce((sum, row) => sum + Number(row.debit_note || 0), 0);
+
+    total += unpaid.reduce((sum, row) => sum + Number(row.amount || 0), 0) - open;
+  }
+  return Math.round(total * 100) / 100;
+}
+
+// A debit note is a purchase return. It comes off what is owed — but only the
+// ones raised in the period the unpaid bills sit in.
+await check('the debit notes in the period of the unpaid bills come off what is owed', async () => {
+  const t = dash.body.data.payables.totals;
+  if (typeof t.returnsOpen !== 'number') throw new Error('the panel does not say what came off');
+  if (t.returnsOpen <= 0) throw new Error('no debit notes came off, but there are unpaid bills');
+
+  // The bills before the debit notes, and the money owed after them.
+  if (Math.abs(t.unpaid + t.returnsOpen - t.unpaidGross) > 1) {
+    throw new Error(`₹${t.unpaid} plus ₹${t.returnsOpen} is not ₹${t.unpaidGross}`);
+  }
+
+  // And the same, worked out from the raw rows.
+  const rows = await readAllRows((from, to) =>
+    sb
+      .from('expenses')
+      .select('vendor_name, amount, debit_note, invoice_date, payment_status')
+      .or('payment_status.is.null,payment_status.neq.paid')
+      .range(from, to));
+  const owed = expectedOwed(rows || []);
+  if (Math.abs(owed - t.unpaid) > 1) {
+    throw new Error(`the books say ₹${owed} is owed, the panel says ₹${t.unpaid}`);
+  }
+});
+
+await check('a debit note from a period whose bills were paid comes off nothing', async () => {
+  const t = dash.body.data.payables.totals;
+  if (t.returns <= t.returnsOpen) {
+    throw new Error(
+      `every debit note came off (₹${t.returnsOpen} of ₹${t.returns}), so none was left in a paid period`
+    );
   }
 });
 
@@ -419,14 +492,15 @@ await check('the dashboard counts the bills it says are on record', async () => 
   if (novCount <= 0) throw new Error('November has bills on record, but the dashboard counts none');
 });
 
-await check('a credit note is a credit back, not a bill to pay', () => {
+await check('a debit note is goods sent back, not a bill to pay', () => {
   const t = dash.body.data.payables.totals;
-  if (t.credit > 0 && t.unpaid === t.credit) {
-    throw new Error('the payable is the credit instead of the bills');
+  if (t.returns > 0 && t.unpaid === t.returns) {
+    throw new Error('the payable is the debit notes instead of the bills');
   }
-  // What you owe is the invoices; the credit notes are money coming back.
-  if (t.credit > 0 && t.unpaid < t.credit) {
-    throw new Error('the payable is less than the credit notes alone');
+  // What is owed is the bills, less the debit notes that come off them — so it
+  // can never be less than the bills less every debit note on file.
+  if (t.returns > 0 && t.unpaid < t.unpaidGross - t.returns - 1) {
+    throw new Error('the payable took off more than the debit notes');
   }
 });
 
@@ -465,27 +539,40 @@ await check('the supplier list counts every bill, not the first thousand', async
   const all = await readAllRows((from, to) =>
     sb
       .from('expenses')
-      .select('vendor_name, amount, debit_note, payment_status')
+      .select('vendor_name, amount, debit_note, payment_status, invoice_date')
       .order('id')
       .range(from, to)
   );
 
-  // A credit note is money coming back, so it is counted on its own and is
-  // not netted off what is owed. What is owed is the invoice, at its amount.
+  // Each supplier's bills, and the debit notes against them, worked out here
+  // from the raw rows — the same way the app works them out, but written out
+  // again here, so a mistake in one would show up as a disagreement.
   const expected = new Map();
   for (const bill of all) {
     const name = (bill.vendor_name || '').trim();
     if (!name) continue;
     const key = vendorNameKey(name);
-    const line = expected.get(key) || { count: 0, unpaid: 0, paid: 0, credit: 0 };
+    const line = expected.get(key) || {
+      count: 0,
+      unpaid: 0,
+      paid: 0,
+      returns: 0,
+      unpaidDates: [],
+      notes: [],
+    };
     const amount = Number(bill.amount || 0);
-    const credit = Number(bill.debit_note || 0);
-    if (credit > 0) {
-      line.credit += credit;
+    const note = Number(bill.debit_note || 0);
+    const date = String(bill.invoice_date || '').slice(0, 10);
+    if (note > 0) {
+      line.returns += note;
+      line.notes.push({ date, value: note });
     } else {
       line.count += 1;
       if (normalizePaymentStatus(bill.payment_status) === 'paid') line.paid += amount;
-      else line.unpaid += amount;
+      else {
+        line.unpaid += amount;
+        if (date) line.unpaidDates.push(date);
+      }
     }
     expected.set(key, line);
   }
@@ -495,14 +582,30 @@ await check('the supplier list counts every bill, not the first thousand', async
     const line = expected.get(vendorNameKey(row.name));
     if (!line) continue;
     checked += 1;
+
+    // The debit notes that come off what is owed: the ones raised on or after
+    // the supplier's oldest unpaid bill.
+    const oldest = line.unpaidDates.sort()[0] || null;
+    const open = oldest
+      ? line.notes
+          .filter((n) => n.date && n.date >= oldest)
+          .reduce((sum, n) => sum + n.value, 0)
+      : 0;
+
     if (row.bills.billCount !== line.count) {
       throw new Error(`${row.name} counts ${row.bills.billCount} bills, the table holds ${line.count}`);
     }
     if (Math.abs(row.bills.unpaid - line.unpaid) > 1) {
       throw new Error(`${row.name} is short by ₹${Math.round(line.unpaid - row.bills.unpaid)}`);
     }
-    if (Math.abs(row.bills.credit - line.credit) > 1) {
-      throw new Error(`${row.name} is short by ₹${Math.round(line.credit - row.bills.credit)} of credit`);
+    if (Math.abs(row.bills.returns - line.returns) > 1) {
+      throw new Error(`${row.name} is short by ₹${Math.round(line.returns - row.bills.returns)} of returns`);
+    }
+    if (Math.abs(row.bills.returnsOpen - open) > 1) {
+      throw new Error(`${row.name} shows ₹${row.bills.returnsOpen} coming off, the rows say ₹${open}`);
+    }
+    if (Math.abs(row.bills.net - (line.unpaid - open)) > 1) {
+      throw new Error(`${row.name} is owed ₹${row.bills.net}, the rows say ₹${line.unpaid - open}`);
     }
   }
   if (checked === 0) throw new Error('no supplier could be checked');
@@ -654,7 +757,7 @@ await check('a supplier answers with its details, its bills and its dues', async
   if (detail.status !== 200) throw new Error(`status ${detail.status}`);
   if (detail.body.vendor.name !== 'KR Agency') throw new Error('the wrong supplier');
   if (!Array.isArray(detail.body.bills)) throw new Error('no bills');
-  if (!Array.isArray(detail.body.creditNotes)) throw new Error('no debit notes');
+  if (!Array.isArray(detail.body.debitNotes)) throw new Error('no debit notes');
   if (typeof detail.body.totals.dues !== 'number') {
     throw new Error('no figure for what is owed');
   }
@@ -664,8 +767,8 @@ await check('a supplier answers with its details, its bills and its dues', async
   const list = await json(await vendorsGET(req('/api/finance/vendors')));
   const row = list.body.data.find((v) => v.id === keeper.id);
   if (!row) throw new Error('the supplier is not on the list');
-  if (Math.abs(row.bills.unpaid - detail.body.totals.dues) > 1) {
-    throw new Error(`the list says ₹${row.bills.unpaid}, the supplier's own page says ₹${detail.body.totals.dues}`);
+  if (Math.abs(row.bills.net - detail.body.totals.dues) > 1) {
+    throw new Error(`the list says ₹${row.bills.net}, the supplier's own page says ₹${detail.body.totals.dues}`);
   }
 
   // Every bill on record for this supplier is on its page.
@@ -972,13 +1075,13 @@ await check('another supplier\'s bill with the same number does not stop yours',
     if (written.skippedExisting !== 0) throw new Error(`skipped ${written.skippedExisting}, expected 0`);
 
     // The purchase return is untouched.
-    const { data: credit } = await sb
+    const { data: returned } = await sb
       .from('expenses')
       .select('debit_note, source')
       .eq('id', made[0].id);
-    if (!credit || credit.length !== 1) throw new Error('the purchase return was removed');
-    if (Number(credit[0].debit_note) !== 609) throw new Error(`the purchase return is now ${credit[0].debit_note}`);
-    if (credit[0].source !== 'existing') throw new Error(`the purchase return is now the sheet's: ${credit[0].source}`);
+    if (!returned || returned.length !== 1) throw new Error('the purchase return was removed');
+    if (Number(returned[0].debit_note) !== 609) throw new Error(`the purchase return is now ${returned[0].debit_note}`);
+    if (returned[0].source !== 'existing') throw new Error(`the purchase return is now the sheet's: ${returned[0].source}`);
   } finally {
     await sb.from('expenses').delete().eq('vendor_name', 'Rule Check Other Supplier').eq('invoice_number', 'RULE-OTHER-1');
     await sb.from('expenses').delete().eq('vendor_name', RULE_VENDOR).eq('invoice_number', 'RULE-OTHER-1');
