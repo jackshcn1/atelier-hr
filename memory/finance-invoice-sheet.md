@@ -157,16 +157,61 @@ third party can decorate must not be part of an identity.**
 | `existing` | written before the column existed |
 
 It is what makes rule 1 work. The sheet **updates its own rows** and never
-writes over anybody else's, and it never adds a second row for an invoice
-number that is already in the books. The `source_key` column says *which*
-sheet row a cost came from, and it is what finds that row again after a
-correction. The Petpooja pull marks its own rows
+writes over anybody else's, and it never adds a second row for a bill that is
+already in the books under the same supplier and invoice number. The
+`source_key` column says *which* sheet row a cost came from, and it is what
+finds that row again after a correction. The Petpooja pull marks its own rows
 `petpooja` every night, so the mark heals itself; a Petpooja bill that the
 accountant also typed into the sheet ends up as the Petpooja row, whichever
 arrived first.
 
 The petty ledger has no invoice-number column, so a sheet petty entry keeps
 its invoice number in `reference` — that is what makes it recognisable.
+
+## Whose bill is whose (1 Dec 2026)
+
+**A bill is who it was paid to and its invoice number.** The number on its own
+is not a bill: two suppliers can each have a bill numbered 236, and those are
+two different bills. That is the same rule the site's own entry form goes by.
+
+The nightly pull used to break on the **number alone**: *"if a bill with this
+invoice number is already on record and it is not the sheet's, the sheet does
+not write it again."* Two bills were caught by it and were left stranded:
+
+- **Triads 0369** (5 Sep 2026, ₹15,000) — the owner entered it in the sheet
+  (paid on 23 Sep, NEFT, "Digital Marketing Retainer", invoice attached), but
+  a row from the site's first import already held the number 0369, so the
+  sheet's row was refused every night. The books kept the imported row:
+  unpaid, filed under "Marketing", still "pending". So **September counted the
+  marketing twice** (the invoice plus the standing cost's expected amount,
+  ₹30,000 instead of ₹15,000) and **the money owed to suppliers was ₹15,000
+  too high** — a bill that had been paid on 23 September.
+- **G K PAINTS 236** (4 Aug 2026, ₹3,870) — refused by an unrelated row that
+  happened to carry the number 236: a zero-amount purchase-return note for
+  Ambrosia dated 4 November. The paint bill was **not in the books at all**,
+  and August's maintenance was short by ₹3,870.
+
+**The rule now** (`lib/invoiceSheet.js`, `writeInvoiceSheet()`):
+
+- a **Petpooja** bill on record for that bill → the sheet does not write it
+  again. Petpooja is the authority on its own bills, and it may reuse a
+  number on a cancelled document, so the claim is checked by supplier and
+  number;
+- a row that is **nobody's** — an old import, a bill typed by hand → the
+  sheet **takes it over**: that row is updated with the sheet's values, so
+  there is one row and it is the sheet's. A bill of the owner's that the sheet
+  holds must not be turned away and left stranded with the wrong payment
+  state;
+- a **credit note** is never taken over — it is money coming back, not a bill.
+
+**The label on the Bills page is not a source.** "From Petpooja" is printed on
+every bill the sheet does not own, so a bill that never went near Petpooja
+said so. It means *"this bill's paid state is not ours to change here"*. The
+28 rows that were neither Petpooja's nor the sheet's were 27 **purchase
+returns** (goods returned to Ambrosia and Wholegrains, 20 Oct – 17 Nov) and
+one bill of the owner's — and a purchase return is a credit, so it never
+carries the label at all. Once the owner's bill was taken over, nothing was
+mislabelled.
 
 ## The setup that is needed before any of it works
 
