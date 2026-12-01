@@ -1,7 +1,7 @@
 import { getSupabase } from '../../../../lib/supabaseServer.js';
 import { financePeriod } from '../../../../lib/financePeriod.js';
 import { monthCosts } from '../../../../lib/financeCosts.js';
-import { monthPosition, monthReadiness } from '../../../../lib/financePosition.js';
+import { currentPosition, monthBills, monthReadiness } from '../../../../lib/financePosition.js';
 import { cycleEndingIn, salaryForCycle } from '../../../../lib/financeSalary.js';
 
 // How many days a span covers, counting both ends.
@@ -65,7 +65,11 @@ export async function GET(req) {
     // The profit above is only as good as the costs behind it. A month with
     // no fixed costs received shows a profit that has not had rent or power
     // subtracted from it — so the page is told, and says so in plain words.
-    const position = await monthPosition(supabase, period);
+    // The balance-sheet side. The money owed is a balance and carries
+    // forward, so it is not scoped to the month being reported on.
+    const position = await currentPosition(supabase);
+
+    const bills = await monthBills(supabase, period);
 
     const { count: pettyEntryCount } = await supabase
       .from('petty_cash_ledger')
@@ -78,7 +82,7 @@ export async function GET(req) {
       revenueAsOf: revenueRow?.window_end || null,
       // The bills on record for the month — paid or not, and not counting
       // the credit notes, which are a credit back rather than a bill.
-      variableBillCount: position.payables.totals.billCountTotal,
+      variableBillCount: bills.count,
       fixedCostCount: costs.standing.length,
       standingOutstanding: costs.standingOutstanding.length,
       pettyEntryCount: pettyEntryCount || 0,
