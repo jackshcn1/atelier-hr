@@ -677,8 +677,10 @@ await check('a corrected amount still finds the same bill', async () => {
   if (Number(data[0].amount) !== 1000.5) throw new Error(`the amount is ${data[0].amount}`);
 });
 
-await check('a bill somebody else wrote is not written again by the sheet', async () => {
-  // A bill typed in by hand, under an invoice number the sheet does not use.
+await check('a bill somebody else wrote is taken over by the sheet', async () => {
+  // A bill typed in by hand, for the same supplier and the same invoice
+  // number. It is the same bill, so there is one row and it is the sheet's —
+  // the sheet is the record for the owner's own bills.
   const { data: made, error } = await sb
     .from('expenses')
     .insert({
@@ -688,7 +690,7 @@ await check('a bill somebody else wrote is not written again by the sheet', asyn
       status: 'approved',
       amount: 500,
       debit_note: 0,
-      vendor_name: 'Typed In By Hand',
+      vendor_name: SHEET_BILL.vendor,
       invoice_number: 'VERIFY-SHEET-3',
       invoice_date: '2026-11-17',
       payment_status: 'unpaid',
@@ -701,18 +703,176 @@ await check('a bill somebody else wrote is not written again by the sheet', asyn
     const written = await writeInvoiceSheet(sb, [
       { ...SHEET_BILL, sourceKey: 'id:verify-sheet-bill-3', invoiceNo: 'VERIFY-SHEET-3' },
     ]);
-    if (written.skippedExisting !== 1) throw new Error(`skipped ${written.skippedExisting}, expected 1`);
     if (written.expensesWritten !== 0) throw new Error(`wrote ${written.expensesWritten}, expected 0`);
+    if (written.expensesUpdated !== 1) throw new Error(`updated ${written.expensesUpdated}, expected 1`);
 
     const { data } = await sb
       .from('expenses')
       .select('id, amount, source')
       .eq('invoice_number', 'VERIFY-SHEET-3');
     if (!data || data.length !== 1) throw new Error(`the bill is on the ledger ${data?.length} times, expected once`);
-    if (data[0].source !== 'manual') throw new Error(`the bill is now the sheet's: ${data[0].source}`);
-    if (Number(data[0].amount) !== 500) throw new Error(`the hand-written bill was changed to ${data[0].amount}`);
+    if (data[0].id !== made[0].id) throw new Error('a second row was written instead of taking the old one over');
+    if (data[0].source !== 'sheet') throw new Error(`the bill is not the sheet's: ${data[0].source}`);
   } finally {
     await sb.from('expenses').delete().eq('id', made[0].id);
+  }
+});
+
+// The rule that decides whose bill is whose.
+//
+// A bill is who it was paid to and its invoice number. The number on its own
+// is not a bill: two suppliers can each have a bill numbered 236, and those
+// are two different bills. The number alone used to be the whole rule, so a
+// bill of the owner's could be turned away by an unrelated bill that happened
+// to carry the same number — and left stranded in the books with the wrong
+// payment state.
+const RULE_VENDOR = 'Rule Check Supplier';
+const RULE_SHEET_BILL = {
+  sourceKey: 'id:verify-rule-takeover-1',
+  bucket: 'variable',
+  costType: 'variable',
+  costTypeName: 'Maintenance',
+  category: 'Maintenance',
+  vendor: RULE_VENDOR,
+  invoiceNo: 'RULE-TAKE-1',
+  description: 'From the accountant invoice sheet',
+  amount: 3870,
+  invoiceDate: '2026-08-04',
+  paymentStatus: 'paid',
+  paymentDate: '2026-08-04',
+  paymentMethod: 'NEFT',
+  reference: null,
+  pettyType: 'expense',
+};
+
+await check('a bill of the owner that is already on record is taken over by the sheet', async () => {
+  // An old row that belongs to nobody: it was there before the sheet, it
+  // says the bill is unpaid, and it is filed under the wrong category.
+  const { data: made, error } = await sb
+    .from('expenses')
+    .insert({
+      category: 'Marketing',
+      cost_type: 'fixed',
+      entry_type: 'actual',
+      status: 'pending',
+      amount: 15000,
+      debit_note: 0,
+      vendor_name: RULE_VENDOR,
+      invoice_number: 'RULE-TAKE-1',
+      invoice_date: '2026-09-05',
+      payment_status: 'unpaid',
+      source: 'existing',
+      description: '',
+    })
+    .select('id');
+  if (error) throw error;
+
+  try {
+    const written = await writeInvoiceSheet(sb, [{ ...RULE_SHEET_BILL, sourceKey: 'id:verify-rule-takeover-2' }]);
+    if (written.expensesWritten !== 0) throw new Error(`wrote ${written.expensesWritten} bills, expected 0`);
+    if (written.expensesUpdated !== 1) throw new Error(`updated ${written.expensesUpdated}, expected 1`);
+
+    const { data } = await sb
+      .from('expenses')
+      .select('id, source, payment_status, payment_date, payment_mode, category, status, source_key')
+      .eq('vendor_name', RULE_VENDOR)
+      .eq('invoice_number', 'RULE-TAKE-1');
+    if (!data || data.length !== 1) {
+      throw new Error(`the bill is on the ledger ${data?.length} times, expected once`);
+    }
+    const row = data[0];
+    if (row.id !== made[0].id) throw new Error('a second row was written instead of taking the old one over');
+    if (row.source !== 'sheet') throw new Error(`the source is ${row.source}, expected sheet`);
+    if (row.payment_status !== 'paid') throw new Error(`the payment state is ${row.payment_status}, expected paid`);
+    if (row.payment_date !== '2026-08-04') throw new Error(`the payment date is ${row.payment_date}`);
+    if (row.payment_mode !== 'NEFT') throw new Error(`the payment mode is ${row.payment_mode}`);
+    if (row.category !== 'Maintenance') throw new Error(`the category is ${row.category}`);
+    if (row.status !== 'approved') throw new Error(`the status is ${row.status}`);
+    if (row.source_key !== 'id:verify-rule-takeover-2') throw new Error(`the sheet key is ${row.source_key}`);
+  } finally {
+    await sb.from('expenses').delete().eq('vendor_name', RULE_VENDOR).eq('invoice_number', 'RULE-TAKE-1');
+  }
+});
+
+await check('a bill of Petpooja is left to Petpooja', async () => {
+  const { data: made, error } = await sb
+    .from('expenses')
+    .insert({
+      category: 'Vendor',
+      cost_type: 'variable',
+      entry_type: 'actual',
+      status: 'approved',
+      amount: 4158,
+      debit_note: 0,
+      vendor_name: RULE_VENDOR,
+      invoice_number: 'RULE-PETPOOJA-1',
+      invoice_date: '2026-06-27',
+      payment_status: 'paid',
+      source: 'petpooja',
+      description: 'Petpooja purchase bill',
+    })
+    .select('id');
+  if (error) throw error;
+
+  try {
+    const written = await writeInvoiceSheet(sb, [
+      { ...RULE_SHEET_BILL, sourceKey: 'id:verify-rule-petpooja-1', invoiceNo: 'RULE-PETPOOJA-1', invoiceDate: '2026-06-27' },
+    ]);
+    if (written.skippedExisting !== 1) throw new Error(`skipped ${written.skippedExisting}, expected 1`);
+    if (written.expensesWritten !== 0) throw new Error(`wrote ${written.expensesWritten}, expected 0`);
+
+    const { data } = await sb
+      .from('expenses')
+      .select('id, source, source_key')
+      .eq('vendor_name', RULE_VENDOR)
+      .eq('invoice_number', 'RULE-PETPOOJA-1');
+    if (!data || data.length !== 1) throw new Error(`the bill is on the ledger ${data?.length} times, expected once`);
+    if (data[0].source !== 'petpooja') throw new Error(`the bill is now the sheet's: ${data[0].source}`);
+    if (data[0].source_key) throw new Error('the sheet took over a bill of Petpooja');
+  } finally {
+    await sb.from('expenses').delete().eq('vendor_name', RULE_VENDOR).eq('invoice_number', 'RULE-PETPOOJA-1');
+  }
+});
+
+await check('another supplier\'s bill with the same number does not stop yours', async () => {
+  // A purchase return from a different supplier, carrying the same number.
+  const { data: made, error } = await sb
+    .from('expenses')
+    .insert({
+      category: 'Vendor',
+      cost_type: 'variable',
+      entry_type: 'actual',
+      status: 'approved',
+      amount: 0,
+      debit_note: 609,
+      vendor_name: 'Rule Check Other Supplier',
+      invoice_number: 'RULE-OTHER-1',
+      invoice_date: '2026-11-04',
+      payment_status: 'unpaid',
+      source: 'existing',
+      description: 'Debit Note: Purchase return',
+    })
+    .select('id');
+  if (error) throw error;
+
+  try {
+    const written = await writeInvoiceSheet(sb, [
+      { ...RULE_SHEET_BILL, sourceKey: 'id:verify-rule-other-1', invoiceNo: 'RULE-OTHER-1' },
+    ]);
+    if (written.expensesWritten !== 1) throw new Error(`wrote ${written.expensesWritten} bills, expected 1`);
+    if (written.skippedExisting !== 0) throw new Error(`skipped ${written.skippedExisting}, expected 0`);
+
+    // The purchase return is untouched.
+    const { data: credit } = await sb
+      .from('expenses')
+      .select('debit_note, source')
+      .eq('id', made[0].id);
+    if (!credit || credit.length !== 1) throw new Error('the purchase return was removed');
+    if (Number(credit[0].debit_note) !== 609) throw new Error(`the purchase return is now ${credit[0].debit_note}`);
+    if (credit[0].source !== 'existing') throw new Error(`the purchase return is now the sheet's: ${credit[0].source}`);
+  } finally {
+    await sb.from('expenses').delete().eq('vendor_name', 'Rule Check Other Supplier').eq('invoice_number', 'RULE-OTHER-1');
+    await sb.from('expenses').delete().eq('vendor_name', RULE_VENDOR).eq('invoice_number', 'RULE-OTHER-1');
   }
 });
 
