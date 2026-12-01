@@ -126,6 +126,12 @@ export default function SupplierDetailPage({ params }) {
     }
 
     for (const note of debitNotes) {
+      // A note that is already in a payment made is **not part of what is due**.
+      // It is on file — the list under the ledger has every one of them — but
+      // the ledger is the statement of what is owed, and a note whose bills
+      // were already settled has nothing left to come off. Showing it here
+      // would put a line in the statement that never changes the answer.
+      if (!note.open) continue;
       const date = String(note.date || note.invoice_date || '').slice(0, 10);
       if (from && date < from) continue;
       if (to && date > to) continue;
@@ -136,7 +142,6 @@ export default function SupplierDetailPage({ params }) {
         number: note.invoice_number || '—',
         for: 'Goods returned',
         amount: Number(note.value || 0),
-        open: !!note.open,
         source: note.source,
       });
     }
@@ -151,22 +156,19 @@ export default function SupplierDetailPage({ params }) {
     let balance = 0;
     let billsTotal = 0;
     let returnsTotal = 0;
-    let returnsClosed = 0;
 
     for (const row of rows) {
       if (row.kind === 'bill') {
         balance += row.amount;
         billsTotal += row.amount;
-      } else if (row.open) {
+      } else {
         balance -= row.amount;
         returnsTotal += row.amount;
-      } else {
-        returnsClosed += row.amount;
       }
       row.balance = balance;
     }
 
-    return { rows, billsTotal, returnsTotal, returnsClosed, net: billsTotal - returnsTotal };
+    return { rows, billsTotal, returnsTotal, net: billsTotal - returnsTotal };
   })();
 
   const ranged = !!(from || to);
@@ -344,9 +346,7 @@ export default function SupplierDetailPage({ params }) {
                         <td className="table-cell text-ink-muted">
                           {row.for}
                           {row.kind === 'note' && (
-                            <span className="block text-xs">
-                              {row.open ? 'Comes off what is owed' : 'Already in a payment made'}
-                            </span>
+                            <span className="block text-xs">Comes off what is owed</span>
                           )}
                         </td>
                         <td
@@ -390,10 +390,10 @@ export default function SupplierDetailPage({ params }) {
                     <span className="font-medium">{money(ledger.net)}</span>
                   </div>
                 </div>
-                {ledger.returnsClosed > 0 && (
+                {totals.returns > totals.returnsOpen && (
                   <p className="text-xs text-ink-muted mt-3">
-                    {money(ledger.returnsClosed)} of goods returned here was already deducted from a
-                    payment made, so it comes off nothing.
+                    {money(totals.returns - totals.returnsOpen)} of goods returned was already deducted
+                    from a payment made, so it comes off nothing — it is on file, under the ledger.
                   </p>
                 )}
                 {ranged && (

@@ -81,12 +81,13 @@ It shows:
 - **still owed** — the unpaid bills, less the debit notes that come off them.
   This is the figure the panel carries for that supplier, so the two cannot
   disagree;
-- **the ledger** — every bill that is not paid and every debit note, in **date
-  order**, in one table with a **running total** down the side. A debit note is
-  a line in green with a leading **−**, and it says which state it is in:
-  *"comes off what is owed"* or *"already in a payment made"*. A note that is
-  already in a payment made is a memo line — it is shown, and it leaves the
-  running total alone;
+- **the ledger** — every bill that is not paid and every debit note **that still
+  has something to come off**, in **date order**, in one table with a **running
+  total** down the side. A debit note is a line in green with a leading **−**.
+  **A note from a period whose bills were already paid is not drawn at all** —
+  it is on file in the list under the ledger, but it is not part of what is
+  due, and the ledger is a statement of what is due. The summary says how much
+  was absorbed by payments made, so the missing lines are accounted for;
 - **a date range** — two date boxes, **From** and **To**, and an **"All time"**
   button. The page opens on everything on record, so the all-time net is
   exactly the figure on the tile above it. Set a range and the ledger shows
