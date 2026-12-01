@@ -4,18 +4,18 @@
  * app/finance/vendors/[id]/page.js — one supplier, in full.
  *
  * What the Suppliers page shows as a line, opened up: who the supplier is,
- * every bill they have sent, every credit note against them, and what is
- * still owed — and what would be left once the credit notes on file are set
- * off.
+ * every bill they have sent, every debit note against them, and what is
+ * still owed.
  *
  * Nothing on this page is made up. If the books say nothing about a field, it
  * is blank.
  *
  * The one number that has to be right is **what is owed**. It is the same
  * figure the "money owed to suppliers" panel and the Bills page carry for
- * this supplier: the invoices that have not been paid, at their full amount.
- * A credit note is money coming back, so it is counted on its own and is
- * never quietly netted off what is owed.
+ * this supplier: the bills that have not been paid, less the **debit notes**
+ * that come off them — the ones raised in the period those bills sit in. A
+ * debit note in a period whose bills were already paid was already deducted
+ * from that payment, so it has nothing left to reduce.
  */
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -88,7 +88,7 @@ export default function SupplierDetailPage({ params }) {
     );
   }
 
-  const { vendor, bills, creditNotes, totals } = data;
+  const { vendor, bills, debitNotes, totals } = data;
   const due = bills.filter((bill) => !bill.paid);
   const settled = bills.filter((bill) => bill.paid);
 
@@ -142,6 +142,8 @@ export default function SupplierDetailPage({ params }) {
             <p className="figure mt-1">{money(totals.dues)}</p>
             <p className="text-xs text-ink-muted mt-1">
               {totals.unpaidCount} invoice{totals.unpaidCount === 1 ? '' : 's'} not paid
+              {totals.returnsOpen > 0 &&
+                ` · less ${money(totals.returnsOpen)} of goods returned`}
             </p>
           </div>
           <div className="panel p-6">
@@ -152,10 +154,13 @@ export default function SupplierDetailPage({ params }) {
             </p>
           </div>
           <div className="panel p-6">
-            <p className="figure-label text-ink-muted">Credit notes on file</p>
-            <p className="figure mt-1">{money(totals.credit)}</p>
+            <p className="figure-label text-ink-muted">Debit notes on file</p>
+            <p className="figure mt-1">{money(totals.returns)}</p>
             <p className="text-xs text-ink-muted mt-1">
-              {totals.creditCount} note{totals.creditCount === 1 ? '' : 's'} — goods returned
+              {totals.returnsCount} note{totals.returnsCount === 1 ? '' : 's'} — goods returned
+              {totals.returnsOpen > 0
+                ? ` · ${money(totals.returnsOpen)} of it still comes off what is owed`
+                : ' · already in the payments made'}
             </p>
           </div>
         </div>
@@ -208,25 +213,26 @@ export default function SupplierDetailPage({ params }) {
 
             <div className="px-6 pb-6 pt-2">
               <div className="bg-page border border-rule rounded-card p-5">
-                <p className="text-sm font-medium text-ink">Adjustment against the credit notes</p>
+                <p className="text-sm font-medium text-ink">Adjustment against the debit notes</p>
                 <div className="mt-3 space-y-1.5 text-sm">
                   <div className="flex items-center justify-between gap-4">
-                    <span className="text-ink-muted">What is owed</span>
-                    <span className="font-medium">{money(totals.dues)}</span>
+                    <span className="text-ink-muted">The bills not paid</span>
+                    <span className="font-medium">{money(totals.unpaid)}</span>
                   </div>
                   <div className="flex items-center justify-between gap-4">
-                    <span className="text-ink-muted">Less the credit notes on file</span>
-                    <span className="font-medium">− {money(totals.credit)}</span>
+                    <span className="text-ink-muted">Less the goods returned in this period</span>
+                    <span className="font-medium">− {money(totals.returnsOpen)}</span>
                   </div>
                   <div className="flex items-center justify-between gap-4 border-t border-rule pt-2">
-                    <span className="font-medium">Once the returns are set off</span>
-                    <span className="font-medium">{money(totals.net)}</span>
+                    <span className="font-medium">What is owed</span>
+                    <span className="font-medium">{money(totals.dues)}</span>
                   </div>
                 </div>
                 <p className="text-xs text-ink-muted mt-3">
-                  The amount the books count as owed to suppliers is {money(totals.dues)}. A credit note is
-                  money coming back — a claim on the supplier — so it is kept apart rather than quietly
-                  reducing what is owed.
+                  A debit note is a purchase return — goods sent back to the supplier — and it comes off
+                  what is owed. Only the ones raised in this period do: a debit note raised before the
+                  bills were paid was already deducted from that payment, so it has nothing left to
+                  reduce.
                 </p>
               </div>
             </div>
@@ -313,11 +319,11 @@ export default function SupplierDetailPage({ params }) {
           <div className="px-6 pt-6">
             <h2 className="panel-title">Debit note history</h2>
             <p className="text-sm text-ink-muted mt-1">
-              Goods sent back to {vendor.name}. Each one is money coming back, so it is set against what is
-              owed rather than counted as a bill.
+              Goods sent back to {vendor.name}. Each one is a purchase return, and it comes off what is owed
+              when it was raised in the period the bills are still unpaid.
             </p>
           </div>
-          {creditNotes.length === 0 ? (
+          {debitNotes.length === 0 ? (
             <div className="px-6 pb-6 pt-3">
               <p className="text-sm text-ink-muted">No debit notes on file for this supplier.</p>
             </div>
@@ -329,17 +335,24 @@ export default function SupplierDetailPage({ params }) {
                     <th className="table-head text-left">Date</th>
                     <th className="table-head text-left">Note</th>
                     <th className="table-head text-left">For</th>
-                    <th className="table-head text-right">Credit</th>
+                    <th className="table-head text-right">Returned</th>
                     <th className="table-head text-left">Came from</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {creditNotes.map((note) => (
+                  {debitNotes.map((note) => (
                     <tr key={note.id}>
                       <td className="table-cell">{dateText(note.date)}</td>
                       <td className="table-cell">{note.invoice_number || '—'}</td>
                       <td className="table-cell text-ink-muted">{note.category || 'Goods returned'}</td>
-                      <td className="table-cell text-right font-medium">{money(note.credit)}</td>
+                      <td className="table-cell text-right font-medium">{money(note.value)}</td>
+                      <td className="table-cell">
+                        {note.open ? (
+                          <span className="pill-warn">Comes off what is owed</span>
+                        ) : (
+                          <span className="pill-quiet">Already in a payment made</span>
+                        )}
+                      </td>
                       <td className="table-cell text-ink-muted">{sourceText(note.source)}</td>
                     </tr>
                   ))}

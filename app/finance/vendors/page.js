@@ -149,7 +149,9 @@ export default function VendorsPage() {
           <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
             <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Still owed</p>
             <p className="text-[#1e1812] text-3xl font-medium">₹{Number(totals.unpaid || 0).toLocaleString('en-IN')}</p>
-            <p className="text-xs text-[#6b635c] mt-1">Across every unpaid bill — the same figure as "Money owed to suppliers"</p>
+            <p className="text-xs text-[#6b635c] mt-1">
+              Across every unpaid bill, less the goods returned — the same figure as "Money owed to suppliers"
+            </p>
           </div>
           <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
             <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Bills owed</p>
@@ -313,14 +315,14 @@ export default function VendorsPage() {
                       {vendor.phone && <span className="block text-xs">{vendor.phone}</span>}
                     </td>
                     <td className="table-cell text-right">{vendor.bills.billCount}</td>
-                    <td className={`table-cell text-right font-medium ${vendor.bills.unpaid > 0 ? 'text-[#c44c4c]' : 'text-[#6b635c]'}`}>
-                      {vendor.bills.unpaid > 0 ? `₹${vendor.bills.unpaid.toLocaleString('en-IN')}` : '—'}
+                    <td className={`table-cell text-right font-medium ${vendor.bills.net > 0 ? 'text-[#c44c4c]' : 'text-[#6b635c]'}`}>
+                      {vendor.bills.net > 0 ? `₹${vendor.bills.net.toLocaleString('en-IN')}` : '—'}
                     </td>
                     <td className="table-cell text-right text-[#6b635c]">
                       {vendor.bills.paid > 0 ? `₹${vendor.bills.paid.toLocaleString('en-IN')}` : '—'}
                     </td>
                     <td className="table-cell text-right text-[#6b635c]">
-                      {vendor.bills.credit > 0 ? `₹${vendor.bills.credit.toLocaleString('en-IN')}` : '—'}
+                      {vendor.bills.returnsOpen > 0 ? `₹${vendor.bills.returnsOpen.toLocaleString('en-IN')}` : '—'}
                     </td>
                     <td className="table-cell text-right text-[#6b635c]">
                       {vendor.bills.lastBillDate || '—'}
