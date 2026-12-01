@@ -182,6 +182,43 @@ half-closed:
 export happened to spell its supplier. **Clean the name before comparing it,
 on both sides** — the row from Petpooja and the row in the books.
 
+## The copies that bug left behind were still on the books
+
+**183 bills were still written down twice on 1 December 2026**, and each of them
+was counted twice. The repair above cleared the **tagged** copies — the ones
+carrying a bracketed tag — but the bug had also written a second copy of every
+bill whose name carried **no** tag, and those copies were left behind. The
+books said 2,717 bills; 183 of them were a second copy of a bill already there.
+
+**Every field on the two copies was identical** — amount, invoice number, date,
+paid state, payment date, payment mode, bank reference, category, cost type,
+entry type, status and description. They were the same bill, written down
+twice.
+
+**₹6,37,865 of the "money owed to suppliers" figure was that double count**:
+the figure said ₹16,02,371 where the money owed was ₹9,64,506. Nothing caught
+it, because the refresh's own comparison keys a bill by supplier, number and
+day — so the two copies were one key, and one of them matched Petpooja's
+report perfectly.
+
+**It was found by a new page.** The supplier's own page lists its invoices one
+by one, and on COCHIN BAKERS AND SPICES the same invoice — A 5037/ 26-27, ₹1,440
+— appeared twice, once from the older import and once from Petpooja.
+
+**The repair**, on 1 December 2026, after a full backup
+(`.backups/atelier_20261201041216._data.sql`):
+`scripts/remove-duplicate-bills.mjs` finds every bill with more than one row —
+by **supplier, invoice number and day**, the bill's own identity — and keeps the
+copy from **Petpooja**, which is the record of its own bills and the row the
+pull writes to from then on. **183 rows were taken out**, the money owed to
+suppliers went from ₹16,02,371 to **₹9,64,506**, and the books ended with
+**2,534 bills and 0 written twice**.
+
+**The lesson.** A repair is not done until the books say so. The bug was fixed
+in the code on 24 November and the damage it had done was still in the books a
+week later, because the two are different work: one stops the next copy, the
+other takes back the copies already written.
+
 ## The vendor list had the same disease
 
 **The Suppliers page joins two tables by a name.** `vendors` says who the
