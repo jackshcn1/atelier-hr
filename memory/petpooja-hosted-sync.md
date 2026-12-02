@@ -4,10 +4,21 @@ description: "How the Petpooja daily sync is hosted (Vercel), why it cannot run 
 metadata:
   node_type: memory
   type: project
-  modified: 2026-11-19T12:00:00.000Z
+  modified: 2026-12-02T00:00:00.000Z
 ---
 
 # Petpooja Hosted Sync (replaces the local-computer job)
+
+> **The nightly run has moved back to a computer.** On 1 December 2026 the
+> hosted nightly was spending Vercel's whole free allowance — the scrape
+> alone was over the four hours a month — and going over it pauses the whole
+> team rather than billing for it. The nightly pull now runs on the office
+> computer. See **`memory/nightly-sync-on-the-computer.md`**.
+>
+> What is left here is still true of the hosted route: the report groups,
+> the 300-second ceiling, the session hand-over and the constraints that
+> must not be broken. The purchase refresh, the backfill and the compliance
+> reminders still run hosted.
 
 ## The nightly run pulls the current window; a backfill fills the history
 

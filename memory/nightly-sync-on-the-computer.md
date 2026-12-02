@@ -1,0 +1,115 @@
+---
+name: nightly-sync-on-the-computer
+description: "The nightly pull runs on the office computer, not on Vercel — why the free tier forced the move, how the job is wired, and how to move it to another machine."
+metadata:
+  node_type: memory
+  type: project
+  modified: 2026-12-02T00:00:00.000Z
+---
+
+# The nightly pull runs on the computer
+
+## Why it moved off Vercel
+
+On 1 December 2026 Vercel emailed: the free team had used **75% of the four
+hours** of Fluid Active CPU it includes each month.
+
+Vercel's Hobby plan has no overage billing. Going past the allowance means
+Vercel **pauses the whole team**, and every deployment answers
+`503 DEPLOYMENT_PAUSED` — the books, payroll and rosters included — until the
+rolling window clears **and** Vercel is asked to unpause it by hand. The team
+does not come back on its own.
+
+So the risk was never a bill. It was the restaurant's ERP being down for days.
+
+## Where the hours actually went
+
+Vercel's own usage breakdown is not readable on a free plan: `vercel usage`
+answers *"no active subscription"*, request logs need Observability Plus, and
+runtime logs are not kept past 12 hours.
+
+The measurement came from somewhere else — **the scheduled workflow's own
+logs**, where every serverless invocation reports its own `durationMs`.
+Summing those across a month:
+
+| Job | How often | Time on Vercel |
+|---|---|---|
+| The nightly Petpooja sync | every night | ~8.7 min — about **4.3 h a month** |
+| The Google reviews pull | every night | ~1 min |
+| The 90-day purchase refresh | Mon + Thu | ~2 min |
+| The compliance reminders | every night | 5 seconds |
+| The app's own pages | whenever it is used | small |
+
+The nightly sync alone was **over the allowance**. It is the only thing that
+runs a real headless Chromium inside a Vercel function, once per report
+group, and a browser burns CPU for the whole time it is alive.
+
+Two things had piled on top of it: on **16 November** the sync was run 17
+times in one day while a failure was debugged (~2.8 h in a single day), and
+every night the Executive Sales Summary is downloaded **three times** when two
+of them are the same file with the same date range — one of them is a retry
+the engine itself asks for.
+
+## The job on the computer
+
+- `scripts/nightly-sync.mjs` — the pull. It does the Petpooja reports
+  (finance-only: variable pay is paused and stays untouched), the
+  accountant's invoice sheet, the customer feedback sheet and the Google
+  reviews.
+- `scripts/setup-nightly-sync.sh` — installs it. **One command, and it works
+  on any Mac**, so moving it to the office computer is: copy the folder,
+  copy `scripts/petpooja-config.json`, `scripts/google-service-account.json`
+  and `~/.atelier-smtp-pass`, run the setup script there.
+- The **launchd** job runs it at every sign-in (`RunAtLoad`) and again at
+  **12:00 and 18:00**. The job skips itself when the books were already
+  pulled that day, so the extra times cost nothing.
+
+Petpooja blocks datacenter IP addresses, which is why the browser could not
+run on a GitHub runner. A computer in the office has an ordinary address, and
+Petpooja answers it — the same reason the platform ratings already pull on
+the office computer.
+
+### The state file is the machine's, not the project's
+
+`~/Library/Application Support/Atelier/nightly-sync-state.json`.
+
+It is **not** the engine's `scripts/last-successful-sync.json`. The engine
+writes that file after every run, whether or not every report came through,
+so a run of one report would look like a whole day's pull. The nightly keeps
+its own record, and only writes it when the whole pull finished with nothing
+failed.
+
+### One mail a day, not several
+
+The engine sends its own failure mail when a report fails. The nightly
+switches that off (`SYNC_FAILURE_EMAIL=off`) and sends **one** mail a day
+itself, because a failed morning plus a noon retry would otherwise be two
+mails for the same thing. The mail says the books were not pulled, and why.
+
+The mail needs a Gmail **app password** in `~/.atelier-smtp-pass`. Without
+it the pull still works and only the mail is skipped.
+
+## What still runs on Vercel, and when to switch it off
+
+- The **compliance reminders** stay there. They touch neither Petpooja nor a
+  browser, they take five seconds, and the paperwork must not wait for a
+  laptop to be switched on.
+- The **hosted nightly** (`.github/workflows/petpooja-sync.yml`) was left
+  running while the computer job proved itself. Switching it off is the
+  thing that actually frees the Vercel hours — it is one line in that
+  workflow, and it should not be done until the computer job has run cleanly
+  for a few days.
+- The **purchase refresh** (the 90-day look back at Monday and Thursday) and
+  the backfill route are still hosted.
+
+## The one thing a computer cannot do
+
+A machine that is switched off cannot send a mail. If the office computer is
+off for a day, nothing says so — the books are simply a day behind. The noon
+checkpoint covers a computer that is on but was shut in the morning; it does
+not cover a machine that is never switched on at all. That is the trade this
+design makes, and it is the owner's to know.
+
+**How to apply:** when the owner asks why the books are a day behind, check
+the launchd log (`~/Library/Logs/Atelier/nightly-sync.log`) and the state
+file before looking anywhere else.
