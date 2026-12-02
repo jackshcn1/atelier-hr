@@ -47,6 +47,20 @@ The paid plan is still free for this job, because everything the job uses is
 inside an always-free allowance, and the budget alarm would say so if that
 ever stopped being true.
 
+**The credits are not what pays for this job.** Both plans get the same
+money — $100 at sign-up and up to $100 more for trying services out — so
+the credits are not a reason to pick one plan over the other. They are a
+*cushion* for anything you do in AWS that is not inside a free allowance,
+and they expire (AWS's own pages disagree on whether that is 6 or 12
+months, so plan for 6).
+
+This job never touches them. Every part of it sits inside an allowance that
+does not expire and does not need credits, so the bill is zero whether or
+not the credits exist. What the credits *do* give the owner is a second
+line of defence: if something ever went wrong, the charge would come out of
+the credits before it reached the card — and the one-cent alarm would still
+say so.
+
 ## Why Lambda is the right host — and why it is the only one that is
 
 The gate on moving this job is **Petpooja's IP policy, not the price**.
@@ -80,6 +94,7 @@ Every part of it is inside a free allowance that **never expires**:
 | **Lambda** (the computing) | 1,000,000 requests and 400,000 GB-seconds a month, for ever | 2 GB for ~340 s a night ≈ **23,600 GB-s** (6%) and ~34 requests |
 | **EventBridge Scheduler** (the two clocks) | 14,000,000 invocations a month, for ever | 34 |
 | **Parameter Store** (the record) | 10,000 parameters, free | 5 |
+| **KMS** (the encryption on the secrets) | 20,000 requests a month free; the `aws/ssm` key AWS creates for us has no monthly fee | about 124 a month (4 written once, 4 read a night) |
 | **CloudWatch Logs** | 5 GB a month in, 5 GB kept | about 2 MB |
 | **S3** (the bundle) | **nothing is stored** — the bundle is taken out of the bucket once the function has its own copy of the code | 0 bytes |
 | **AWS Budgets** (the alarm) | a budget that only sends a mail is free | 1 |
