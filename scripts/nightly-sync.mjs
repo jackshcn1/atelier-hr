@@ -21,6 +21,12 @@
  * has an ordinary internet address, so Petpooja is happy to talk to it, and
  * the hours Vercel was spending are spent on nothing.
  *
+ * **The pull itself is not written here.** It is in `lib/nightlyPull.js`,
+ * which the AWS Lambda job and this script both use, so the two cannot
+ * drift apart. What is left here is the part that is **only true of a
+ * computer**: the record of what this machine has done today, and the noon
+ * checkpoint that tells the owner when the morning pull never happened.
+ *
  * ## What it does
  *
  *   1. If the books were already pulled today, it does nothing at all.
@@ -59,6 +65,9 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { pullEverything, reportsForToday, sendMissedEmail } from '../lib/nightlyPull.js';
+import { timeInIST, todayInIST } from '../lib/financePeriod.js';
+
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CONFIG_PATH = join(__dirname, 'petpooja-config.json');
 
@@ -82,48 +91,9 @@ const STATE_PATH = join(
 
 const SMTP_PASS_PATH = join(homedir(), '.atelier-smtp-pass');
 
-// The reports the nightly run pulls.
-//
-// These are the finance ones. The reports that feed variable pay are left
-// alone: variable pay is paused, and the owner asked for it to stay that way
-// until he says otherwise.
-const NIGHTLY_REPORTS = [
-  'due_payment',        // who owes the restaurant money
-  'executive',          // the revenue split
-  'purchase_invoices',  // the vendor bills
-  'purchase_returns',   // the debit notes
-  'customer_orders',    // the last 90 days of orders
-  'customer_ratings',   // the platform reviews
-];
-
-// The older half of the customer history.
-//
-// It reaches back to March 2026 and it does not change with the day, so it
-// is pulled once a week — on Sunday, the same day the serverless run pulled
-// it.
-const WEEKLY_REPORTS = [
-  'customer_orders_history',
-  'customer_ratings_history',
-];
-
 // ---------------------------------------------------------------------------
 // The small helpers
 // ---------------------------------------------------------------------------
-
-/** Today, in the restaurant's own time. The day rolls over at midnight there. */
-function todayInIST(date = new Date()) {
-  return date.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-}
-
-/** The time of day, in the restaurant's own time. */
-function timeInIST(date = new Date()) {
-  return date.toLocaleTimeString('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
-}
 
 /**
  * Put the local settings into the environment.
@@ -203,259 +173,6 @@ function writeState(state) {
   }
 }
 
-/**
- * The reports for today.
- *
- * The older customer history is pulled on Sunday, the same day the
- * serverless run pulled it.
- */
-function reportsForToday(date = new Date()) {
-  const weekday = date.toLocaleDateString('en-US', {
-    timeZone: 'Asia/Kolkata',
-    weekday: 'short',
-  });
-  const reports = [...NIGHTLY_REPORTS];
-  if (weekday === 'Sun') reports.push(...WEEKLY_REPORTS);
-  return reports;
-}
-
-// ---------------------------------------------------------------------------
-// The pull
-// ---------------------------------------------------------------------------
-
-/**
- * The Petpooja reports.
- *
- * Finance-only, so the variable-pay figures and the pay periods are left
- * alone. The whole set runs in **one** browser session here — the serverless
- * run had to split it into six requests because a function may only run for
- * five minutes, and a computer has no such limit.
- */
-async function pullPetpooja() {
-  process.env.SYNC_FINANCE_ONLY = '1';
-  process.env.SYNC_REPORTS = reportsForToday().join(',');
-  // Nobody is watching a scheduled run, so the browser does not need a
-  // window. A window would also fight with a locked screen.
-  process.env.PETPOOJA_HEADLESS = 'true';
-  // This script sends its own mail — one a day, with the whole day's story
-  // in it — so the engine's per-run mail would be a second mail for the
-  // same thing.
-  process.env.SYNC_FAILURE_EMAIL = 'off';
-
-  const { runPetpoojaSync } = await import('./petpooja-sync.mjs');
-
-  // The engine says a great deal while it works, and the useful part of it
-  // is what went wrong. It is kept here so the failure mail can quote it.
-  const lines = [];
-  const originals = {
-    log: console.log.bind(console),
-    warn: console.warn.bind(console),
-    error: console.error.bind(console),
-  };
-  const keep = (level) => (...args) => {
-    lines.push(args.map((a) => (a instanceof Error ? a.message : String(a))).join(' '));
-    if (lines.length > 200) lines.shift();
-    originals[level](...args);
-  };
-  console.log = keep('log');
-  console.warn = keep('warn');
-  console.error = keep('error');
-
-  let outcome;
-  try {
-    outcome = await runPetpoojaSync();
-  } finally {
-    console.log = originals.log;
-    console.warn = originals.warn;
-    console.error = originals.error;
-  }
-
-  const failed = Number(outcome?.failedReports || 0);
-  const pulled = Number(outcome?.successfulReports || 0);
-  console.log(`📥 Petpooja: ${pulled} report(s) pulled, ${failed} failed.`);
-  return { ok: failed === 0, pulled, failed, lines };
-}
-
-/**
- * The accountant's invoice sheet.
- *
- * The sheet is where a bill is *written down*; this is where it is read
- * back into the books. The same pull the serverless run makes.
- */
-async function pullInvoiceSheet(supabase) {
-  const { fetchGoogleSheetsData, googleSheetsConfigured } = await import('../lib/googleSheetsService.js');
-  const { parseInvoiceSheet, writeInvoiceSheet } = await import('../lib/invoiceSheet.js');
-
-  if (!googleSheetsConfigured()) {
-    console.log('📄 The invoice sheet is not set up on this machine — skipped.');
-    return { ok: true, skipped: true };
-  }
-
-  const spreadsheetId =
-    process.env.INVOICE_SHEET_SPREADSHEET_ID || process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
-  if (!spreadsheetId) {
-    console.log('📄 The invoice sheet has no spreadsheet id — skipped.');
-    return { ok: true, skipped: true };
-  }
-
-  const rows = await fetchGoogleSheetsData({
-    spreadsheetId,
-    sheetName: process.env.INVOICE_SHEET_NAME || 'Invoices',
-    range: 'A:AZ',
-  });
-
-  const parsed = parseInvoiceSheet(rows);
-  if (!parsed.ok) throw new Error(`The invoice sheet could not be read: ${parsed.error}`);
-
-  const written = await writeInvoiceSheet(supabase, parsed.entries);
-  console.log(
-    `📄 Invoice sheet: ${written.expensesWritten} bill(s) and ${written.pettyWritten} petty entr(ies) written, ` +
-      `${written.expensesUpdated + written.pettyUpdated} updated, ${written.skippedExisting} already on record.`,
-  );
-  return { ok: true };
-}
-
-/**
- * The customer feedback sheet.
- *
- * The answers the floor wrote down, read back into the books. The sheet is
- * found **by heading**, so a range that stopped short of a column would
- * lose that column quietly — and a lost column is a lost answer.
- */
-async function pullFeedbackSheet(supabase) {
-  const { fetchGoogleSheetsData, googleSheetsConfigured } = await import('../lib/googleSheetsService.js');
-  const {
-    FEEDBACK_SHEET_ID,
-    FEEDBACK_SHEET_NAME,
-    FEEDBACK_SHEET_RANGE,
-    parseFeedbackSheet,
-    syncFeedback,
-  } = await import('../lib/feedbackSheet.js');
-
-  if (!googleSheetsConfigured()) {
-    console.log('📝 The customer feedback sheet is not set up on this machine — skipped.');
-    return { ok: true, skipped: true };
-  }
-
-  const rows = await fetchGoogleSheetsData({
-    spreadsheetId: FEEDBACK_SHEET_ID,
-    sheetName: FEEDBACK_SHEET_NAME,
-    range: FEEDBACK_SHEET_RANGE,
-  });
-
-  const parsed = parseFeedbackSheet(rows);
-  if (!parsed.ok) throw new Error(`The feedback sheet could not be read: ${parsed.error}`);
-
-  const written = await syncFeedback(supabase, parsed.responses);
-  console.log(
-    `📝 Feedback sheet: ${written.responses} response(s) written — ` +
-      `${written.linked} matched to an order, ${written.unlinked} without one.`,
-  );
-  return { ok: true };
-}
-
-/**
- * The Google reviews.
- *
- * The listing is read through the Google Business Profile API, as a manager
- * of it. The token lives in the database, so nothing extra is needed here.
- * A listing that is not connected is **skipped**, not a failure: the nightly
- * run has to keep working whether or not the Business Profile is set up.
- */
-async function pullGoogleReviews(supabase) {
-  const { pullGoogleReviews: pull } = await import('../lib/googleReviews.js');
-
-  try {
-    const written = await pull(supabase);
-    console.log(
-      `⭐ Google: ${written.reviews} review(s) written — Google's own rating ` +
-        `${written.averageRating ?? '—'} from ${written.totalReviewCount ?? '—'} ratings ` +
-        `on "${written.listing}".`,
-    );
-    for (const row of written.refused || []) {
-      console.log(`↷ One review was not counted — ${row.reason}.`);
-    }
-    return { ok: true };
-  } catch (err) {
-    // Not connected is not a failure — it is the same rule as the sheets.
-    if (err?.code === 'NOT_CONNECTED' || err?.code === 'NO_BUSINESS_SCOPE') {
-      console.log(`↷ The Google reviews were not pulled — ${err.message}`);
-      return { ok: true, skipped: true };
-    }
-    throw err;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// The mail
-// ---------------------------------------------------------------------------
-
-/**
- * The mail.
- *
- * It says one thing: **the books were not pulled today**. It goes out once a
- * day, at the most, and it says why — a report that did not come through,
- * or a computer that was not switched on.
- *
- * The mail the sync engine sends on a failed report is switched off while
- * this script runs (`SYNC_FAILURE_EMAIL=off`), because that one would be a
- * second mail for the same thing. What it says is put in this mail instead.
- */
-async function sendMissedEmail(reason, detail = '') {
-  const { sendMail } = await import('../lib/notificationService.js');
-  const subject = `⚠️ The books were not pulled today (${todayInIST()})`;
-  const text =
-    `The nightly pull did not finish today.\n\n` +
-    `${reason}\n\n` +
-    (detail ? `What the run said:\n${detail}\n\n` : '') +
-    `The job runs again the next time the computer is switched on, and again at ` +
-    `noon each day. So the books will catch up on their own — but it is worth ` +
-    `a look at why the pull did not finish.\n`;
-  const html =
-    `<div style="font-family:Arial,sans-serif;color:#333;max-width:600px;margin:0 auto">` +
-    `<h2 style="font-size:20px">⚠️ The books were not pulled today</h2>` +
-    `<p><b>${todayInIST()}</b> — ${reason}</p>` +
-    (detail
-      ? `<pre style="background:#f3f4f6;padding:12px;border-radius:6px;font-size:12px;` +
-        `white-space:pre-wrap;overflow-x:auto">${detail.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]))}</pre>`
-      : '') +
-    `<p>The job runs again the next time the computer is switched on, and again at noon ` +
-    `each day. So the books will catch up on their own — but it is worth a look at why ` +
-    `the pull did not finish.</p>` +
-    `</div>`;
-
-  const sent = await sendMail({ subject, text, html });
-  console.log(sent ? `📧 Mail sent: ${subject}` : `⚠️ The mail could not be sent: ${subject}`);
-  return sent;
-}
-
-/** The lines worth reading in a failed run — the errors, and what came before them. */
-function whatWentWrong(lines = []) {
-  const errors = lines.filter((line) => /❌|⚠️|Error|error:|failed/i.test(line));
-  const picked = (errors.length ? errors : lines).slice(-8);
-  return picked.map((line) => line.slice(0, 300)).join('\n');
-}
-
-/**
- * How long a step took.
- *
- * The whole pull used to take a few minutes on Vercel and takes longer here,
- * and there is no way to know which part is the slow one without a clock.
- * Every step is timed and the times are written to the log.
- */
-const timings = [];
-
-async function timed(label, work) {
-  const startedAt = Date.now();
-  try {
-    return await work();
-  } finally {
-    const seconds = Math.round((Date.now() - startedAt) / 1000);
-    timings.push([label, seconds]);
-    console.log(`⏱ ${label}: ${seconds}s`);
-  }
-}
-
 // ---------------------------------------------------------------------------
 // The run
 // ---------------------------------------------------------------------------
@@ -507,50 +224,32 @@ async function main() {
   const { getSupabase } = await import('../lib/supabaseServer.js');
   const supabase = getSupabase();
 
-  const results = [];
-  let failed = false;
+  const reportSet = reportsForToday(now);
+  console.log(`📋 Tonight's reports: ${reportSet.join(', ')}`);
 
+  let result;
   try {
-    results.push(await timed('Petpooja reports', pullPetpooja));
+    result = await pullEverything({ supabase, reportSet });
   } catch (err) {
-    console.error('❌ The Petpooja pull failed:', err.message);
-    results.push({ ok: false, failed: 1 });
-  }
-  if (!results[0].ok) failed = true;
-
-  // The sheets and the reviews.
-  //
-  // They are pulled one after the other, and a failure in one does not stop
-  // the others — the books are better off with the sheet in them and without
-  // the reviews than with neither.
-  for (const pull of [pullInvoiceSheet, pullFeedbackSheet, pullGoogleReviews]) {
-    try {
-      const result = await timed(pull.name.replace('pull', 'Pull '), pull.bind(null, supabase));
-      results.push(result);
-      if (!result.ok) failed = true;
-    } catch (err) {
-      console.error(`❌ ${pull.name} failed:`, err.message);
-      results.push({ ok: false });
-      failed = true;
-    }
+    console.error('❌ The pull stopped:', err.message);
+    result = { ok: false, failed: 1, detail: err.message, timings: [], petpooja: { pulled: 0, failed: 1 } };
   }
 
   console.log('');
   console.log('=============================================================');
   console.log('⏱ The pull took:');
-  for (const [label, seconds] of timings) {
+  for (const [label, seconds] of result.timings) {
     console.log(`     ${String(seconds).padStart(5)}s  ${label}`);
   }
   console.log('=============================================================');
 
   console.log('');
   console.log('=============================================================');
-  if (failed) {
+  if (!result.ok) {
     console.log('❌ The pull did not finish cleanly.');
     console.log('=============================================================');
 
-    const petpooja = results[0] || {};
-    const detail = whatWentWrong(petpooja.lines || []);
+    const detail = result.detail || '';
 
     state.status = 'failed';
     state.lastError = new Date().toISOString();
@@ -563,8 +262,8 @@ async function main() {
     // reported by the first attempt, so the second one does not send a
     // second mail.
     if (state.alertedOn !== today) {
-      const reason = petpooja.failed
-        ? `${petpooja.failed} Petpooja report(s) did not come through.`
+      const reason = result.petpooja?.failed
+        ? `${result.petpooja.failed} Petpooja report(s) did not come through.`
         : 'A part of the pull did not finish.';
       await sendMissedEmail(reason, detail);
       state.alertedOn = today;
