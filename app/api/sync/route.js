@@ -44,9 +44,7 @@ import { createClient } from '@supabase/supabase-js';
 // is loaded, so this import comes before it on purpose: loading it sets the
 // folder, and the browser package then records the same one for the browser's
 // shared libraries and fonts.
-import { useBrowserTempDir, writeFontConfig } from '../../../lib/browserTempDir.js';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { prepareServerlessBrowser } from '../../../lib/serverlessBrowser.js';
 import chromium from '@sparticuz/chromium';
 import { runPetpoojaSync, REPORT_GROUPS, REPORT_NAMES } from '../../../scripts/petpooja-sync.mjs';
 import { closeFinishedCycles } from '../../../scripts/close-variable-pay-cycles.mjs';
@@ -217,72 +215,17 @@ async function handle(req) {
     // Serverless has no bundled browser and no display.
     process.env.PETPOOJA_HEADLESS = 'true';
 
-    // Everything the browser writes goes into one folder of our own, and
-    // that folder is set BEFORE the browser is unpacked.
+    // The browser, unpacked and ready.
     //
-    // The order matters. The browser is unpacked into the system's temporary
-    // folder, and on the serverless host that folder is only 512MB. If the
-    // folder changes later, the browser is unpacked a SECOND time — and
-    // `TMPDIR` survives between requests on a reused instance, so that second
-    // copy happened on the next request and stayed there. Two copies of the
-    // browser is ~300MB of a 512MB disk, and a full disk is what killed the
-    // browser in the middle of a report.
-    //
-    // The folder also has to be the one the browser package recorded when it
-    // was loaded, because that is where the browser will look for its shared
-    // libraries (`libnspr4.so` and friends).
+    // This is the arrangement **both** serverless hosts use — this route and
+    // the Lambda job — so it lives in `lib/serverlessBrowser.js` and the two
+    // cannot drift apart.
     //
     // `?tmp=legacy` leaves the browser in the system's own folder instead.
     // That is the arrangement that worked before, so it is the yardstick the
     // new one is measured against.
     const legacyTmp = new URL(req.url).searchParams.get('tmp') === 'legacy';
-    if (legacyTmp) {
-      // The arrangement that worked before the browser was given a folder of
-      // its own: the browser, its libraries and its fonts all in /tmp.
-      process.env.TMPDIR = '/tmp';
-      process.env.HOME = '/tmp';
-      process.env.FONTCONFIG_PATH = '/tmp/fonts';
-      process.env.LD_LIBRARY_PATH = '/tmp/al2023/lib';
-      push('🧪 Legacy temporary folder — the browser stays in /tmp.');
-    } else {
-      useBrowserTempDir();
-    }
-
-    // The software graphics stack (SwiftShader) is not needed to fill in a
-    // login form or read a report, and on a single serverless CPU it is
-    // expensive enough to stop the page from ever painting. Turning it off
-    // also skips unpacking it.
-    chromium.setGraphicsMode = false;
-    const browserBinary = await chromium.executablePath();
-
-    // The fonts have just been unpacked, so the font configuration is written
-    // now — the one that came with them points at `/tmp/fonts`, which is not
-    // where they are, and a browser with no fonts stops dead.
-    writeFontConfig();
-
-    // Chromium writes a core dump when it dies, and on this host that dump is
-    // about 900MB on a 512MB disk. One crash fills the disk, and then every
-    // browser after it fails for the wrong reason — it looks like the browser
-    // cannot start, when in fact there is simply no room left.
-    //
-    // The dump is switched off by starting the browser through a one-line
-    // wrapper that sets the core limit to zero. The wrapper replaces itself
-    // with the browser, so the browser keeps its own process id.
-    let browserPath = browserBinary;
-    try {
-      const launcher = join('/tmp/atelier-petpooja', 'chromium-no-core');
-      // The browser's own path is written into the script: `exec "$@"` would
-      // read the browser's first flag as an option of `exec` and refuse.
-      writeFileSync(
-        launcher,
-        `#!/bin/sh\nulimit -c 0\nexec ${JSON.stringify(browserBinary)} "$@"\n`,
-        { mode: 0o755 },
-      );
-      browserPath = launcher;
-    } catch {
-      // No permission or no shell — the browser is started as it is.
-    }
-    process.env.PETPOOJA_CHROMIUM_EXECUTABLE_PATH = browserPath;
+    await prepareServerlessBrowser({ legacyTmp, log: push });
 
     // Optional period override for backfills: ?start=YYYY-MM-DD&end=YYYY-MM-DD
     const params = new URL(req.url).searchParams;

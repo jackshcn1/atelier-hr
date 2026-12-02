@@ -102,6 +102,25 @@ it the pull still works and only the mail is skipped.
 - The **purchase refresh** (the 90-day look back at Monday and Thursday) and
   the backfill route are still hosted.
 
+## This job is moving to AWS Lambda
+
+On 2 December 2026 the owner asked for the pull to run *"independently of
+the office computer"*, and it is now being put on **AWS Lambda**. The pull
+itself has not changed — it lives in `lib/nightlyPull.js`, which the
+computer, the Vercel route and Lambda all use.
+
+**What has not changed:** the computer's launchd job is still installed and
+still running, and the hosted nightly is still running. **One pull, one
+login** — the two are switched off by hand, once Lambda has worked for a
+night.
+
+**What this file is still for:** the record of the computer's own day (the
+state file and the noon checkpoint), which is the computer's own business and
+is not part of the Lambda job.
+
+See `memory/aws-lambda-sync.md` for the Lambda job, the trims and the
+deployment.
+
 ## The one thing a computer cannot do
 
 A machine that is switched off cannot send a mail. If the office computer is
@@ -112,4 +131,6 @@ design makes, and it is the owner's to know.
 
 **How to apply:** when the owner asks why the books are a day behind, check
 the launchd log (`~/Library/Logs/Atelier/nightly-sync.log`) and the state
-file before looking anywhere else.
+file before looking anywhere else. Once the Lambda job is live, the Lambda
+log is the first place to look, and the computer's own files only matter
+while the job is still running there.

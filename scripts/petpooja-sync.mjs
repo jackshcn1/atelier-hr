@@ -667,9 +667,12 @@ const DOWNLOAD_TIMEOUT = Number(process.env.PETPOOJA_DOWNLOAD_TIMEOUT || 35000);
 // on a serverless runtime, so fall back to a temp directory — and never let a
 // failed screenshot mask the real error it was meant to capture.
 async function saveDebugScreenshot(page, name, options = {}) {
-  // On the serverless runtime there is nowhere to write the file, so skip it
+  // On the serverless runtimes there is nowhere to write the file, so skip it
   // rather than spend the time limit on a screenshot that cannot be saved.
-  if (process.env.VERCEL) return null;
+  //
+  // Both hosts are named: Vercel sets `VERCEL`, and Lambda sets the name of
+  // the function it is running.
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) return null;
 
   const file = `debug-${name.replace(/[^a-zA-Z0-9]/g, '_')}.png`;
   const dir = process.env.PETPOOJA_DEBUG_DIR
@@ -2453,6 +2456,16 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
               `covering ${window.start} → ${window.through}${isComplete ? ' — complete' : ' — month so far'}`
             );
             pulled += 1;
+
+            // The window is done. **Stop here.**
+            //
+            // The loop above allows a second attempt, and the second attempt
+            // is for a report that did not take the date range — that case
+            // `continue`s before it reaches this line. Without this break the
+            // loop went round again anyway, and the report was downloaded a
+            // **second time with the same date range** — the same file, byte
+            // for byte — on every single night, and written twice.
+            break;
           } catch (e) {
             // A failed calendar-month pull must never fail the pay-cycle sync.
             console.error(`  ⚠️ Could not sync the calendar-month revenue for ${window.key}: ${e.message}`);
@@ -2635,28 +2648,54 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
             console.error(`⚠️ The Executive Sales Summary for ${backfillKey} could not be read.`);
           }
         } else {
-          console.log("📥 Fetching Executive Sales Summary...");
-          // The Executive Sales Report spreads its sections over 17 sheets;
-          // the Order Type table is the one we need.
-          const execRows = await fetchCustomReport("https://billing.petpooja.com/reports/executive_sales_summary/all", "Executive Sales Summary", cycle, 'order type');
-          const execResult = parseExecutiveOrderTypes(execRows);
-          if (execResult.ok) {
-            console.log("  📊 Executive Sales breakdown:", JSON.stringify(execResult.data));
-            await saveMetric("rev_dine_in", execResult.data.dine_in, "petpooja", "Executive Sales Summary", { scheme_name: "revenue_breakdown" });
-            await saveMetric("rev_delivery", execResult.data.delivery, "petpooja", "Executive Sales Summary", { scheme_name: "revenue_breakdown" });
-            await saveMetric("rev_pick_up", execResult.data.pick_up, "petpooja", "Executive Sales Summary", { scheme_name: "revenue_breakdown" });
-            successfulReports++;
-          } else {
-            // Never fail silently: the report downloaded but its shape was not
-            // understood, so the revenue breakdown metrics were not written.
-            console.error(`⚠️ Could not parse Executive Sales Summary: ${execResult.error || 'unknown reason'}`);
-            dumpReportRows('executive-sales', execRows);
-            failedReports++;
-          }
+          // The pay-cycle half of this report feeds **variable pay** and
+          // nothing else.
+          //
+          // Its three figures go into the variable-pay metric rows — and a
+          // finance-only run writes nothing to those rows, because the metric
+          // writer stops at the door. So downloading it here would fetch a
+          // report spread over seventeen sheets and write **nothing at all**,
+          // on every single night. It is skipped.
+          //
+          // The calendar-month half below is what the finance pages read
+          // (`finance_monthly_revenue`), and it is what this group is
+          // counted on.
+          if (isFinanceOnly()) {
+            console.log(
+              '⏸️ The pay-cycle revenue split is not pulled — it only feeds variable pay, which is paused.',
+            );
 
-          // The same report, pulled again for the plain calendar month, so the
-          // finance dashboards have a month to report on.
-          await syncCalendarMonthRevenue();
+            const month = await syncCalendarMonthRevenue();
+            if (month?.pulled > 0) {
+              successfulReports++;
+            } else {
+              failedReports++;
+              console.error('⚠️ The calendar-month revenue could not be read.');
+            }
+          } else {
+            console.log("📥 Fetching Executive Sales Summary...");
+            // The Executive Sales Report spreads its sections over 17 sheets;
+            // the Order Type table is the one we need.
+            const execRows = await fetchCustomReport("https://billing.petpooja.com/reports/executive_sales_summary/all", "Executive Sales Summary", cycle, 'order type');
+            const execResult = parseExecutiveOrderTypes(execRows);
+            if (execResult.ok) {
+              console.log("  📊 Executive Sales breakdown:", JSON.stringify(execResult.data));
+              await saveMetric("rev_dine_in", execResult.data.dine_in, "petpooja", "Executive Sales Summary", { scheme_name: "revenue_breakdown" });
+              await saveMetric("rev_delivery", execResult.data.delivery, "petpooja", "Executive Sales Summary", { scheme_name: "revenue_breakdown" });
+              await saveMetric("rev_pick_up", execResult.data.pick_up, "petpooja", "Executive Sales Summary", { scheme_name: "revenue_breakdown" });
+              successfulReports++;
+            } else {
+              // Never fail silently: the report downloaded but its shape was not
+              // understood, so the revenue breakdown metrics were not written.
+              console.error(`⚠️ Could not parse Executive Sales Summary: ${execResult.error || 'unknown reason'}`);
+              dumpReportRows('executive-sales', execRows);
+              failedReports++;
+            }
+
+            // The same report, pulled again for the plain calendar month, so the
+            // finance dashboards have a month to report on.
+            await syncCalendarMonthRevenue();
+          }
         }
       } catch (e) {
         failedReports++;

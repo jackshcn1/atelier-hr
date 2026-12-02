@@ -1,0 +1,39 @@
+# What does not go into the container image.
+#
+# The image is built in AWS from a copy of this folder, and that copy travels
+# through a bucket and a build machine. Two things must never be in it:
+#
+#   - the credentials in `scripts/petpooja-config.json` — the Petpooja
+#     password and the database key;
+#   - the Google key file in `scripts/google-service-account.json`.
+#
+# They are read on the computer and put into Parameter Store by the setup
+# script, and they never travel with the code.
+
+# The secrets, and anything that holds them.
+scripts/petpooja-config.json
+scripts/google-service-account.json
+scripts/*.log
+scripts/debug-*
+.env
+.env.*
+*.pem
+*.key
+
+# Nothing the pull needs.
+.git
+.gitignore
+.next
+node_modules
+.github
+app
+public
+memory
+tests
+docs
+*.md
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.zip

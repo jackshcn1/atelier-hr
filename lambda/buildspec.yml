@@ -1,0 +1,29 @@
+# What CodeBuild does: build the image and push it to the image repository.
+#
+# The build runs **in AWS**, not on the office computer, so nobody has to
+# install Docker to put this job into place. The computer only has to upload
+# the source and ask for the build.
+version: 0.2
+
+env:
+  variables:
+    IMAGE_TAG: latest
+
+phases:
+  pre_build:
+    commands:
+      - echo "Signing in to the image repository..."
+      - aws ecr get-login-password --region $AWS_DEFAULT_REGION \
+          | docker login --username AWS --password-stdin $ECR_REPOSITORY
+
+  build:
+    commands:
+      - echo "Building the image..."
+      - docker build --file lambda/Dockerfile --tag $ECR_REPOSITORY:$IMAGE_TAG .
+      - echo "The image is built."
+
+  post_build:
+    commands:
+      - echo "Pushing the image..."
+      - docker push $ECR_REPOSITORY:$IMAGE_TAG
+      - echo "The image is in the repository."
