@@ -10,16 +10,26 @@ Description: >
   bare 403 - and because a function is always switched on, so the books do
   not depend on whether the office computer is.
 
+  **The whole job costs nothing.** Lambda's free allowance is a million
+  requests and 400,000 GB-seconds a month, and it never expires; this job
+  uses about 23,600 GB-seconds of it. The clock (EventBridge Scheduler) has
+  fourteen million free invocations a month. The record of what has been
+  pulled is in Parameter Store, which is free. The bundle the function is
+  made of is 100 MB in a bucket that AWS gives 5 GB free.
+
   The secrets are NOT in this template and NOT in the function's settings.
   They are SecureStrings in Parameter Store, and the function's role may
   read those four and nothing else.
 
 Parameters:
-  ImageUri:
+  SourceBucket:
     Type: String
-    Description: >
-      The container image, as the image repository writes it:
-      ACCOUNT.dkr.ecr.REGION.amazonaws.com/atelier-nightly-sync:latest
+    Description: The bucket the packed bundle is in.
+
+  SourceKey:
+    Type: String
+    Default: lambda-bundle.zip
+    Description: The packed bundle's name in that bucket.
 
   SupabaseUrl:
     Type: String
@@ -112,15 +122,21 @@ Resources:
     Type: AWS::Lambda::Function
     Properties:
       Description: The nightly Petpooja pull.
-      PackageType: Image
-      ImageUri: !Ref ImageUri
+      Runtime: nodejs22.x
+      Handler: lambda/nightly-sync.handler
+      Code:
+        S3Bucket: !Ref SourceBucket
+        S3Key: !Ref SourceKey
       Role: !GetAtt FunctionRole.Arn
-      Architectures:
-        - x86_64
       # Fifteen minutes is the longest a function may run. The night's own
       # work takes about six, and the older history gets a run of its own.
       Timeout: 900
       MemorySize: 2048
+      # The browser is unpacked into the temporary folder when the job starts,
+      # and it needs about 300MB of room. The default is 512MB, which is
+      # enough, but a slow day should not run out of space.
+      EphemeralStorage:
+        Size: 1024
       # One at a time. Two pulls at once would race on the same rows, and
       # there is only ever one night's work to do.
       ReservedConcurrentExecutions: 1
