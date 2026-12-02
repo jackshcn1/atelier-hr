@@ -25,6 +25,28 @@ And, asked the same day:
 
 > *"I need it to be 100% free and what images are you talking about?"*
 
+## The account: the paid plan, not the free one
+
+Since October 2025 a new AWS account picks one of two plans, and the
+difference is not the price — it is **how long the account lasts**.
+
+| | Free plan | Paid plan |
+|---|---|---|
+| Charges | none while the credits last | pay-as-you-go after them |
+| The always-free allowances | included | included |
+| Services | a subset | all of them |
+| **The end** | **the account closes** after 6 months or when the credits run out | it never closes |
+
+**The paid plan is the right one here**, and the free plan would have been
+a trap: it closes the account after six months, so the nightly pull would
+stop without warning and, ninety days later, AWS would delete the account
+and its contents. That is the opposite of "independent of the office
+computer" — it would have been "works for six months, then stops".
+
+The paid plan is still free for this job, because everything the job uses is
+inside an always-free allowance, and the budget alarm would say so if that
+ever stopped being true.
+
 ## Why Lambda is the right host — and why it is the only one that is
 
 The gate on moving this job is **Petpooja's IP policy, not the price**.
@@ -59,8 +81,19 @@ Every part of it is inside a free allowance that **never expires**:
 | **EventBridge Scheduler** (the two clocks) | 14,000,000 invocations a month, for ever | 34 |
 | **Parameter Store** (the record) | 10,000 parameters, free | 5 |
 | **CloudWatch Logs** | 5 GB a month in, 5 GB kept | about 2 MB |
-| **S3** (the bundle) | 5 GB | 100 MB |
+| **S3** (the bundle) | **nothing is stored** — the bundle is taken out of the bucket once the function has its own copy of the code | 0 bytes |
+| **AWS Budgets** (the alarm) | a budget that only sends a mail is free | 1 |
 | **ECR** (an image) | **500 MB for one year, then $0.10 a GB** | not used |
+
+**Two guarantees, not one.** The job is inside the free allowances, *and*
+there is an alarm set: a budget of one cent a month that mails the owner as
+soon as more than a cent is charged. So "it should be free" and "you would
+know if it weren't" are both true. (A budget that only sends mail is free —
+AWS charges for budgets that *act*, not for budgets that watch.)
+
+The bundle's name in the bucket carries the time it was built, and it is
+removed once the function has its own copy — otherwise a new bundle would
+look like the old one and the function would keep running the old code.
 
 **What "an image" means.** A Lambda function can be handed over two ways: as
 a **zip** of the program, or as a **container image** — a copy of a whole
