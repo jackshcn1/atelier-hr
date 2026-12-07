@@ -1,0 +1,535 @@
+/*
+ * tests/quotes-verify.mjs
+ *
+ * The proforma quote: the number, the arithmetic, the discount column, and the
+ * company that is suggested from the ones we have quoted before.
+ *
+ * There are two things to check:
+ *
+ *   1. **The rules.** The number format, the tax split, and the totals — pure,
+ *      so they can be checked without a database. The arithmetic is checked
+ *      against the owner's own sheet: PI/ATL-052/Dec26, four items at 100 NOS,
+ *      5% GST, which comes to exactly 10,000.
+ *   2. **The real books.** A quote raised through the real route really does
+ *      come to the right number, two people saving at the same moment really
+ *      do get two numbers, and the company really is offered again next time.
+ *
+ * It runs against the real books through the real routes, with a real
+ * signed-in session, and it cleans up after itself — including anything a
+ * previous run left behind, and the serial counter it moved.
+ *
+ * Run: npm run test:quotes
+ */
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { chromium } from 'playwright';
+
+import {
+  BANK,
+  DEFAULT_TERMS,
+  SELLER,
+  cleanLines,
+  companyKey,
+  hasDiscount,
+  lineAmounts,
+  money,
+  quoteNumber,
+  quoteRows,
+  quoteScopeKey,
+  quoteTotals,
+  splitTax,
+} from '../lib/quotes.js';
+
+const env = Object.fromEntries(
+  fs.readFileSync('.env.local', 'utf8')
+    .split('\n')
+    .filter(l => l.trim() && !l.trim().startsWith('#'))
+    .map(l => {
+      const i = l.indexOf('=');
+      return [l.slice(0, i).trim(), l.slice(i + 1).trim().replace(/^["']|["']$/g, '')];
+    })
+);
+const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL;
+const SERVICE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
+const APP = process.env.VERIFY_APP_URL || 'http://localhost:3000';
+
+Object.assign(process.env, env);
+
+const { createClient } = await import('@supabase/supabase-js');
+
+// **The service client, for the books.** Signing in leaves a client carrying
+// the *user's* token, so a client that has signed in can no longer write what
+// only the service key may write — the serial counter, for one. The repairs
+// this run makes are made with a client that never signs in.
+const service = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+
+// A second client, used only to mint the session.
+const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+
+// The marker on everything this run leaves behind. It is in the company's
+// name, so the next run can find it without remembering an id.
+const MARKER = 'ZZ Quote test rig';
+
+let passed = 0;
+async function check(name, fn) {
+  try {
+    const ok = await fn();
+    if (ok === false) throw new Error('the check did not hold');
+    passed += 1;
+    console.log(`  ✓ ${name}`);
+  } catch (error) {
+    console.error(`  ✗ ${name}`);
+    console.error(`    ${error.message}`);
+    process.exitCode = 1;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The rules
+// ---------------------------------------------------------------------------
+
+console.log('the quote’s rules');
+
+// The owner's own sheet: PI/ATL-052/Dec26, four items at 100 NOS each.
+const REFERENCE = [
+  { description: 'PLAIN MUFFINS', quantity: 100, unit: 'NOS', mrp: 25, discounted: null },
+  { description: 'MASALA COOKIES', quantity: 100, unit: 'NOS', mrp: 15, discounted: null },
+  { description: 'VEG SPRING ROLL', quantity: 100, unit: 'NOS', mrp: 40, discounted: null },
+  { description: 'TROPICANA', quantity: 100, unit: 'NOS', mrp: 20, discounted: null },
+];
+
+await check('the number is the prefix, the serial and the month it was raised', () => {
+  assert.equal(quoteNumber(53, '2026-12-07'), 'PI/ATL-053/Dec26');
+  assert.equal(quoteNumber(52, '2026-12-07'), 'PI/ATL-052/Dec26');
+  assert.equal(quoteNumber(51, '2026-11-03'), 'PI/ATL-051/Nov26');
+  assert.equal(quoteNumber(9, '2026-01-15'), 'PI/ATL-009/Jan26');
+});
+
+await check('the serial does not restart with the month', () => {
+  assert.equal(quoteScopeKey('2026-12-07', 'all'), 'all');
+  assert.equal(quoteScopeKey('2026-11-03', 'all'), 'all');
+});
+
+await check('the rate is the price before the tax, the way the sheet worked it', () => {
+  // The sheet: H13 = J13/1.05
+  const worked = lineAmounts({ quantity: 100, mrp: 25 }, 5);
+  assert.equal(worked.rate.toFixed(8), (25 / 1.05).toFixed(8));
+  assert.equal(worked.rateInclTax, 25);
+});
+
+await check('the tax is split in half, once as CGST and once as SGST', () => {
+  assert.deepEqual(splitTax(5), { cgst: 2.5, sgst: 2.5 });
+  assert.deepEqual(splitTax(12), { cgst: 6, sgst: 6 });
+  assert.deepEqual(splitTax(18), { cgst: 9, sgst: 9 });
+});
+
+await check('the owner’s own quote comes to exactly 10,000', () => {
+  const totals = quoteTotals(REFERENCE, 5);
+  assert.equal(totals.total, 10000);
+  assert.equal(totals.subtotal, 9523.80);
+  assert.equal(totals.cgst, 238.10);
+  assert.equal(totals.sgst, 238.10);
+  assert.equal(totals.roundOff, 0);
+});
+
+await check('the printed rows add up to the total, to the paisa', () => {
+  const totals = quoteTotals(REFERENCE, 5);
+  const { rows } = quoteRows(REFERENCE, 5);
+  const printed = rows.reduce((sum, row) => sum + row.amount, 0);
+  assert.equal(printed, totals.subtotal, 'the lines do not add up to the subtotal');
+  assert.equal(
+    Math.round((totals.subtotal + totals.cgst + totals.sgst + totals.roundOff) * 100) / 100,
+    totals.total,
+    'the breakdown does not add up to the total',
+  );
+});
+
+await check('the total is what the customer was quoted, tax included', () => {
+  const totals = quoteTotals(REFERENCE, 5);
+  const quoted = REFERENCE.reduce((sum, line) => sum + line.mrp * line.quantity, 0);
+  assert.equal(totals.total, quoted);
+});
+
+await check('a quote with no discount does not carry the Discounted Rate column', () => {
+  assert.equal(hasDiscount(REFERENCE, 5), false);
+  const { showDiscountColumn, rows } = quoteRows(REFERENCE, 5);
+  assert.equal(showDiscountColumn, false);
+  assert.equal(rows[0].discountedRate, null);
+});
+
+await check('one line with a discount is enough for the column to appear', () => {
+  const withDiscount = REFERENCE.map((line, i) => (i === 0 ? { ...line, discounted: 22 } : line));
+  assert.equal(hasDiscount(withDiscount, 5), true);
+  const { showDiscountColumn, rows } = quoteRows(withDiscount, 5);
+  assert.equal(showDiscountColumn, true);
+  // The line with the discount shows it...
+  assert.equal(rows[0].discountedRate, 20.95);
+  // ...and the lines without one show their normal rate, exactly as the
+  // owner's own sheet does.
+  assert.equal(rows[1].discountedRate, 14.29);
+  assert.equal(rows[3].discountedRate, 19.05);
+});
+
+await check('a discount changes the total, and the total is still what was quoted', () => {
+  const withDiscount = REFERENCE.map((line, i) => (i === 0 ? { ...line, discounted: 22 } : line));
+  const totals = quoteTotals(withDiscount, 5);
+  const quoted = withDiscount.reduce((sum, line) => sum + (line.discounted ?? line.mrp) * line.quantity, 0);
+  assert.equal(totals.total, quoted);
+  assert.equal(totals.total, 9700);
+});
+
+await check('a discounted price the same as the MRP is not a discount', () => {
+  const same = REFERENCE.map(line => ({ ...line, discounted: line.mrp }));
+  assert.equal(hasDiscount(same, 5), false);
+});
+
+await check('the same company written two ways is one company', () => {
+  assert.equal(companyKey('GUIDEHOUSE INDIA PVT LTD'), companyKey('Guidehouse India Pvt Ltd'));
+  assert.equal(companyKey('  Atelier  Next Plate  '), 'atelier next plate');
+});
+
+await check('a line without a description is refused', () => {
+  const { lines, errors } = cleanLines([{ description: '', quantity: 10, mrp: 5 }]);
+  assert.equal(lines.length, 0);
+  assert.match(errors[0], /no description/);
+});
+
+await check('a line without a quantity is refused', () => {
+  const { errors } = cleanLines([{ description: 'CHAIR', quantity: 0, mrp: 500 }]);
+  assert.match(errors[0], /quantity/);
+});
+
+await check('a line without a price is refused', () => {
+  const { errors } = cleanLines([{ description: 'CHAIR', quantity: 2, mrp: '' }]);
+  assert.match(errors[0], /price/);
+});
+
+await check('money is written the way it is written in India', () => {
+  assert.equal(money(10000), '₹10,000.00');
+  assert.equal(money(2380.952381), '₹2,380.95');
+  assert.equal(money(100000), '₹1,00,000.00');
+});
+
+await check('the seller and the bank are the ones on the owner’s sheet', () => {
+  assert.equal(SELLER.name, 'ATELIER NEXT PLATE INNOVATIONS LLP');
+  assert.equal(SELLER.gstin, '32ACLFA9308E1ZL');
+  assert.equal(BANK.name, 'INDUSIND BANK');
+  assert.equal(BANK.account, '259961533339');
+  assert.equal(BANK.ifsc, 'INDB0001941');
+  assert.match(DEFAULT_TERMS, /30 days/);
+});
+
+// ---------------------------------------------------------------------------
+// The real books
+// ---------------------------------------------------------------------------
+
+console.log('\nthe quote, against the real books');
+
+// Sign in as the first super admin — no password, no email, and the session
+// is revoked when the run ends.
+const { data: profiles } = await service
+  .from('profiles').select('id, is_super_admin, email, display_name').eq('is_super_admin', true).limit(1);
+const { data: userPage } = await admin.auth.admin.listUsers({ perPage: 200 });
+const email = (userPage?.users || []).find(u => u.id === profiles?.[0]?.id)?.email
+  || (userPage?.users || [])[0]?.email;
+if (!email) { console.error('No account to sign in as.'); process.exit(2); }
+
+const { data: link } = await admin.auth.admin.generateLink({ type: 'magiclink', email });
+const { data: minted } = await admin.auth.verifyOtp({ token_hash: link.properties.hashed_token, type: 'magiclink' });
+const raw = 'base64-' + Buffer.from(JSON.stringify(minted.session)).toString('base64url');
+const host = new URL(APP).hostname;
+const cookie = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token=${raw}`;
+const authHeaders = {
+  Authorization: `Bearer ${minted.session.access_token}`,
+  Cookie: cookie,
+};
+
+/**
+ * Take the books back to how they were found.
+ *
+ * By **pattern**, not only by id: a run that dies halfway leaves rows behind,
+ * and the next run has to sweep them up or it trips over them. The serial
+ * counter is put back too, so a test run does not leave a gap in the numbers
+ * the owner hands out.
+ */
+async function sweep(counterBefore) {
+  const { data: strays } = await service
+    .from('quotes')
+    .select('id, quote_number, serial')
+    .ilike('company_name', `%${MARKER}%`);
+
+  let removed = 0;
+  for (const quote of strays || []) {
+    await service.from('quote_lines').delete().eq('quote_id', quote.id);
+    await service.from('quotes').delete().eq('id', quote.id);
+    removed += 1;
+  }
+
+  // The companies the test run left on the list.
+  const { data: companies } = await service
+    .from('quote_companies')
+    .select('id')
+    .ilike('name', `%${MARKER}%`);
+  for (const company of companies || []) {
+    await service.from('quote_companies').delete().eq('id', company.id);
+  }
+
+  // The counter goes back only if nobody else has been given a number since
+  // — a number that is out there must never be handed out twice.
+  if (counterBefore !== undefined) {
+    const { data: later } = await service
+      .from('quotes')
+      .select('serial')
+      .gt('serial', counterBefore);
+    if (!later || later.length === 0) {
+      await service.from('quote_counters')
+        .update({ last_serial: counterBefore, updated_at: new Date().toISOString() })
+        .eq('scope_key', 'all');
+      // A write that quietly matched nothing is not an error the database
+      // reports, so the counter is read back — a gap in the owner's numbers
+      // must never pass unnoticed.
+      const { data: readBack } = await service
+        .from('quote_counters').select('last_serial').eq('scope_key', 'all').maybeSingle();
+      if (readBack?.last_serial === counterBefore) {
+        console.log(`  (the counter is back at ${counterBefore})`);
+      } else {
+        console.error(`  (THE COUNTER WAS NOT PUT BACK — it stands at ${readBack?.last_serial}, not ${counterBefore})`);
+        process.exitCode = 1;
+      }
+    }
+  }
+  return removed;
+}
+
+// What the counter was before this run, so it can be put back.
+const { data: counterRow } = await service.from('quote_counters').select('last_serial').eq('scope_key', 'all').maybeSingle();
+const counterBefore = counterRow?.last_serial ?? 0;
+
+// Anything a previous run left behind goes first.
+const swept = await sweep(counterBefore);
+if (swept) console.log(`  (swept up ${swept} row(s) a previous run left behind)`);
+
+const QUOTE_BODY = {
+  company_name: `${MARKER} Industries Pvt Ltd`,
+  company_address: '12 Test Street\nKochi\nKerala',
+  company_gst: '32AAAAA0000A1Z5',
+  quote_date: new Date().toISOString().slice(0, 10),
+  tax_rate: 5,
+  terms: DEFAULT_TERMS,
+  notes: 'Raised by the quotes test run',
+  lines: REFERENCE.map(line => ({
+    description: line.description,
+    quantity: line.quantity,
+    unit: line.unit,
+    mrp: line.mrp,
+    discounted: null,
+  })),
+};
+
+let testQuoteId = null;
+
+try {
+  // ---- the number ---------------------------------------------------------
+  const peekRes = await fetch(`${APP}/api/quotes`, { headers: authHeaders });
+  const peekBody = await peekRes.json().catch(() => ({}));
+  const peeked = peekBody?.next?.serial;
+
+  await check('the quote book reads', async () =>
+    peekRes.ok || (() => { throw new Error(peekBody.error || 'the quote book was refused'); })());
+
+  await check('the next number is offered before anything is saved', async () => {
+    assert.ok(peeked > 0, 'no next number was offered');
+    assert.equal(peekBody.next.number, quoteNumber(peeked, new Date().toISOString().slice(0, 10)));
+    return true;
+  });
+
+  // ---- a quote is raised --------------------------------------------------
+  const postRes = await fetch(`${APP}/api/quotes`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
+    body: JSON.stringify(QUOTE_BODY),
+  });
+  const postBody = await postRes.json().catch(() => ({}));
+
+  await check('a quote is raised', async () =>
+    postRes.ok || (() => { throw new Error(postBody.error || 'the quote was refused'); })());
+
+  testQuoteId = postBody?.quote?.id;
+
+  await check('it carries the number that was promised, and no other', async () => {
+    assert.equal(postBody.quote.serial, peeked);
+    assert.equal(postBody.quote.quote_number, quoteNumber(peeked, QUOTE_BODY.quote_date));
+    assert.equal(postBody.quote.total, 10000);
+    return true;
+  });
+
+  await check('it says who raised it', async () => {
+    const expected = profiles?.[0]?.display_name || profiles?.[0]?.email || email;
+    return postBody.quote.created_by === expected;
+  });
+
+  await check('the lines are on it, and they add up to the total', async () => {
+    assert.equal(postBody.lines.length, 4);
+    const printed = postBody.lines.reduce((sum, line) => sum + Math.round(line.amount * 100) / 100, 0);
+    assert.equal(printed, postBody.quote.subtotal);
+    return true;
+  });
+
+  // ---- reading it back answers in the same shape --------------------------
+  await check('reading the quote back answers in the same shape as saving it', async () => {
+    const res = await fetch(`${APP}/api/quotes/${testQuoteId}`, { headers: authHeaders });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'the quote could not be read');
+    assert.deepEqual(Object.keys(body).sort(), ['lines', 'quote']);
+    assert.deepEqual(Object.keys(postBody).sort(), ['lines', 'quote']);
+    assert.equal(body.quote.quote_number, postBody.quote.quote_number);
+    assert.equal(body.lines.length, postBody.lines.length);
+    // The numbers come back as numbers, not as text.
+    assert.equal(typeof body.quote.total, 'number');
+    assert.equal(typeof body.lines[0].amount, 'number');
+    return true;
+  });
+
+  // ---- the company is offered again ---------------------------------------
+  await check('the company is on the list, with its address and GST number', async () => {
+    const res = await fetch(`${APP}/api/quotes/companies?q=${encodeURIComponent(MARKER)}`, { headers: authHeaders });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'the companies could not be read');
+    const company = (body.companies || []).find(c => c.name.includes(MARKER));
+    if (!company) throw new Error('the company is not on the list');
+    assert.equal(company.gst, QUOTE_BODY.company_gst);
+    assert.match(company.address, /Test Street/);
+    return true;
+  });
+
+  await check('the quote book lists it', async () => {
+    const res = await fetch(`${APP}/api/quotes`, { headers: authHeaders });
+    const body = await res.json().catch(() => ({}));
+    const quote = (body.quotes || []).find(q => q.id === testQuoteId);
+    if (!quote) throw new Error('the quote is not on the book');
+    assert.equal(quote.line_count, 4);
+    assert.equal(quote.has_discount, false);
+    return true;
+  });
+
+  // ---- two people saving at the same moment --------------------------------
+  await check('two quotes saved at the same moment get two different numbers', async () => {
+    const body = {
+      ...QUOTE_BODY,
+      company_name: `${MARKER} Race Ltd`,
+      lines: [{ description: 'TEST ITEM', quantity: 1, unit: 'NOS', mrp: 100, discounted: null }],
+    };
+    const [one, two] = await Promise.all([
+      fetch(`${APP}/api/quotes`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify(body),
+      }).then(r => r.json()),
+      fetch(`${APP}/api/quotes`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify(body),
+      }).then(r => r.json()),
+    ]);
+    if (!one?.quote || !two?.quote) throw new Error('one of the two quotes was refused');
+    assert.notEqual(one.quote.quote_number, two.quote.quote_number, 'both quotes got the same number');
+    return true;
+  });
+
+  // ---- a quote with a discount carries the column --------------------------
+  await check('a quote with a discount says so, and one without does not', async () => {
+    const res = await fetch(`${APP}/api/quotes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({
+        ...QUOTE_BODY,
+        company_name: `${MARKER} Discounted Ltd`,
+        lines: [{ description: 'DISCOUNT ITEM', quantity: 10, unit: 'NOS', mrp: 100, discounted: 90 }],
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'the quote was refused');
+    assert.equal(body.quote.has_discount, true);
+    assert.equal(body.quote.total, 900);
+    return true;
+  });
+
+  // ---- the page ------------------------------------------------------------
+  const browser = await chromium.launch();
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    await ctx.addCookies([{
+      name: `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`,
+      value: raw, domain: host, path: '/', httpOnly: false, sameSite: 'Lax',
+    }]);
+    const page = await ctx.newPage();
+    page.on('pageerror', e => console.log('  PAGE ERROR:', e.message));
+
+    await check('the quote page shows the quote as it will be printed', async () => {
+      await page.goto(`${APP}/quotes/${testQuoteId}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('text=Proforma Invoice', { timeout: 30000 });
+      const body = await page.locator('body').innerText();
+      assert.ok(body.includes('PI/ATL-'), 'the quote number is not on the page');
+      assert.ok(body.includes('ATELIER NEXT PLATE INNOVATIONS LLP'), 'the seller is not on the page');
+      assert.ok(body.includes('32ACLFA9308E1ZL'), 'our GST number is not on the page');
+      assert.ok(body.includes(MARKER), 'the company is not on the page');
+      assert.ok(body.includes('₹10,000.00'), 'the total is not on the page');
+      assert.ok(body.includes('INDUSIND BANK'), 'the bank details are not on the page');
+      return true;
+    });
+
+    await check('a quote with no discount does not print the Discounted Rate column', async () => {
+      const body = await page.locator('body').innerText();
+      assert.ok(!body.includes('Discounted Rate'), 'the column is on a quote with no discount');
+      return true;
+    });
+
+    await check('a quote with a discount does print it', async () => {
+      const { data: discounted } = await service
+        .from('quotes').select('id').ilike('company_name', '%Discounted Ltd').limit(1);
+      await page.goto(`${APP}/quotes/${discounted[0].id}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('text=Proforma Invoice', { timeout: 30000 });
+      const body = await page.locator('body').innerText();
+      assert.ok(body.includes('Discounted Rate'), 'the column is missing from a discounted quote');
+      return true;
+    });
+
+    await check('the quote book page lists the quotes', async () => {
+      await page.goto(`${APP}/quotes`, { waitUntil: 'networkidle' });
+      await page.waitForSelector(`text=${MARKER}`, { timeout: 30000 });
+      const body = await page.locator('body').innerText();
+      assert.ok(body.includes('The next quote'), 'the next number is not shown');
+      assert.ok(body.includes('List price'), 'the quote is not marked as a list-price quote');
+      return true;
+    });
+
+    await check('the form suggests a company we have quoted before', async () => {
+      await page.goto(`${APP}/quotes/new`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('#company', { timeout: 30000 });
+      await page.fill('#company', MARKER);
+      // Wait for the suggestion itself, not for a fixed delay.
+      await page.waitForSelector(`button:has-text("${MARKER}")`, { timeout: 30000 });
+      await page.locator(`button:has-text("${MARKER}")`).first().click();
+      await page.waitForFunction(() => {
+        const gst = document.querySelector('#gst');
+        return gst && gst.value === '32AAAAA0000A1Z5';
+      }, { timeout: 30000 });
+      const address = await page.locator('#address').inputValue();
+      return address.includes('Test Street');
+    });
+  } finally {
+    await browser.close();
+  }
+} finally {
+  // ---- leave the books exactly as they were found --------------------------
+  const removed = await sweep(counterBefore);
+  console.log(`  (removed ${removed} test row(s))`);
+  await admin.auth.admin.signOut(minted.session.access_token);
+}
+
+console.log(`\n${passed} check(s) passed`);
+if (process.exitCode) console.error('\nSome checks failed.');
+
+// The counter is the last thing said, so a gap in the owner's numbers can
+// never pass unnoticed.
+const { data: finalCounter } = await service.from('quote_counters').select('last_serial').eq('scope_key', 'all').maybeSingle();
+console.log(`(the counter stands at ${finalCounter?.last_serial})`);

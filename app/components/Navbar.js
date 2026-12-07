@@ -122,6 +122,7 @@ export default function Navbar() {
 
   const [user, setUser] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [canQuote, setCanQuote] = useState(false);
   const [loading, setLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null);
@@ -137,6 +138,7 @@ export default function Navbar() {
         checkUserRole(session.user);
       } else {
         setIsAdmin(false);
+        setCanQuote(false);
       }
     });
 
@@ -188,7 +190,15 @@ export default function Navbar() {
       profile?.permissions?.manage_settings ||
       profile?.permissions?.view_payroll;
 
+    // The quote book carries our prices and a customer's GST number, so it is
+    // offered only to the people allowed to work with it.
+    const mayQuote = profile?.is_super_admin ||
+      profile?.role === 'admin' ||
+      profile?.role === 'super_admin' ||
+      profile?.permissions?.manage_quotes;
+
     setIsAdmin(!!isManagement);
+    setCanQuote(!!mayQuote);
   }
 
   async function handleLogout() {
@@ -208,6 +218,7 @@ export default function Navbar() {
                         pathname.startsWith('/sales') ? 'sales' :
                         pathname.startsWith('/marketing') ? 'marketing' :
                         pathname.startsWith('/customers') ? 'customers' :
+                        pathname.startsWith('/quotes') ? 'quotes' :
                         pathname.startsWith('/finance') ? 'finance' : 'hrms';
 
   // Define module-specific navigations
@@ -259,6 +270,14 @@ export default function Navbar() {
         { label: 'Marketing', links: [{ href: '/marketing', label: 'Spends & ROI' }] },
       ]
     },
+    quotes: {
+      admin: [
+        { label: 'Quotes', links: [{ href: '/quotes', label: 'All Quotes' }, { href: '/quotes/new', label: 'New Quote' }] },
+      ],
+      employee: [
+        { label: 'Quotes', links: [{ href: '/quotes', label: 'All Quotes' }, { href: '/quotes/new', label: 'New Quote' }] },
+      ]
+    },
     finance: {
       admin: [
         { label: 'Finance', links: [{ href: '/finance', label: 'Overview' }, { href: '/finance/invoice-entry', label: 'Invoice Entry' }, { href: '/finance/costs', label: 'Costs & Expenses' }, { href: '/finance/bills', label: 'Bills' }, { href: '/finance/vendors', label: 'Suppliers' }, { href: '/finance/cashflow', label: 'Cashflow' }, { href: '/finance/pnl', label: 'P&L Statement' }] },
@@ -277,7 +296,9 @@ export default function Navbar() {
     }
   };
 
-  const navGroups = isLandingPage ? [] : (isAdmin ? MODULE_NAV[currentModule].admin : MODULE_NAV[currentModule].employee);
+  const groups = isLandingPage ? [] : (isAdmin ? MODULE_NAV[currentModule].admin : MODULE_NAV[currentModule].employee);
+  // The quote book is offered only to the people allowed to work with it.
+  const navGroups = canQuote ? groups : groups.filter(group => group.label !== 'Quotes');
   const standaloneLinks = isLandingPage ? [] : (isAdmin ? (currentModule === 'hrms' ? ADMIN_STANDALONE : []) : []);
 
   const linkClass = (href) => [

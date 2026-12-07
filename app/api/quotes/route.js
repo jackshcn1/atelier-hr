@@ -1,0 +1,305 @@
+/**
+ * app/api/quotes/route.js — the quote book's one way in.
+ *
+ * A quote is a price list with a number, a date and a company on it. The
+ * route uses the signed-in person's own token rather than the service key, so
+ * the row-level security on the tables does the deciding: only an
+ * administrator, or somebody holding the `manage_quotes` permission, reads
+ * the quote book or writes to it.
+ *
+ * What it answers
+ *   GET              every quote, with the figures and the number the next
+ *                    quote will carry
+ *   POST             raise a quote — the number is taken by the database, so
+ *                    two people saving at the same time cannot collide
+ *
+ * Taking a quote off the book is in `/api/quotes/[id]` — it is an act on one
+ * quote, so it lives with the one quote.
+ */
+import { createClient } from '@supabase/supabase-js';
+import { NextResponse } from 'next/server';
+import { currentActor } from '../../../lib/actor.js';
+import {
+  cleanLines, companyKey, DEFAULT_TERMS, quoteNumber, quoteScopeKey, quoteShape,
+  quoteTotals, hasDiscount,
+} from '../../../lib/quotes.js';
+
+/** The counter the serials come from: one run of numbers that never restarts. */
+const SCOPE = 'all';
+
+/** A client that acts as the signed-in person, so the database's own rules apply. */
+function clientFor(req) {
+  const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  if (!token) return { token: null, supabase: null };
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { persistSession: false },
+    },
+  );
+  return { token, supabase };
+}
+
+/** The word a person sees when the write was refused because of who they are. */
+function writeRefused(error) {
+  const message = error?.message || '';
+  if (/row-level security|permission denied|not authorized/i.test(message)) {
+    return 'Only an administrator, or somebody with the quotes permission, can work with the quote book.';
+  }
+  return message;
+}
+
+/**
+ * Read the quote book.
+ */
+export async function GET(req) {
+  const { token, supabase } = clientFor(req);
+  if (!token) {
+    return NextResponse.json({ error: 'Sign in to read the quote book.' }, { status: 401 });
+  }
+
+  const { data: quotes, error } = await supabase
+    .from('quotes')
+    .select('*')
+    .order('quote_date', { ascending: false })
+    .order('created_at', { ascending: false });
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  const list = quotes || [];
+
+  // How many lines each quote carries — the list shows it, and it is one
+  // query rather than one per quote.
+  let lineCounts = new Map();
+  if (list.length) {
+    const { data: lines } = await supabase
+      .from('quote_lines')
+      .select('quote_id')
+      .in('quote_id', list.map(q => q.id));
+    for (const line of lines || []) {
+      lineCounts.set(line.quote_id, (lineCounts.get(line.quote_id) || 0) + 1);
+    }
+  }
+
+  const withCounts = list.map(q => ({ ...q, line_count: lineCounts.get(q.id) || 0 }));
+
+  // The number the next quote will carry. It is a preview, not a promise: the
+  // number is taken by the database when the quote is actually saved.
+  const { data: peek } = await supabase.rpc('peek_quote_serial', { p_scope_key: SCOPE });
+  const nextSerial = Number(peek) || 1;
+  const today = new Date().toISOString().slice(0, 10);
+
+  return NextResponse.json({
+    quotes: withCounts,
+    next: {
+      serial: nextSerial,
+      number: quoteNumber(nextSerial, today),
+    },
+  });
+}
+
+/**
+ * Raise a quote.
+ *
+ * The number is taken by the database — `next_quote_serial` — and not worked
+ * out by the page, because two people can save at the same moment and one
+ * number must not be used twice. If the quote cannot be written afterwards,
+ * the number is handed back, but only if it is still the last one out.
+ */
+export async function POST(req) {
+  const { token, supabase } = clientFor(req);
+  if (!token) {
+    return NextResponse.json({ error: 'Sign in to raise a quote.' }, { status: 401 });
+  }
+
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'The request could not be read.' }, { status: 400 });
+  }
+
+  const companyName = String(body?.company_name || '').trim();
+  if (!companyName) {
+    return NextResponse.json({ error: 'Who is the quote for? A company name is needed.' }, { status: 400 });
+  }
+
+  const quoteDate = String(body?.quote_date || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(quoteDate)) {
+    return NextResponse.json({ error: 'The quote needs a date.' }, { status: 400 });
+  }
+
+  const taxRate = Number(body?.tax_rate ?? 5);
+  if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) {
+    return NextResponse.json({ error: 'The tax rate does not look right.' }, { status: 400 });
+  }
+
+  const { lines, errors } = cleanLines(body?.lines);
+  if (errors.length) {
+    return NextResponse.json({ error: errors[0], errors }, { status: 400 });
+  }
+  if (!lines.length) {
+    return NextResponse.json({ error: 'There is nothing on the quote yet — add at least one line.' }, { status: 400 });
+  }
+
+  // Take the number.
+  const { data: serial, error: serialErr } = await supabase.rpc('next_quote_serial', { p_scope_key: SCOPE });
+  if (serialErr || !serial) {
+    return NextResponse.json(
+      { error: serialErr?.message || 'The quote number could not be taken. Try again.' },
+      { status: 500 },
+    );
+  }
+  const serialNumber = Number(serial);
+  const scopeKey = quoteScopeKey(quoteDate, SCOPE);
+  const number = quoteNumber(serialNumber, quoteDate);
+
+  // The arithmetic, worked out here so what is saved is what was shown.
+  const worked = lines.map(line => {
+    const divisor = 1 + taxRate / 100;
+    const rate = line.mrp / divisor;
+    const discounted = line.discounted;
+    const isDiscounted = discounted !== null && Math.abs(discounted - line.mrp) > 0.005;
+    const discountedRate = isDiscounted ? discounted / divisor : null;
+    const billed = discountedRate !== null ? discountedRate : rate;
+    return {
+      ...line,
+      rate,
+      discounted_rate: discountedRate,
+      rate_incl_tax: isDiscounted ? discounted : line.mrp,
+      amount: billed * line.quantity,
+    };
+  });
+  const totals = quoteTotals(worked, taxRate);
+  const discounted = hasDiscount(worked, taxRate);
+
+  const performedBy = await currentActor(supabase, token);
+
+  const { data: quote, error: quoteErr } = await supabase
+    .from('quotes')
+    .insert({
+      quote_number: number,
+      serial: serialNumber,
+      scope_key: scopeKey,
+      quote_date: quoteDate,
+      company_name: companyName,
+      company_key: companyKey(companyName),
+      company_address: String(body?.company_address || '').trim() || null,
+      company_gst: String(body?.company_gst || '').trim().toUpperCase() || null,
+      tax_rate: taxRate,
+      subtotal: totals.subtotal,
+      cgst: totals.cgst,
+      sgst: totals.sgst,
+      round_off: totals.roundOff,
+      total: totals.total,
+      has_discount: discounted,
+      // A quote with no terms of its own carries the standard ones — the
+      // terms the owner already put on his own sheet.
+      terms: body?.terms === undefined ? DEFAULT_TERMS : String(body.terms || ''),
+      notes: body?.notes ? String(body.notes) : null,
+      created_by: performedBy,
+      created_at: new Date().toISOString(),
+    })
+    .select()
+    .single();
+
+  if (quoteErr) {
+    // The number was taken but the quote was not written, so the number is
+    // handed back — unless somebody else has been given one since, in which
+    // case the gap stays. A gap in a quote sequence beats a number used twice.
+    await supabase.rpc('release_quote_serial', { p_scope_key: SCOPE, p_serial: serialNumber });
+    return NextResponse.json({ error: writeRefused(quoteErr) }, { status: 403 });
+  }
+
+  const lineRows = worked.map((line, index) => ({
+    quote_id: quote.id,
+    position: index + 1,
+    description: line.description,
+    unit: line.unit,
+    quantity: line.quantity,
+    mrp: line.mrp,
+    discounted: line.discounted,
+    rate: line.rate,
+    discounted_rate: line.discounted_rate,
+    rate_incl_tax: line.rate_incl_tax,
+    amount: line.amount,
+  }));
+
+  const { data: savedLines, error: linesErr } = await supabase
+    .from('quote_lines')
+    .insert(lineRows)
+    .select();
+
+  if (linesErr) {
+    // The quote exists but its lines do not — a quote with no lines is a
+    // lie, so it is taken off the book rather than left there.
+    await supabase.from('quote_lines').delete().eq('quote_id', quote.id);
+    await supabase.from('quotes').delete().eq('id', quote.id);
+    await supabase.rpc('release_quote_serial', { p_scope_key: SCOPE, p_serial: serialNumber });
+    return NextResponse.json({ error: writeRefused(linesErr) }, { status: 403 });
+  }
+
+  // The company goes on the list, so the next quote for them is quicker and
+  // their address and GST number are already filled in.
+  const key = companyKey(companyName);
+  const { data: known } = await supabase
+    .from('quote_companies')
+    .select('id, quote_count')
+    .eq('name_key', key)
+    .maybeSingle();
+
+  const companyDetails = {
+    address: String(body?.company_address || '').trim() || null,
+    gst: String(body?.company_gst || '').trim().toUpperCase() || null,
+  };
+
+  if (known) {
+    await supabase
+      .from('quote_companies')
+      .update({
+        // The company writes its own name its own way, so the name is kept as
+        // it was typed. The folded key is what tells two spellings apart.
+        name: companyName,
+        address: companyDetails.address || undefined,
+        gst: companyDetails.gst || undefined,
+        quote_count: (Number(known.quote_count) || 0) + 1,
+        last_quoted_at: quoteDate,
+      })
+      .eq('id', known.id);
+  } else {
+    const { error: companyErr } = await supabase.from('quote_companies').insert({
+      name: companyName,
+      name_key: key,
+      address: companyDetails.address,
+      gst: companyDetails.gst,
+      quote_count: 1,
+      last_quoted_at: quoteDate,
+      created_at: new Date().toISOString(),
+    });
+    // Two quotes saved at the same moment can both be the first for a
+    // company; the second one finds the company already there and counts
+    // itself in rather than failing the quote it was saving.
+    if (companyErr) {
+      const { data: raced } = await supabase
+        .from('quote_companies')
+        .select('id, quote_count')
+        .eq('name_key', key)
+        .maybeSingle();
+      if (raced) {
+        await supabase
+          .from('quote_companies')
+          .update({
+            quote_count: (Number(raced.quote_count) || 0) + 1,
+            last_quoted_at: quoteDate,
+          })
+          .eq('id', raced.id);
+      }
+    }
+  }
+
+  // The same shape the read of one quote answers in.
+  return NextResponse.json(quoteShape(quote, savedLines || []), { status: 201 });
+}

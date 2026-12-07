@@ -55,6 +55,13 @@ export default function Home() {
       href: '/calendar',
       accent: '#6b6b8a',
     },
+    {
+      title: 'Quotes',
+      subtitle: 'B2B Proformas',
+      description: 'Proforma quotes for corporate sales — numbered, printed to PDF, and ready to send',
+      href: '/quotes',
+      accent: '#4a6b5c',
+    },
   ];
 
   return (

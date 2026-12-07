@@ -31,6 +31,12 @@ const PERMISSION_DEFINITIONS = [
     ]
   },
   {
+    category: 'Sales & Quotes',
+    items: [
+      { key: 'manage_quotes', label: 'Manage Proforma Quotes', desc: 'Raise, print and send proforma quotes for B2B sales' }
+    ]
+  },
+  {
     category: 'Administration & Security',
     items: [
       { key: 'manage_settings', label: 'Manage Settings & Policies', desc: 'Edit deposit amounts, onboarding guidelines, doc templates' },
@@ -60,7 +66,8 @@ const PRESETS = {
       view_employees: true,
       manage_track_record: true,
       manage_training: true,
-      manage_documents: true
+      manage_documents: true,
+      manage_quotes: true
     }
   },
   hr_manager: {
@@ -98,6 +105,7 @@ const PRESETS = {
       manage_track_record: true,
       manage_training: true,
       manage_documents: true,
+      manage_quotes: true,
       view_payroll: true,
       finalize_payroll: true,
       process_payments: true,
