@@ -4,14 +4,19 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { createClient } from '../../../../lib/supabaseClient';
+import { todayInIST } from '../../../../lib/financePeriod.js';
 import QuoteForm from '../../../components/QuoteForm.js';
 
 // Editing a quote.
 //
 // **An edit makes a new version.** The quote itself does not change: it gains
 // a revision, `PI/ATL-054-1/Dec26`, and the master keeps the number it was
-// raised with. The company name, the date and the month in the number stay as
-// they were — they say which quote it is, not what is on it.
+// raised with. The company name stays as it was — it says which quote it is,
+// not what is on it.
+//
+// **The date is the revision's own**, and it starts on today: a further
+// discounted version may go out days after the first quote. The number keeps
+// the month the quote was raised in, whatever day this version is dated.
 //
 // The form is the very same one a new quote is typed on, with the quote's
 // details already filled in.
@@ -82,7 +87,9 @@ export default function EditQuotePage() {
               company_name: quote.company_name,
               company_address: quote.company_address || '',
               company_gst: quote.company_gst || '',
-              quote_date: quote.quote_date,
+              // **The version goes out today**, unless the owner says otherwise.
+              quote_date: todayInIST(),
+              original_date: quote.quote_date,
               terms: quote.terms ?? undefined,
               notes: quote.notes || '',
               lines: lines.map(line => ({

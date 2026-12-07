@@ -35,6 +35,10 @@ So a quote raised in December 2026 and revised in January 2027 still reads
 `PI/ATL-054-3/Dec26` — not `Jan27`. The month belongs to the quote, not to the
 day it was last touched.
 
+**The date on a version is its own**, and can be a different day — and a
+different month. The number keeps the quote's month; the Dated line on the
+document says the day that version goes out.
+
 `monthTag(date)` in `lib/quotes.js` writes it (`Dec26`, not `DEC26`), and the
 migration's backfill writes it the same way, so the two can never disagree.
 
@@ -49,15 +53,20 @@ revision.
   revision reuses its master's serial, so a number is never handed out twice.
 - The version number is taken by the database too (`next_quote_version()`), so
   two people revising at the same moment cannot end up with the same number.
-- **Three things are locked on a revision**, because they say *which* quote it
-  is and not what is on it: the **company name**, the **date**, and the **month
-  in the number**. The address, the GST number, the lines, the terms and the
-  note are all editable.
+- **The company name is locked on a revision**, because it says *which* quote
+  this is and not what is on it. The address, the GST number, the date, the
+  lines, the terms and the note are all editable.
+- **The date starts on today** and is typed on the form — a further discounted
+  version may go out days after the first quote, and it is dated the day it
+  goes out.
 - **The book shows the quotes, not the versions.** A row carries the master's
   number, and clicking it opens the versions underneath it — newest first, with
   the latest one marked.
 - **The figures are the latest version's total.** A quote revised twice has not
   been sold twice, so adding its versions up would count the same money twice.
+- **A quote stays in the period of the month it was raised in**, even when a
+  revision is dated in another month — the master's date is what the book
+  filters on, exactly as the quote's month is what the number says.
 
 ## A quote can be cancelled
 

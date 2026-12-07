@@ -14,9 +14,11 @@
  * **The Discounted Rate column appears only when a line carries a discount.**
  * A column that is always there is a column that asks for a discount.
  *
- * On a revision, three things are **locked**, because they say which quote it
- * is and not what is on it: the company name, the date, and the month in the
- * number. The address, the GST number, the lines and the terms are editable.
+ * On a revision, the company name is **locked**, because it says which quote
+ * this is and not what is on it. The date is **not** locked: a further
+ * discounted version may go out days after the first quote, so the date is
+ * typed — and the number keeps the month the quote was raised in, whatever day
+ * this version is dated.
  */
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -51,6 +53,14 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
   );
   const [terms, setTerms] = useState(initial?.terms ?? DEFAULT_TERMS);
   const [notes, setNotes] = useState(initial?.notes || '');
+
+  // The date the quote itself carries — shown on a revision, so the owner can
+  // see what the first version was dated.
+  const originalDate = initial?.original_date
+    ? new Date(`${String(initial.original_date).slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', {
+      day: 'numeric', month: 'short', year: 'numeric',
+    })
+    : '';
 
   const [suggestions, setSuggestions] = useState([]);
   const [suggestOpen, setSuggestOpen] = useState(false);
@@ -149,10 +159,10 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
     setSaving(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      // A revision does not send the company name or the date: they are locked
-      // to the quote being revised, and the server keeps the master's.
+      // A revision does not send the company name — it is locked to the quote
+      // being revised, and the server keeps the master's.
       const body = isEdit
-        ? { company_address: address, company_gst: gst, lines: usable, terms, notes }
+        ? { company_address: address, company_gst: gst, quote_date: quoteDate, lines: usable, terms, notes }
         : {
           company_name: companyName.trim(),
           company_address: address,
@@ -189,7 +199,7 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
           <h2 className="panel-title">Who it is for</h2>
           <p className="text-sm text-ink-muted mt-1.5">
             {isEdit
-              ? 'The company stays the same on a revision — only the address, the GST number and the lines change.'
+              ? 'The company stays the same on a revision — the address, the GST number, the date and the lines are the things that change.'
               : 'Start typing the company — the ones we have quoted before are offered, and choosing one fills in the rest.'}
           </p>
         </div>
@@ -267,11 +277,12 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
                   type="date"
                   value={quoteDate}
                   onChange={(e) => setQuoteDate(e.target.value)}
-                  className={`field ${isEdit ? 'bg-page text-ink-muted' : ''}`}
-                  readOnly={isEdit}
+                  className="field"
                 />
                 {isEdit ? (
-                  <p className="text-xs text-ink-muted mt-1.5">The date stays with the quote, as its number does.</p>
+                  <p className="text-xs text-ink-muted mt-1.5">
+                    The day this version goes out. It was dated {originalDate}.
+                  </p>
                 ) : null}
               </div>
             </div>

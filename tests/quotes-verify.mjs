@@ -46,6 +46,7 @@ import {
   revisionNumber,
   splitTax,
 } from '../lib/quotes.js';
+import { todayInIST } from '../lib/financePeriod.js';
 
 const env = Object.fromEntries(
   fs.readFileSync('.env.local', 'utf8')
@@ -652,7 +653,8 @@ try {
     assert.equal(body.quote.number_month, master.number_month, 'the month moved on the revision');
     assert.equal(body.quote.master_id, master.id);
     assert.equal(body.quote.version, 1);
-    assert.equal(body.quote.quote_date, master.quote_date, 'the date moved on the revision');
+    // **The date is the revision's own** — it starts on today.
+    assert.equal(body.quote.quote_date, todayInIST(), 'the revision is not dated today');
     assert.equal(body.quote.company_name, master.company_name, 'the company name was changed');
     // The address and the GST number are editable.
     assert.equal(body.quote.company_address, '99 Revision Street');
@@ -691,6 +693,26 @@ try {
     const figures = quoteFigures(rows);
     assert.equal(figures.count, 1);
     assert.equal(figures.value, 14000, 'the figures are not the latest version');
+    return true;
+  });
+
+  await check('a revision can be dated on another day, and the number keeps the month', async () => {
+    const { data: master } = await service
+      .from('quotes').select('*').eq('id', testQuoteId).maybeSingle();
+    // Forty days on is always in another month — which is the case the number
+    // has to hold still for.
+    const later = new Date(Date.now() + 40 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const res = await fetch(`${APP}/api/quotes/${testQuoteId}/version`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({ lines: REVISION_ONE, quote_date: later }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'the revision was refused');
+    assert.equal(body.quote.quote_date, later, 'the date was not kept');
+    // The month in the number is the month the quote was raised in.
+    assert.equal(body.quote.number_month, master.number_month, 'the month in the number moved');
+    assert.equal(body.quote.quote_number, revisionNumber(master.serial, 3, master.number_month));
     return true;
   });
 
@@ -954,6 +976,10 @@ try {
       // The address and the GST number are editable.
       const addressEditable = await page.locator('#address').evaluate(el => !el.readOnly);
       assert.ok(addressEditable, 'the address cannot be changed on an edit');
+      // And so is the date — a further discounted version may go out days
+      // after the first quote.
+      const dateEditable = await page.locator('#date').evaluate(el => !el.readOnly);
+      assert.ok(dateEditable, 'the date cannot be changed on an edit');
       return true;
     });
 

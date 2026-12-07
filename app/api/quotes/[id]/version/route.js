@@ -14,10 +14,15 @@
  *
  * **The company name is not editable.** The address and the GST number are:
  * they are the details that change, not the company the quote is for.
+ *
+ * **The date is the revision's own.** A further discounted version may go out
+ * days after the first quote, so the date is typed on the form — and with no
+ * date sent, it is today.
  */
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { currentActor } from '../../../../../lib/actor.js';
+import { todayInIST } from '../../../../../lib/financePeriod.js';
 import {
   cleanLines, companyKey, LINE_TAX_RATES, quoteShape, quoteTotals, hasDiscount, revisionNumber,
 } from '../../../../../lib/quotes.js';
@@ -141,6 +146,14 @@ export async function POST(req, { params }) {
 
   const performedBy = await currentActor(supabase, token);
   const companyName = master.company_name;
+
+  // **The date is the revision's own.** A further discounted version may go
+  // out days after the first quote, so the date is typed and not inherited.
+  // With no date sent, it is today — in IST, which is the day the business is
+  // on.
+  const sentDate = String(body?.quote_date || '').slice(0, 10);
+  const quoteDate = /^\d{4}-\d{2}-\d{2}$/.test(sentDate) ? sentDate : todayInIST();
+
   // What the revision starts from is the version being revised — so a detail
   // the owner did not touch keeps the value it had on that version.
   const companyAddress = String(body?.company_address ?? found.company_address ?? '').trim() || null;
@@ -168,9 +181,10 @@ export async function POST(req, { params }) {
         quote_number: number,
         serial: master.serial,
         scope_key: master.scope_key,
-        // The date stays with the quote, exactly as the month in its number
-        // does — so the document never contradicts the number it carries.
-        quote_date: master.quote_date,
+        // The date the version goes out on — its own, not the master's.
+        quote_date: quoteDate,
+        // The month in the number never moves: it is the month the quote was
+        // raised in, whatever day this version is dated.
         number_month: master.number_month,
         version: versionNumber,
         master_id: masterId,
