@@ -124,18 +124,66 @@ await check('the tax is split in half, once as CGST and once as SGST', () => {
   assert.deepEqual(splitTax(18), { cgst: 9, sgst: 9 });
 });
 
+await check('the rate before the tax comes from the MRP and the line’s own rate', () => {
+  // 25 at 5% is 23.81 before the tax; 120 at 12% is 107.14.
+  assert.equal(lineAmounts({ quantity: 1, mrp: 25, tax_rate: 5 }, 5).rate.toFixed(2), '23.81');
+  assert.equal(lineAmounts({ quantity: 1, mrp: 120, tax_rate: 12 }, 12).rate.toFixed(2), '107.14');
+  assert.equal(lineAmounts({ quantity: 1, mrp: 180, tax_rate: 18 }, 18).rate.toFixed(2), '152.54');
+});
+
+await check('the rate belongs to the line, so a quote can carry two rates', () => {
+  const mixed = [
+    { description: 'PLAIN MUFFINS', quantity: 100, unit: 'NOS', mrp: 25, discounted: null, tax_rate: 5 },
+    { description: 'CANNED JUICE', quantity: 100, unit: 'NOS', mrp: 120, discounted: null, tax_rate: 12 },
+  ];
+  const totals = quoteTotals(mixed);
+  assert.equal(totals.taxRows.length, 2, 'the tax did not break out by rate');
+  assert.deepEqual(totals.taxRows.map(r => r.rate), [5, 12]);
+
+  // Each rate is charged on its own subtotal, in half each.
+  const five = totals.taxRows[0];
+  assert.equal(five.subtotal, 2380.95);
+  assert.equal(five.cgst, 59.52);
+  assert.equal(five.sgst, 59.52);
+  const twelve = totals.taxRows[1];
+  assert.equal(twelve.subtotal, 10714.29);
+  assert.equal(twelve.cgst, 642.86);
+  assert.equal(twelve.sgst, 642.86);
+
+  // And the total is still exactly what the customer was quoted.
+  assert.equal(totals.total, 14500);
+  assert.equal(
+    Math.round((totals.subtotal + totals.cgst + totals.sgst + totals.roundOff) * 100) / 100,
+    totals.total,
+    'the breakdown does not add up to the total',
+  );
+});
+
+await check('a quote with one rate prints no GST column, and one with two does', () => {
+  assert.equal(quoteRows(REFERENCE).showTaxColumn, false);
+  const mixed = [
+    { ...REFERENCE[0], tax_rate: 5 },
+    { ...REFERENCE[1], tax_rate: 12 },
+  ];
+  const { rows, showTaxColumn } = quoteRows(mixed);
+  assert.equal(showTaxColumn, true);
+  assert.equal(rows[0].taxRate, 5);
+  assert.equal(rows[1].taxRate, 12);
+});
+
 await check('the owner’s own quote comes to exactly 10,000', () => {
-  const totals = quoteTotals(REFERENCE, 5);
+  const totals = quoteTotals(REFERENCE);
   assert.equal(totals.total, 10000);
   assert.equal(totals.subtotal, 9523.80);
   assert.equal(totals.cgst, 238.10);
   assert.equal(totals.sgst, 238.10);
   assert.equal(totals.roundOff, 0);
+  assert.equal(totals.taxRows.length, 1, 'one rate should be one set of tax rows');
 });
 
 await check('the printed rows add up to the total, to the paisa', () => {
-  const totals = quoteTotals(REFERENCE, 5);
-  const { rows } = quoteRows(REFERENCE, 5);
+  const totals = quoteTotals(REFERENCE);
+  const { rows } = quoteRows(REFERENCE);
   const printed = rows.reduce((sum, row) => sum + row.amount, 0);
   assert.equal(printed, totals.subtotal, 'the lines do not add up to the subtotal');
   assert.equal(
@@ -146,22 +194,22 @@ await check('the printed rows add up to the total, to the paisa', () => {
 });
 
 await check('the total is what the customer was quoted, tax included', () => {
-  const totals = quoteTotals(REFERENCE, 5);
+  const totals = quoteTotals(REFERENCE);
   const quoted = REFERENCE.reduce((sum, line) => sum + line.mrp * line.quantity, 0);
   assert.equal(totals.total, quoted);
 });
 
 await check('a quote with no discount does not carry the Discounted Rate column', () => {
-  assert.equal(hasDiscount(REFERENCE, 5), false);
-  const { showDiscountColumn, rows } = quoteRows(REFERENCE, 5);
+  assert.equal(hasDiscount(REFERENCE), false);
+  const { showDiscountColumn, rows } = quoteRows(REFERENCE);
   assert.equal(showDiscountColumn, false);
   assert.equal(rows[0].discountedRate, null);
 });
 
 await check('one line with a discount is enough for the column to appear', () => {
   const withDiscount = REFERENCE.map((line, i) => (i === 0 ? { ...line, discounted: 22 } : line));
-  assert.equal(hasDiscount(withDiscount, 5), true);
-  const { showDiscountColumn, rows } = quoteRows(withDiscount, 5);
+  assert.equal(hasDiscount(withDiscount), true);
+  const { showDiscountColumn, rows } = quoteRows(withDiscount);
   assert.equal(showDiscountColumn, true);
   // The line with the discount shows it...
   assert.equal(rows[0].discountedRate, 20.95);
@@ -173,7 +221,7 @@ await check('one line with a discount is enough for the column to appear', () =>
 
 await check('a discount changes the total, and the total is still what was quoted', () => {
   const withDiscount = REFERENCE.map((line, i) => (i === 0 ? { ...line, discounted: 22 } : line));
-  const totals = quoteTotals(withDiscount, 5);
+  const totals = quoteTotals(withDiscount);
   const quoted = withDiscount.reduce((sum, line) => sum + (line.discounted ?? line.mrp) * line.quantity, 0);
   assert.equal(totals.total, quoted);
   assert.equal(totals.total, 9700);
@@ -181,7 +229,7 @@ await check('a discount changes the total, and the total is still what was quote
 
 await check('a discounted price the same as the MRP is not a discount', () => {
   const same = REFERENCE.map(line => ({ ...line, discounted: line.mrp }));
-  assert.equal(hasDiscount(same, 5), false);
+  assert.equal(hasDiscount(same), false);
 });
 
 await check('the same company written two ways is one company', () => {
@@ -315,7 +363,6 @@ const QUOTE_BODY = {
   company_address: '12 Test Street\nKochi\nKerala',
   company_gst: '32AAAAA0000A1Z5',
   quote_date: new Date().toISOString().slice(0, 10),
-  tax_rate: 5,
   terms: DEFAULT_TERMS,
   notes: 'Raised by the quotes test run',
   lines: REFERENCE.map(line => ({
@@ -324,6 +371,7 @@ const QUOTE_BODY = {
     unit: line.unit,
     mrp: line.mrp,
     discounted: null,
+    tax_rate: 5,
   })),
 };
 
@@ -453,6 +501,55 @@ try {
     return true;
   });
 
+  // ---- a quote with two tax rates -------------------------------------------
+  let mixedQuoteId = null;
+  await check('a quote with two rates keeps the rate on each line', async () => {
+    const res = await fetch(`${APP}/api/quotes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({
+        ...QUOTE_BODY,
+        company_name: `${MARKER} Mixed Ltd`,
+        lines: [
+          { description: 'MUFFIN', quantity: 100, unit: 'NOS', mrp: 25, discounted: null, tax_rate: 5 },
+          { description: 'CANNED JUICE', quantity: 100, unit: 'NOS', mrp: 120, discounted: null, tax_rate: 12 },
+        ],
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'the quote was refused');
+    mixedQuoteId = body.quote.id;
+    assert.deepEqual(body.lines.map(l => l.tax_rate), [5, 12], 'the rates were not kept on the lines');
+    // 2500 at 5% and 12000 at 12%, tax included.
+    assert.equal(body.quote.total, 14500);
+    return true;
+  });
+
+  await check('the tax on the quote is the sum of each rate’s half', async () => {
+    const res = await fetch(`${APP}/api/quotes/${mixedQuoteId}`, { headers: authHeaders });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'the quote could not be read');
+    assert.equal(body.quote.cgst, 702.38);
+    assert.equal(body.quote.sgst, 702.38);
+    return true;
+  });
+
+  await check('a rate that is not one of ours is refused', async () => {
+    const res = await fetch(`${APP}/api/quotes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({
+        ...QUOTE_BODY,
+        company_name: `${MARKER} Odd Rate Ltd`,
+        lines: [{ description: 'ODD', quantity: 1, unit: 'NOS', mrp: 100, discounted: null, tax_rate: 7 }],
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    assert.equal(res.ok, false, 'a rate of 7% was accepted');
+    assert.match(body.error, /tax rate/i);
+    return true;
+  });
+
   // ---- the page ------------------------------------------------------------
   const browser = await chromium.launch();
   try {
@@ -493,6 +590,18 @@ try {
       return true;
     });
 
+    await check('a quote with two rates says which rate each line is on', async () => {
+      await page.goto(`${APP}/quotes/${mixedQuoteId}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('text=Proforma Invoice', { timeout: 30000 });
+      const body = await page.locator('body').innerText();
+      assert.ok(body.includes('GST'), 'the GST column is missing from a quote with two rates');
+      // The tax breaks out by rate — one CGST and one SGST for each.
+      assert.equal((body.match(/CGST/g) || []).length, 2, 'the tax did not break out by rate');
+      assert.equal((body.match(/SGST/g) || []).length, 2, 'the tax did not break out by rate');
+      assert.ok(body.includes('₹14,500.00'), 'the total is not on the page');
+      return true;
+    });
+
     await check('the quote book page lists the quotes', async () => {
       await page.goto(`${APP}/quotes`, { waitUntil: 'networkidle' });
       await page.waitForSelector(`text=${MARKER}`, { timeout: 30000 });
@@ -515,6 +624,31 @@ try {
       }, { timeout: 30000 });
       const address = await page.locator('#address').inputValue();
       return address.includes('Test Street');
+    });
+
+    await check('the form works out the rate before the tax, and does not let it be typed', async () => {
+      await page.goto(`${APP}/quotes/new`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('#company', { timeout: 30000 });
+
+      // The first line: an MRP of 25 at 5% is 23.81 before the tax.
+      const mrp = page.locator('table input[placeholder="25.00"]').first();
+      await mrp.fill('25');
+      await page.waitForFunction(() => {
+        const cell = document.querySelector('[aria-label="Rate before GST for line 1"]');
+        return cell && cell.textContent.includes('23.81');
+      }, { timeout: 30000 });
+
+      // It is worked out, not typed — there is no box to type into.
+      const editable = await page.locator('[aria-label="Rate before GST for line 1"] input').count();
+      assert.equal(editable, 0, 'the rate before the tax can be typed into');
+
+      // Change the tax type to 12% and it is worked out again: 25 ÷ 1.12.
+      await page.locator('select[aria-label="Tax type for line 1"]').selectOption('12');
+      await page.waitForFunction(() => {
+        const cell = document.querySelector('[aria-label="Rate before GST for line 1"]');
+        return cell && cell.textContent.includes('22.32');
+      }, { timeout: 30000 });
+      return true;
     });
   } finally {
     await browser.close();

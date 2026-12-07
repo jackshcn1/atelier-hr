@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../../lib/supabaseClient';
-import { DEFAULT_TERMS, TAX_RATES, hasDiscount, money, quoteTotals } from '../../../lib/quotes.js';
+import { DEFAULT_TAX_RATE, LINE_TAX_RATES, DEFAULT_TERMS, hasDiscount, money, quoteTotals, taxDivisor } from '../../../lib/quotes.js';
 
 // The quote form.
 //
@@ -27,6 +27,7 @@ const emptyLine = () => ({
   unit: 'NOS',
   mrp: '',
   discounted: '',
+  tax_rate: DEFAULT_TAX_RATE,
 });
 
 export default function NewQuotePage() {
@@ -37,7 +38,6 @@ export default function NewQuotePage() {
   const [address, setAddress] = useState('');
   const [gst, setGst] = useState('');
   const [quoteDate, setQuoteDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [taxRate, setTaxRate] = useState(5);
   const [lines, setLines] = useState([emptyLine()]);
   const [terms, setTerms] = useState(DEFAULT_TERMS);
   const [notes, setNotes] = useState('');
@@ -120,10 +120,18 @@ export default function NewQuotePage() {
     discounted: line.discounted === '' || line.discounted === null || line.discounted === undefined
       ? null
       : Number(line.discounted),
+    tax_rate: Number(line.tax_rate) || DEFAULT_TAX_RATE,
   })), [lines]);
 
-  const totals = useMemo(() => quoteTotals(pricedLines, taxRate), [pricedLines, taxRate]);
-  const discounted = useMemo(() => hasDiscount(pricedLines, taxRate), [pricedLines, taxRate]);
+  const totals = useMemo(() => quoteTotals(pricedLines), [pricedLines]);
+  const discounted = useMemo(() => hasDiscount(pricedLines), [pricedLines]);
+
+  /** The rate before the tax, worked out from the MRP and the line's rate. */
+  const rateBeforeTax = (line) => {
+    const mrp = Number(line.mrp);
+    if (!Number.isFinite(mrp) || mrp <= 0) return null;
+    return mrp / taxDivisor(Number(line.tax_rate) || DEFAULT_TAX_RATE);
+  };
 
   const pickCompany = (company) => {
     setCompanyName(company.name || '');
@@ -159,7 +167,6 @@ export default function NewQuotePage() {
           company_address: address,
           company_gst: gst,
           quote_date: quoteDate,
-          tax_rate: taxRate,
           lines: usable,
           terms,
           notes,
@@ -273,7 +280,7 @@ export default function NewQuotePage() {
                   <p className="text-xs text-ink-muted mt-1.5">One line per line — it prints the way it is written here.</p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 content-start">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 content-start">
                   <div>
                     <label className="field-label" htmlFor="gst">GST number <span className="text-ink-muted font-normal">(if any)</span></label>
                     <input
@@ -295,19 +302,6 @@ export default function NewQuotePage() {
                       className="field"
                     />
                   </div>
-                  <div>
-                    <label className="field-label" htmlFor="tax">GST rate</label>
-                    <select
-                      id="tax"
-                      value={taxRate}
-                      onChange={(e) => setTaxRate(Number(e.target.value))}
-                      className="field"
-                    >
-                      {TAX_RATES.map(rate => (
-                        <option key={rate} value={rate}>{rate === 0 ? 'No tax' : `${rate}%`}</option>
-                      ))}
-                    </select>
-                  </div>
                 </div>
               </div>
             </div>
@@ -318,7 +312,8 @@ export default function NewQuotePage() {
                 <div>
                   <h2 className="panel-title">What is on it</h2>
                   <p className="text-sm text-ink-muted mt-1.5">
-                    Prices are what the customer pays, tax included — the way an MRP is.
+                    Type the MRP — what the customer pays, tax included — and the tax type of the product.
+                    The rate before the tax is worked out for you.
                   </p>
                 </div>
                 <button type="button" onClick={addLine} className="btn-secondary text-xs">
@@ -328,74 +323,95 @@ export default function NewQuotePage() {
 
               <div className="panel-body">
                 <div className="overflow-x-auto -mx-6 px-6">
-                  <table className="w-full min-w-[720px]">
+                  <table className="w-full min-w-[1000px] table-fixed">
                     <thead>
                       <tr>
-                        <th className="table-head w-[8%]">#</th>
+                        <th className="table-head w-[3%]">#</th>
                         <th className="table-head">Description</th>
-                        <th className="table-head w-[16%]">Quantity</th>
-                        <th className="table-head w-[12%]">Unit</th>
-                        <th className="table-head w-[16%]">MRP (incl. tax)</th>
-                        <th className="table-head w-[16%]">Discounted price</th>
-                        <th className="table-head w-[8%]" />
+                        <th className="table-head w-[9%]">Quantity</th>
+                        <th className="table-head w-[8%]">Unit</th>
+                        <th className="table-head w-[12%]">MRP (incl. tax)</th>
+                        <th className="table-head w-[9%]">Tax</th>
+                        <th className="table-head w-[13%]">Rate (before GST)</th>
+                        <th className="table-head w-[11%]">Discounted price</th>
+                        <th className="table-head w-[10%]" />
                       </tr>
                     </thead>
                     <tbody>
                       {lines.map((line, index) => (
                         <tr key={index}>
-                          <td className="table-cell text-ink-muted align-top pt-3">{index + 1}</td>
-                          <td className="table-cell align-top">
+                          <td className="table-cell !px-2 text-ink-muted align-top pt-3">{index + 1}</td>
+                          <td className="table-cell !px-2 align-top">
                             <input
                               type="text"
                               value={line.description}
                               onChange={(e) => setLine(index, { description: e.target.value })}
-                              className="field"
+                              className="field !px-2"
                               placeholder="PLAIN MUFFINS"
                             />
                           </td>
-                          <td className="table-cell align-top">
+                          <td className="table-cell !px-2 align-top">
                             <input
                               type="number"
                               min="0"
                               step="any"
                               value={line.quantity}
                               onChange={(e) => setLine(index, { quantity: e.target.value })}
-                              className="field tnum"
+                              className="field tnum !px-2"
                               placeholder="100"
                             />
                           </td>
-                          <td className="table-cell align-top">
+                          <td className="table-cell !px-2 align-top">
                             <select
                               value={line.unit}
                               onChange={(e) => setLine(index, { unit: e.target.value })}
-                              className="field"
+                              className="field !px-2"
                             >
                               {UNITS.map(unit => <option key={unit} value={unit}>{unit}</option>)}
                             </select>
                           </td>
-                          <td className="table-cell align-top">
+                          <td className="table-cell !px-2 align-top">
                             <input
                               type="number"
                               min="0"
                               step="any"
                               value={line.mrp}
                               onChange={(e) => setLine(index, { mrp: e.target.value })}
-                              className="field tnum"
+                              className="field tnum !px-2"
                               placeholder="25.00"
                             />
                           </td>
-                          <td className="table-cell align-top">
+                          <td className="table-cell !px-2 align-top">
+                            <select
+                              value={line.tax_rate}
+                              onChange={(e) => setLine(index, { tax_rate: Number(e.target.value) })}
+                              className="field !px-2"
+                              aria-label={`Tax type for line ${index + 1}`}
+                            >
+                              {LINE_TAX_RATES.map(rate => (
+                                <option key={rate} value={rate}>{rate}%</option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="table-cell !px-2 align-top">
+                            {/* Worked out from the MRP and the tax type — not
+                                typed, because there is only one right answer. */}
+                            <div className="field bg-page text-ink-muted tnum flex items-center !px-2" aria-label={`Rate before GST for line ${index + 1}`}>
+                              {rateBeforeTax(line) === null ? '—' : money(rateBeforeTax(line))}
+                            </div>
+                          </td>
+                          <td className="table-cell !px-2 align-top">
                             <input
                               type="number"
                               min="0"
                               step="any"
                               value={line.discounted}
                               onChange={(e) => setLine(index, { discounted: e.target.value })}
-                              className="field tnum"
+                              className="field tnum !px-2"
                               placeholder="No discount"
                             />
                           </td>
-                          <td className="table-cell align-top pt-2">
+                          <td className="table-cell !px-2 align-top pt-2">
                             <button
                               type="button"
                               onClick={() => removeLine(index)}
@@ -421,14 +437,15 @@ export default function NewQuotePage() {
                         <dt className="text-ink-muted">Subtotal</dt>
                         <dd className="tnum">{money(totals.subtotal)}</dd>
                       </div>
-                      <div className="flex justify-between py-2">
-                        <dt className="text-ink-muted">CGST ({taxRate / 2}%)</dt>
-                        <dd className="tnum">{money(totals.cgst)}</dd>
-                      </div>
-                      <div className="flex justify-between py-2">
-                        <dt className="text-ink-muted">SGST ({taxRate / 2}%)</dt>
-                        <dd className="tnum">{money(totals.sgst)}</dd>
-                      </div>
+                      {/* One set of tax rows for each rate on the quote. */}
+                      {totals.taxRows.map(row => (
+                        <div key={`tax-${row.rate}`} className="flex justify-between py-2">
+                          <dt className="text-ink-muted">
+                            CGST &amp; SGST ({row.rate}%)
+                          </dt>
+                          <dd className="tnum">{money(row.cgst + row.sgst)}</dd>
+                        </div>
+                      ))}
                       {totals.roundOff !== 0 ? (
                         <div className="flex justify-between py-2">
                           <dt className="text-ink-muted">Round-off</dt>
@@ -449,6 +466,12 @@ export default function NewQuotePage() {
                         ? 'This quote carries a discount, so the Discounted Rate column will appear on it.'
                         : 'No discount on this quote, so the Discounted Rate column will not appear on it.'}
                     </p>
+                    {totals.taxRows.length > 1 ? (
+                      <p className="text-sm text-ink-muted mt-2">
+                        This quote carries {totals.taxRows.length} tax rates, so each line says which one it is
+                        charged at, and the tax at the bottom is worked out rate by rate.
+                      </p>
+                    ) : null}
                     <p className="text-sm text-ink-muted mt-2">
                       The GST is added at the bottom, so the total is exactly the price that was quoted.
                     </p>

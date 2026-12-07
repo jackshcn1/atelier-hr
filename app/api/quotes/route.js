@@ -20,8 +20,8 @@ import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { currentActor } from '../../../lib/actor.js';
 import {
-  cleanLines, companyKey, DEFAULT_TERMS, quoteNumber, quoteScopeKey, quoteShape,
-  quoteTotals, hasDiscount,
+  cleanLines, companyKey, DEFAULT_TERMS, LINE_TAX_RATES, quoteNumber, quoteScopeKey,
+  quoteShape, quoteTotals, hasDiscount,
 } from '../../../lib/quotes.js';
 
 /** The counter the serials come from: one run of numbers that never restarts. */
@@ -132,17 +132,22 @@ export async function POST(req) {
     return NextResponse.json({ error: 'The quote needs a date.' }, { status: 400 });
   }
 
-  const taxRate = Number(body?.tax_rate ?? 5);
-  if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) {
-    return NextResponse.json({ error: 'The tax rate does not look right.' }, { status: 400 });
-  }
-
   const { lines, errors } = cleanLines(body?.lines);
   if (errors.length) {
     return NextResponse.json({ error: errors[0], errors }, { status: 400 });
   }
   if (!lines.length) {
     return NextResponse.json({ error: 'There is nothing on the quote yet — add at least one line.' }, { status: 400 });
+  }
+
+  // **The rate belongs to the line.** A quote of bakery at 5% and canned juice
+  // at 12% carries two rates, so the rate is checked on every line.
+  const badRate = lines.find(line => !LINE_TAX_RATES.includes(line.tax_rate));
+  if (badRate) {
+    return NextResponse.json(
+      { error: `The tax rate on ${badRate.description} does not look right — it should be ${LINE_TAX_RATES.join('%, ')}%.` },
+      { status: 400 },
+    );
   }
 
   // Take the number.
@@ -159,7 +164,7 @@ export async function POST(req) {
 
   // The arithmetic, worked out here so what is saved is what was shown.
   const worked = lines.map(line => {
-    const divisor = 1 + taxRate / 100;
+    const divisor = 1 + line.tax_rate / 100;
     const rate = line.mrp / divisor;
     const discounted = line.discounted;
     const isDiscounted = discounted !== null && Math.abs(discounted - line.mrp) > 0.005;
@@ -173,8 +178,8 @@ export async function POST(req) {
       amount: billed * line.quantity,
     };
   });
-  const totals = quoteTotals(worked, taxRate);
-  const discounted = hasDiscount(worked, taxRate);
+  const totals = quoteTotals(worked);
+  const discounted = hasDiscount(worked);
 
   const performedBy = await currentActor(supabase, token);
 
@@ -189,7 +194,6 @@ export async function POST(req) {
       company_key: companyKey(companyName),
       company_address: String(body?.company_address || '').trim() || null,
       company_gst: String(body?.company_gst || '').trim().toUpperCase() || null,
-      tax_rate: taxRate,
       subtotal: totals.subtotal,
       cgst: totals.cgst,
       sgst: totals.sgst,
@@ -222,6 +226,7 @@ export async function POST(req) {
     quantity: line.quantity,
     mrp: line.mrp,
     discounted: line.discounted,
+    tax_rate: line.tax_rate,
     rate: line.rate,
     discounted_rate: line.discounted_rate,
     rate_incl_tax: line.rate_incl_tax,

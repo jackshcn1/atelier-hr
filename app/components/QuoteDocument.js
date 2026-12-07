@@ -12,7 +12,7 @@
  * Every number is printed the way the sheet printed it: rupees, to the paisa.
  */
 import {
-  BANK, SELLER, addressLines, hasDiscount, money,
+  BANK, SELLER, addressLines, money, quoteRows, quoteTotals,
 } from '../../lib/quotes.js';
 
 const MONTHS = [
@@ -44,20 +44,8 @@ const amount = money;
 export default function QuoteDocument({ quote, lines }) {
   if (!quote) return null;
 
-  const taxRate = Number(quote.tax_rate) || 0;
-  const showDiscountColumn = hasDiscount(lines, taxRate);
-  const cgstRate = taxRate / 2;
-
-  const rows = (lines || []).map(line => ({
-    ...line,
-    // A line with no discount of its own shows its normal rate in the
-    // Discounted Rate column — exactly as the owner's own sheet does.
-    discountedRate: showDiscountColumn
-      ? (line.discounted_rate === null || line.discounted_rate === undefined
-        ? line.rate
-        : line.discounted_rate)
-      : null,
-  }));
+  const { rows, showDiscountColumn, showTaxColumn } = quoteRows(lines);
+  const { taxRows } = quoteTotals(lines);
 
   const terms = String(quote.terms || '').split('\n').filter(Boolean);
 
@@ -106,6 +94,9 @@ export default function QuoteDocument({ quote, lines }) {
             {showDiscountColumn ? (
               <th className="text-right font-semibold py-1.5 pr-2 w-[12%]">Discounted Rate</th>
             ) : null}
+            {showTaxColumn ? (
+              <th className="text-right font-semibold py-1.5 pr-2 w-[8%]">GST</th>
+            ) : null}
             <th className="text-right font-semibold py-1.5 pr-2 w-[12%]">Rate (incl of tax)</th>
             <th className="text-right font-semibold py-1.5 w-[13%]">Amount</th>
           </tr>
@@ -120,34 +111,48 @@ export default function QuoteDocument({ quote, lines }) {
               {showDiscountColumn ? (
                 <td className="py-1.5 pr-2 text-right tnum">{amount(row.discountedRate)}</td>
               ) : null}
-              <td className="py-1.5 pr-2 text-right tnum">{amount(row.rate_incl_tax)}</td>
+              {showTaxColumn ? (
+                <td className="py-1.5 pr-2 text-right tnum">{row.taxRate}%</td>
+              ) : null}
+              <td className="py-1.5 pr-2 text-right tnum">{amount(row.rateInclTax)}</td>
               <td className="py-1.5 text-right tnum">{amount(row.amount)}</td>
             </tr>
           ))}
 
-          {/* The tax, and then the total */}
-          <tr>
-            <td className="py-1.5 pr-2" />
-            <td className="py-1.5 pr-2 text-right">CGST</td>
-            <td className="py-1.5 pr-2 text-right tnum">{cgstRate}%</td>
-            {showDiscountColumn ? <td className="py-1.5 pr-2" /> : null}
-            <td className="py-1.5 pr-2" />
-            <td className="py-1.5 text-right tnum">{amount(quote.cgst)}</td>
-          </tr>
-          <tr>
-            <td className="py-1.5 pr-2" />
-            <td className="py-1.5 pr-2 text-right">SGST</td>
-            <td className="py-1.5 pr-2 text-right tnum">{cgstRate}%</td>
-            {showDiscountColumn ? <td className="py-1.5 pr-2" /> : null}
-            <td className="py-1.5 pr-2" />
-            <td className="py-1.5 text-right tnum">{amount(quote.sgst)}</td>
-          </tr>
+          {/* The tax, one set for each rate on the quote, and then the total.
+              Each rate's CGST and SGST sit together, the way a GST invoice
+              reads them. */}
+          {taxRows.flatMap(row => ([
+            {
+              key: `cgst-${row.rate}`,
+              label: 'CGST',
+              half: row.rate / 2,
+              amount: row.cgst,
+            },
+            {
+              key: `sgst-${row.rate}`,
+              label: 'SGST',
+              half: row.rate / 2,
+              amount: row.sgst,
+            },
+          ])).map(tax => (
+            <tr key={tax.key}>
+              <td className="py-1.5 pr-2" />
+              <td className="py-1.5 pr-2 text-right">{tax.label}</td>
+              <td className="py-1.5 pr-2 text-right tnum">{tax.half}%</td>
+              {showDiscountColumn ? <td className="py-1.5 pr-2" /> : null}
+              {showTaxColumn ? <td className="py-1.5 pr-2" /> : null}
+              <td className="py-1.5 pr-2" />
+              <td className="py-1.5 text-right tnum">{amount(tax.amount)}</td>
+            </tr>
+          ))}
           {Number(quote.round_off) !== 0 ? (
             <tr>
               <td className="py-1.5 pr-2" />
               <td className="py-1.5 pr-2 text-right">ROUND-OFF</td>
               <td className="py-1.5 pr-2" />
               {showDiscountColumn ? <td className="py-1.5 pr-2" /> : null}
+              {showTaxColumn ? <td className="py-1.5 pr-2" /> : null}
               <td className="py-1.5 pr-2" />
               <td className="py-1.5 text-right tnum">{amount(quote.round_off)}</td>
             </tr>
@@ -157,6 +162,7 @@ export default function QuoteDocument({ quote, lines }) {
             <td className="py-2 pr-2 text-right font-semibold">Total</td>
             <td className="py-2 pr-2" />
             {showDiscountColumn ? <td className="py-2 pr-2" /> : null}
+            {showTaxColumn ? <td className="py-2 pr-2" /> : null}
             <td className="py-2 pr-2" />
             <td className="py-2 text-right font-semibold tnum">{amount(quote.total)}</td>
           </tr>

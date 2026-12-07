@@ -38,8 +38,8 @@ Discounted Rate      the same thing before the tax, at the discounted price
 Amount               the rate that is billed × the quantity
 ```
 
-- The tax is **one rate for the whole quote**, split evenly into CGST and SGST
-  (5% → 2.5% + 2.5%), which is what the owner's sheet does.
+- The tax is **split evenly into CGST and SGST** (5% → 2.5% + 2.5%), which is
+  what the owner's sheet does.
 - **The total is the number the customer was quoted** — the billed price × the
   quantity, tax included. The breakdown under it is made to add up: Subtotal,
   CGST, SGST, Round-off, Total. The round-off line is there because the tax is
@@ -47,6 +47,30 @@ Amount               the rate that is billed × the quantity
 
 The owner's own quote — four items at 100 NOS, 5% GST — comes to **exactly
 10,000.00**, with a round-off of zero. `npm run test:quotes` proves it.
+
+## The tax type is per line
+
+**The rate belongs to the line, not to the quote.** The owner knows a product's
+price as an MRP — tax included — and the tax type of the product; the rate
+before the tax is worked out from the two. So the form asks for **the MRP and
+the tax type** and nothing else, and the **Rate (before GST) is worked out and
+cannot be typed into**.
+
+- The rates on offer are **5%, 12% and 18%** — `LINE_TAX_RATES` in
+  `lib/quotes.js`. 5% for the food, 12% and 18% for the rest (canned juices and
+  the like).
+- **A quote can carry more than one rate** — the bakery at 5% and the canned
+  juice at 12%. So the tax at the bottom is worked out **on each rate's own
+  subtotal**, and the document breaks it out: one CGST and one SGST for each
+  rate, each pair together, the way a GST invoice reads them.
+- The **GST column appears only when the quote carries more than one rate** —
+  with one rate the customer already knows it, and the tax at the bottom says
+  so. With two, each line has to say which is which.
+- A rate that is not one of ours is **refused** by the server, so the books do
+  not fill up with rates nobody meant.
+- `quotes.tax_rate` is gone — **the rate lives on the line and nowhere else**.
+  `quotes.cgst` and `quotes.sgst` are the halves summed over the rates; the
+  breakdown itself is on the lines.
 
 ## The Discounted Rate column
 
@@ -75,12 +99,14 @@ is being typed, and choosing one fills in the address and the GST number.
 ## What may be written
 
 - `quotes` — one quote: the number, the date, the company, the totals
-- `quote_lines` — the lines, in the order they were typed
+- `quote_lines` — the lines, in the order they were typed, **each with its own
+  `tax_rate`**
 - `quote_companies` — the companies on record, so the next quote is quicker
 - `quote_counters` — the serial. **Written only by the functions**, never by the
   page.
 
-The migration is `supabase/migrations/20261207120000_add_proforma_quotes.sql`.
+The migrations are `supabase/migrations/20261207120000_add_proforma_quotes.sql`
+and `supabase/migrations/20261207150000_add_line_tax_rates.sql`.
 
 **Who may work with the quote book:** an administrator, or somebody holding the
 `manage_quotes` permission. A quote carries our prices and a customer's GST
@@ -105,17 +131,31 @@ the routes, so every reader says the same thing about the same quote:
 - `quoteNumber(serial, date)` — the number
 - `quoteScopeKey(date, scope)` — which counter a quote takes its serial from
 - `splitTax(rate)`, `taxDivisor(rate)` — the tax, in half
+- `lineTaxRate(line, fallback)` — the rate a line is charged at
 - `lineAmounts(line, taxRate)` — one line, worked out
-- `hasDiscount(lines, taxRate)` — whether the column appears
-- `quoteRows(lines, taxRate)` — the rows as they print, and the column's answer
-- `quoteTotals(lines, taxRate)` — the breakdown and the total
+- `hasDiscount(lines)` — whether the column appears
+- `quoteRows(lines)` — the rows as they print, and the two column answers
+  (`showDiscountColumn`, `showTaxColumn`)
+- `quoteTotals(lines)` — the breakdown and the total, **one set of tax rows per
+  rate**
 - `cleanLines(lines)` — the lines, checked
 - `companyKey(name)`, `addressLines(address)`, `money(value)`, `round2(value)`
-- `SELLER`, `BANK`, `DEFAULT_TERMS`, `TAX_RATES` — our own details and the
-  terms the owner already put on his sheet
+- `SELLER`, `BANK`, `DEFAULT_TERMS`, `LINE_TAX_RATES`, `DEFAULT_TAX_RATE` —
+  our own details, the terms the owner already put on his sheet, and the rates
+  a line may be charged at
 
 `app/components/QuoteDocument.js` is the document itself, and both the quote
 page and the printer use it.
+
+## There is deliberately no product catalogue
+
+The owner was asked whether the quote form should suggest products with their
+prices, and said no: *"a lot of these items are new most times (eg. canned
+juices and such)"*. **The items change from quote to quote**, so a catalogue of
+them would be out of date before it was useful. The lines are typed freehand.
+
+What is remembered is the **company** — that is what repeats, and it is what
+the form suggests.
 
 ## The proof
 
