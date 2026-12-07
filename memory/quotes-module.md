@@ -264,6 +264,31 @@ carries `@page { margin: 0 }` — with no margin, Chrome has nowhere to put a
 header and greys the "Headers and footers" option out in the print dialog. The
 sheet keeps its own margin in millimetres, because the page has none.
 
+### The letterhead
+
+The sheet is **the owner's own proforma**, measured off the PDF he sends out:
+the **Atelier by Ambrosia logo** at the top left (`public/atelier-logo.jpg`,
+the logo he attached), a **golden rule** trailing down the left of the sheet
+from the logo's own monogram, and the **gold band** at the foot carrying the
+contact details and our name.
+
+- **The sheet is always one A4 page** — 210 × 297 mm — however small or big
+  the quote is. The logo and the rule sit at the head of it, the band is
+  pinned to its foot, and the table sits in between. A quote with one line and
+  a quote with twenty lines are printed on the same sheet.
+- **The space between the lines and the tax belongs to the template, not to the
+  quote.** It is the same on every quote, so the tax and the total always land
+  in the same place on the sheet; it gives ground only when the quote is long
+  enough to need it.
+- **The band is one path, not two shapes.** A flat strip on the left, a curve
+  that rises to a taller strip on the right — drawn as a single SVG path, so
+  nothing can paint over it and the shape is the reference's own shape.
+- The colours are the reference's: the band and the icons `#efbd7e`, the rule
+  `#ec8a61` (the logo's own line, so the join is seamless), the body text
+  `#1a1613`.
+- **The rule stops 57 mm above the foot**, the way the owner's sheet has it —
+  it trails down the page, but it does not run into the band.
+
 ### How the document is laid out
 
 - **The "Rate (incl of tax)" column is not printed** — not on a discounted
@@ -273,6 +298,9 @@ sheet keeps its own margin in millimetres, because the page has none.
   labels under the **Quantity** column, the rate (2.5%, 6%) under the **Rate**
   column, and the amounts under the **Amount** column. The quantities are
   right-aligned too, so the labels sit under the quantities.
+- **The band's contact details are ours** — the email, the phone and the short
+  address — and they live in `lib/quotes.js` with the seller's own details,
+  because there is one place for each thing.
 - **The seller's block starts one line lower than the buyer's**, so
   "ATELIER NEXT PLATE INNOVATIONS LLP" sits on the same line as the buyer's
   company name — the way the owner's own sheet had it.

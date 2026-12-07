@@ -514,6 +514,11 @@ async function sweep(counterBefore) {
         console.error(`  (THE COUNTER WAS NOT PUT BACK — it stands at ${readBack?.last_serial}, not ${counterBefore})`);
         process.exitCode = 1;
       }
+    } else {
+      // A gap in the owner's numbers is not a note in the margin — it is a
+      // failure of the run.
+      console.error(`  (the counter was NOT put back — these quotes still hold numbers past ${counterBefore}: ${JSON.stringify(later)})`);
+      process.exitCode = 1;
     }
   }
   return removed;
@@ -1145,6 +1150,134 @@ try {
       assert.equal((body.match(/CGST/g) || []).length, 2, 'the tax did not break out by rate');
       assert.equal((body.match(/SGST/g) || []).length, 2, 'the tax did not break out by rate');
       assert.ok(body.includes('₹14,500.00'), 'the total is not on the page');
+      return true;
+    });
+
+    // ---- the letterhead ------------------------------------------------------
+    // The owner's own proforma: the logo at the top left, the golden rule
+    // trailing down the sheet, and the band with the contact details at the
+    // foot — all of it the same, however big the quote is.
+
+    await check('the sheet is a full A4 page', async () => {
+      await page.goto(`${APP}/quotes/${testQuoteId}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('text=Proforma Invoice', { timeout: 30000 });
+      const sheet = await page.evaluate(() => {
+        const el = document.querySelector('.quote-page');
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        const MM = 96 / 25.4;
+        return { w: r.width / MM, h: r.height / MM };
+      });
+      assert.ok(sheet, 'the sheet is not on the page');
+      assert.ok(Math.abs(sheet.w - 210) < 0.5, `the sheet is ${sheet.w.toFixed(1)}mm wide, not A4's 210mm`);
+      assert.ok(sheet.h >= 296.5, `the sheet is ${sheet.h.toFixed(1)}mm tall, not a full A4 page`);
+      return true;
+    });
+
+    await check('the logo is at the top left, and the golden rule trails down from it', async () => {
+      const marks = await page.evaluate(() => {
+        const MM = 96 / 25.4;
+        const el = document.querySelector('.quote-page');
+        const logo = document.querySelector('.quote-logo');
+        const rule = document.querySelector('.quote-rule');
+        if (!el || !logo || !rule) return null;
+        const pr = el.getBoundingClientRect();
+        const lr = logo.getBoundingClientRect();
+        const rr = rule.getBoundingClientRect();
+        return {
+          src: logo.getAttribute('src') || '',
+          logoLeft: (lr.left - pr.left) / MM,
+          logoTop: (lr.top - pr.top) / MM,
+          ruleCentre: ((rr.left + rr.right) / 2 - pr.left) / MM,
+          ruleTop: (rr.top - pr.top) / MM,
+          ruleBottomFromFoot: (pr.bottom - rr.bottom) / MM,
+        };
+      });
+      assert.ok(marks, 'the logo or the rule is not on the page');
+      assert.ok(/atelier-logo\.jpg$/.test(marks.src), 'the logo on the sheet is not ours');
+      assert.ok(Math.abs(marks.logoLeft - 13.9) < 0.5, `the logo is ${marks.logoLeft.toFixed(1)}mm from the left`);
+      assert.ok(Math.abs(marks.logoTop - 19.1) < 0.5, `the logo is ${marks.logoTop.toFixed(1)}mm down the sheet`);
+      assert.ok(Math.abs(marks.ruleCentre - 21.9) < 0.5, 'the rule is not under the logo’s monogram');
+      assert.ok(Math.abs(marks.ruleTop - marks.logoTop) < 0.5, 'the rule does not start at the logo');
+      assert.ok(marks.ruleBottomFromFoot > 50, 'the rule does not trail down the sheet');
+      return true;
+    });
+
+    await check('the band carries the contact details and our name', async () => {
+      const band = await page.evaluate(() => {
+        const MM = 96 / 25.4;
+        const el = document.querySelector('.quote-page');
+        const svg = document.querySelector('.quote-band');
+        const name = document.querySelector('.quote-band-name');
+        const contact = document.querySelector('.quote-contact');
+        if (!el || !svg || !name || !contact) return null;
+        const pr = el.getBoundingClientRect();
+        const sr = svg.getBoundingClientRect();
+        const nr = name.getBoundingClientRect();
+        const cr = contact.getBoundingClientRect();
+        return {
+          bandBottomFromFoot: (pr.bottom - sr.bottom) / MM,
+          nameText: name.textContent.trim(),
+          nameColour: getComputedStyle(name).color,
+          nameInsideBand: nr.bottom <= sr.bottom + 0.5 && nr.top >= sr.top - 0.5,
+          contactText: contact.textContent.trim(),
+          contactBottomFromFoot: (pr.bottom - cr.bottom) / MM,
+        };
+      });
+      assert.ok(band, 'the band is not on the page');
+      assert.ok(Math.abs(band.bandBottomFromFoot - 20) < 0.5, 'the band is not at the foot of the sheet');
+      assert.ok(band.nameText.includes('Atelier Next Plate Innovations LLP'), 'the band does not carry our name');
+      assert.equal(band.nameColour, 'rgb(255, 255, 255)', 'our name is not white on the band');
+      assert.ok(band.nameInsideBand, 'our name is not inside the band');
+      assert.ok(band.contactText.includes('ateliernextplate@gmail.com'), 'the band does not carry the email');
+      assert.ok(band.contactText.includes('+91-9947507324'), 'the band does not carry the phone');
+      assert.ok(band.contactText.includes('Koluthara Towers'), 'the band does not carry the address');
+      assert.ok(band.contactBottomFromFoot > band.bandBottomFromFoot, 'the contact details are under the band');
+      return true;
+    });
+
+    await check('the template is the same whatever the quote’s size', async () => {
+      // The tax and the total land in the same place on the sheet, whether
+      // the quote carries one line or four. The two quotes differ in their
+      // lines and nothing else, so this is the template and nothing but it.
+      const raise = async (name, count) => {
+        const res = await fetch(`${APP}/api/quotes`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          body: JSON.stringify({
+            ...QUOTE_BODY,
+            company_name: name,
+            lines: Array.from({ length: count }, (_, i) => ({
+              description: `TEMPLATE LINE ${i + 1}`, quantity: 10, unit: 'NOS', mrp: 100, tax_rate: 5,
+            })),
+          }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || 'the quote was refused');
+        return body.quote.id;
+      };
+      const one = await raise(`${MARKER} Template One Ltd`, 1);
+      const four = await raise(`${MARKER} Template Four Ltd`, 4);
+
+      const positionOf = async (id) => {
+        await page.goto(`${APP}/quotes/${id}`, { waitUntil: 'networkidle' });
+        await page.waitForSelector('text=Proforma Invoice', { timeout: 30000 });
+        await page.waitForTimeout(300);
+        return page.evaluate(() => {
+          const pr = document.querySelector('.quote-page').getBoundingClientRect();
+          const cell = [...document.querySelectorAll('td')].find(td => td.textContent.trim() === 'CGST');
+          if (!cell) return null;
+          const r = cell.getBoundingClientRect();
+          return { top: r.top - pr.top, fromFoot: pr.bottom - r.bottom };
+        });
+      };
+      const little = await positionOf(one);
+      const big = await positionOf(four);
+      assert.ok(little && big, 'the tax is not on the document');
+      assert.ok(
+        Math.abs(little.top - big.top) < 2,
+        `the tax sits ${Math.round(little.top - big.top)}px apart on a one-line quote and a four-line quote`,
+      );
       return true;
     });
 
