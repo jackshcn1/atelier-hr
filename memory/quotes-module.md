@@ -376,3 +376,10 @@ items, the document's alignment and the print rule.
 The owner's own sheet is the anchor: four items at 100 NOS and 5% GST come to
 **exactly 10,000.00**, and the Guidehouse sheet — the same four items at 261
 NOS — comes to **26,100.00**. Both are proved by the test.
+
+**Anything that raises a quote has to put the counter back** — and it must
+**read the counter before it raises the quote**, not after. Read after, the
+counter already holds the number the test quote just took, and putting that
+back is putting back nothing: the owner's numbers grow a gap that no one can
+see. The test run now fails loudly if the counter is not put back, and says
+which quotes still hold numbers past it.
