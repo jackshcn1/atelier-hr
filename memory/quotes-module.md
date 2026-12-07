@@ -123,8 +123,11 @@ Amount               the rate that is billed × the quantity
   what the owner's sheet does.
 - **The total is the number the customer was quoted** — the billed price × the
   quantity, tax included. The breakdown under it is made to add up: Subtotal,
-  CGST, SGST, Round-off, Total. The round-off line is there because the tax is
-  worked out on the subtotal and both are rounded to the paisa.
+  CGST, SGST, Discount, Round-off, Total. The round-off line is there because
+  the tax is worked out on the subtotal and both are rounded to the paisa.
+- **The final total is rounded off to the nearest rupee**, and the round-off row
+  says what was added or taken off — so the customer is not billed a stray
+  paisa, and the rows still add up to the total printed.
 
 The owner's own quote — four items at 100 NOS, 5% GST — comes to **exactly
 10,000.00**, with a round-off of zero. `npm run test:quotes` proves it.
@@ -153,10 +156,53 @@ cannot be typed into**.
   `quotes.cgst` and `quotes.sgst` are the halves summed over the rates; the
   breakdown itself is on the lines.
 
+## The discount
+
+**A discount can be on each item, or on the whole bill — and it can be written as
+a percentage or as an amount.** The owner asked for exactly this: *"a discount
+option on the top, where we can select whether to apply a discount per item or
+discount on the final total bill value… the discount on the total bill value will
+also be an after tax amount… for %, the discount should be calculated on the
+before tax amount."*
+
+The two are not the same thing, and the difference matters:
+
+| | Where it sits | The tax is charged on |
+|---|---|---|
+| **On each item** | Part of the line's price | What the item is sold at |
+| **On the bill** | Off the total, after the tax | The full value |
+
+- **A discount on each item is before the tax.** It is part of the line's price,
+  so the GST is charged on what the customer actually pays for the item.
+- **A discount on the bill is after the tax.** The GST is charged on the full
+  value, and the discount comes off the total.
+- **A percentage on the bill is worked out on the before-tax amount** — 10% of
+  9,523.80 is 952.38, and the customer pays 9,048. A percentage on an item is
+  worked out on that item's own price.
+- **A value on the bill is the amount off it** — a flat 1,000. **A value on an
+  item is the price it is being sold at** — "this item becomes ₹150".
+- **The same choice sits over both modes** — one selector says how the discount
+  is written, and the per-line input follows it.
+- **The final total is rounded off to the nearest rupee**, and the ROUND-OFF row
+  says what was added or taken off — so the rows still add up to the total
+  printed.
+- A discount bigger than the bill it comes off is **refused**, and so is a
+  percentage over 100.
+
+On the form this is a **panel at the top** — where it applies, how it is written,
+and the figure as it is typed, so the owner sees what the customer will pay
+before saving. On the document it is a **DISCOUNT row under the tax**, with the
+percentage under the Rate column and the amount under the Amount column.
+
+A quote saved before the discounts were written this way carries the price on the
+line itself, and the form reads that as **a discount on the items** — so the
+discount survives the next revision instead of being quietly dropped.
+
 ## The Discounted Rate column
 
-**The column appears only when the quote has a discount.** A column that is
-always there is a column that asks for a discount.
+**The column appears only when the quote has a discount on the items.** A column
+that is always there is a column that asks for a discount. A discount **on the
+bill** does not need it — that one prints as a line under the tax.
 
 - One line with a discount is enough for the whole quote to carry it — a quote
   is one document, and a column on some lines and not others is worse than
@@ -179,16 +225,20 @@ is being typed, and choosing one fills in the address and the GST number.
 
 ## What may be written
 
-- `quotes` — one quote: the number, the date, the company, the totals
+- `quotes` — one quote: the number, the date, the company, the totals, and the
+  discount (`discount_mode`, `discount_type`, `discount_value`, `discount_amount`
+  — the amount **actually applied**, so the document prints the figure and not
+  the instruction)
 - `quote_lines` — the lines, in the order they were typed, **each with its own
-  `tax_rate`**
+  `tax_rate`** and its own discount (`discount_type`, `discount_value`)
 - `quote_companies` — the companies on record, so the next quote is quicker
 - `quote_counters` — the serial. **Written only by the functions**, never by the
   page.
 
 The migrations are `supabase/migrations/20261207120000_add_proforma_quotes.sql`,
-`supabase/migrations/20261207150000_add_line_tax_rates.sql` and
-`supabase/migrations/20261208090000_add_quote_versions.sql`.
+`supabase/migrations/20261207150000_add_line_tax_rates.sql`,
+`supabase/migrations/20261208090000_add_quote_versions.sql` and
+`supabase/migrations/20261208150000_add_quote_discounts.sql`.
 
 **Who may work with the quote book:** an administrator, or somebody holding the
 `manage_quotes` permission. A quote carries our prices and a customer's GST
@@ -223,6 +273,11 @@ sheet keeps its own margin in millimetres, because the page has none.
   company name — the way the owner's own sheet had it.
 - A revision prints its own number and says **"Revision 1"**, with the date it
   was revised.
+- **A discount on the bill prints as a row of its own under the tax** — the
+  label under the Quantity column, the percentage under the Rate column and
+  the amount under the Amount column — and the round-off row below it. Both
+  write the sign in front of the amount, so the sheet reads the same way all
+  the way down.
 
 "Email it" opens the mail client with the quote number and the total filled in;
 the PDF is attached by hand, exactly as it is today.
@@ -239,11 +294,15 @@ the routes, so every reader says the same thing about the same quote:
 - `splitTax(rate)`, `taxDivisor(rate)` — the tax, in half
 - `lineTaxRate(line, fallback)` — the rate a line is charged at
 - `lineAmounts(line, taxRate)` — one line, worked out
+- `lineDiscountedPrice(line)` — the price a line is sold at, after its discount
 - `hasDiscount(lines)` — whether the column appears
+- `quoteDiscount(body)` — the quote's discount, as the server reads it
+- `invoiceDiscount(subtotal, discount)` — the amount off the bill, and how it is
+  worked out
 - `quoteRows(lines)` — the rows as they print, and the two column answers
   (`showDiscountColumn`, `showTaxColumn`)
-- `quoteTotals(lines)` — the breakdown and the total, **one set of tax rows per
-  rate**
+- `quoteTotals(lines, fallback, discount)` — the breakdown and the total, **one
+  set of tax rows per rate**, with the discount on the bill and the round-off
 - `cleanLines(lines)` — the lines, checked
 - `groupVersions(quotes)` — the quotes with their versions, and which is the
   latest one
@@ -251,9 +310,10 @@ the routes, so every reader says the same thing about the same quote:
   cancelled ones left out
 - `periodBounds(mode, options)`, `dateInPeriod(date, window)` — the period
 - `companyKey(name)`, `addressLines(address)`, `money(value)`, `round2(value)`
-- `SELLER`, `BANK`, `DEFAULT_TERMS`, `LINE_TAX_RATES`, `DEFAULT_TAX_RATE` —
-  our own details, the terms the owner already put on his sheet, and the rates
-  a line may be charged at
+- `SELLER`, `BANK`, `DEFAULT_TERMS`, `LINE_TAX_RATES`, `DEFAULT_TAX_RATE`,
+  `DISCOUNT_MODES`, `DISCOUNT_TYPES` —
+  our own details, the terms the owner already put on his sheet, the rates
+  a line may be charged at, and the two lists a discount may be written in
 
 `app/components/QuoteDocument.js` is the document itself, and both the quote
 page and the printer use it.
@@ -277,5 +337,9 @@ the form suggests.
 `npm run test:quotes` — the rules (no database) and the real books (the
 routes, a real signed-in session, a real browser), cleaning up after itself,
 including the serial counter it moved. It covers the revision, the locked
-month, the cancellation, the period filter, the document's alignment and the
-print rule.
+month, the cancellation, the period filter, the discount on the bill and on the
+items, the document's alignment and the print rule.
+
+The owner's own sheet is the anchor: four items at 100 NOS and 5% GST come to
+**exactly 10,000.00**, and the Guidehouse sheet — the same four items at 261
+NOS — comes to **26,100.00**. Both are proved by the test.

@@ -11,7 +11,7 @@
  * for one thing. The quote works out the rate before the tax and adds the
  * tax back at the bottom, so the total is exactly what was quoted.
  *
- * **The Discounted Rate column appears only when a line carries a discount.**
+ * **The Discounted Rate column appears only when the quote has a discount.**
  * A column that is always there is a column that asks for a discount.
  *
  * On a revision, the company name is **locked**, because it says which quote
@@ -25,7 +25,10 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../lib/supabaseClient';
-import { DEFAULT_TAX_RATE, LINE_TAX_RATES, DEFAULT_TERMS, hasDiscount, money, quoteTotals, taxDivisor } from '../../lib/quotes.js';
+import {
+  DEFAULT_TAX_RATE, DISCOUNT_MODES, DISCOUNT_TYPES, LINE_TAX_RATES, DEFAULT_TERMS,
+  hasDiscount, lineDiscountedPrice, money, quoteTotals, taxDivisor,
+} from '../../lib/quotes.js';
 
 const UNITS = ['NOS', 'PCS', 'KG', 'GMS', 'LTR', 'BOX', 'SET', 'DOZ', 'PACK'];
 
@@ -34,7 +37,8 @@ const emptyLine = () => ({
   quantity: '',
   unit: 'NOS',
   mrp: '',
-  discounted: '',
+  discount_type: null,
+  discount_value: '',
   tax_rate: DEFAULT_TAX_RATE,
 });
 
@@ -61,6 +65,16 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
       day: 'numeric', month: 'short', year: 'numeric',
     })
     : '';
+
+  // **The discount.** Where it sits — on each line or on the bill — and how it
+  // is written, as a percentage or as a value.
+  const [discountMode, setDiscountMode] = useState(
+    DISCOUNT_MODES.includes(initial?.discount_mode) ? initial.discount_mode : 'none',
+  );
+  const [discountType, setDiscountType] = useState(
+    DISCOUNT_TYPES.includes(initial?.discount_type) ? initial.discount_type : 'percent',
+  );
+  const [discountValue, setDiscountValue] = useState(initial?.discount_value ?? '');
 
   const [suggestions, setSuggestions] = useState([]);
   const [suggestOpen, setSuggestOpen] = useState(false);
@@ -120,20 +134,49 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
     quantity: Number(line.quantity) || 0,
     unit: line.unit,
     mrp: Number(line.mrp) || 0,
-    discounted: line.discounted === '' || line.discounted === null || line.discounted === undefined
-      ? null
-      : Number(line.discounted),
+    // The discount belongs to the line only when the quote's discount is on
+    // each item; on the bill, no line carries one.
+    discount_type: discountMode === 'item' ? line.discount_type : null,
+    discount_value: discountMode === 'item' ? line.discount_value : null,
     tax_rate: Number(line.tax_rate) || DEFAULT_TAX_RATE,
-  })), [lines]);
+  })), [lines, discountMode]);
 
-  const totals = useMemo(() => quoteTotals(pricedLines), [pricedLines]);
+  const totals = useMemo(() => quoteTotals(
+    pricedLines,
+    DEFAULT_TAX_RATE,
+    discountMode === 'invoice' ? { type: discountType, value: discountValue } : null,
+  ), [pricedLines, discountMode, discountType, discountValue]);
+
   const discounted = useMemo(() => hasDiscount(pricedLines), [pricedLines]);
 
-  /** The rate before the tax, worked out from the MRP and the line's rate. */
+  /** The rate before the tax, worked out from the price and the line's rate. */
   const rateBeforeTax = (line) => {
     const mrp = Number(line.mrp);
     if (!Number.isFinite(mrp) || mrp <= 0) return null;
-    return mrp / taxDivisor(Number(line.tax_rate) || DEFAULT_TAX_RATE);
+    // A line with a discount is sold at the discounted price, so that is the
+    // rate that is billed.
+    const price = discountMode === 'item' && line.discount_type
+      ? lineDiscountedPrice(line)
+      : mrp;
+    return price / taxDivisor(Number(line.tax_rate) || DEFAULT_TAX_RATE);
+  };
+
+  /** Changing where the discount sits clears what was typed on the lines. */
+  const chooseMode = (next) => {
+    setDiscountMode(next);
+    if (next !== 'item') {
+      setLines(prev => prev.map(line => ({ ...line, discount_type: null, discount_value: '' })));
+    }
+  };
+
+  /**
+   * Changing how it is written clears it too — a percentage and a price are
+   * not the same number, and carrying one over as the other would be wrong.
+   */
+  const chooseType = (next) => {
+    setDiscountType(next);
+    setDiscountValue('');
+    setLines(prev => prev.map(line => ({ ...line, discount_type: null, discount_value: '' })));
   };
 
   const pickCompany = (company) => {
@@ -155,23 +198,28 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
       setError('There is nothing on the quote yet — add at least one line with a description.');
       return;
     }
+    if (discountMode === 'invoice' && (discountValue === '' || Number(discountValue) <= 0)) {
+      setError('The discount needs an amount, or a percentage of more than zero.');
+      return;
+    }
 
     setSaving(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
       // A revision does not send the company name — it is locked to the quote
       // being revised, and the server keeps the master's.
-      const body = isEdit
-        ? { company_address: address, company_gst: gst, quote_date: quoteDate, lines: usable, terms, notes }
-        : {
-          company_name: companyName.trim(),
-          company_address: address,
-          company_gst: gst,
-          quote_date: quoteDate,
-          lines: usable,
-          terms,
-          notes,
-        };
+      const body = {
+        company_name: companyName.trim(),
+        company_address: address,
+        company_gst: gst,
+        quote_date: quoteDate,
+        discount_mode: discountMode,
+        discount_type: discountType,
+        discount_value: discountMode === 'invoice' ? discountValue : null,
+        lines: usable,
+        terms,
+        notes,
+      };
       const res = await fetch(isEdit ? `/api/quotes/${quoteId}/version` : '/api/quotes', {
         method: 'POST',
         headers: {
@@ -189,9 +237,94 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
     }
   };
 
+  const perItem = discountMode === 'item';
+  const onTheBill = discountMode === 'invoice';
+
   return (
     <div className="space-y-8">
       {error ? <div className="note text-bad">{error}</div> : null}
+
+      {/* The discount — on each item, or on the whole bill. */}
+      <div className="panel">
+        <div className="panel-body border-b border-rule-soft">
+          <h2 className="panel-title">Discount</h2>
+          <p className="text-sm text-ink-muted mt-1.5">
+            A discount on each item, or one on the whole bill — written as a percentage or as an amount.
+          </p>
+        </div>
+        <div className="panel-body space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="field-label" htmlFor="discount-mode">Where it applies</label>
+              <select
+                id="discount-mode"
+                value={discountMode}
+                onChange={(e) => chooseMode(e.target.value)}
+                className="field"
+                aria-label="Where the discount applies"
+              >
+                <option value="none">No discount</option>
+                <option value="item">On each item</option>
+                <option value="invoice">On the total bill</option>
+              </select>
+            </div>
+
+            {discountMode !== 'none' ? (
+              <div>
+                <label className="field-label" htmlFor="discount-type">How it is written</label>
+                <select
+                  id="discount-type"
+                  value={discountType}
+                  onChange={(e) => chooseType(e.target.value)}
+                  className="field"
+                  aria-label="How the discount is written"
+                >
+                  <option value="percent">As a percentage</option>
+                  <option value="value">As an amount</option>
+                </select>
+              </div>
+            ) : null}
+          </div>
+
+          {onTheBill ? (
+            <div>
+              <label className="field-label" htmlFor="discount-value">
+                {discountType === 'percent' ? 'Percentage off the bill' : 'Amount off the bill'}
+              </label>
+              <input
+                id="discount-value"
+                type="number"
+                min="0"
+                step="any"
+                value={discountValue}
+                onChange={(e) => setDiscountValue(e.target.value)}
+                className="field max-w-[12rem] tnum"
+                placeholder={discountType === 'percent' ? '10' : '1000'}
+                aria-label="The discount on the bill"
+              />
+              <p className="text-xs text-ink-muted mt-1.5">
+                {discountType === 'percent'
+                  ? `A percentage is worked out on the before-tax amount (${money(totals.subtotal)}), and comes off the bill after the tax — so the GST is charged on the full value.`
+                  : `The amount comes off the bill after the tax — so the GST is charged on the full value.`}
+              </p>
+              {totals.discount > 0 ? (
+                <p className="text-sm text-ink mt-2">
+                  {money(totals.discount)} off the bill. The customer pays{' '}
+                  <span className="font-medium">{money(totals.total)}</span>.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          {perItem ? (
+            <p className="text-sm text-ink-muted">
+              {discountType === 'percent'
+                ? 'Type the percentage off on each line, below. The tax is charged on what the item is sold at.'
+                : 'Type the price each item is being sold at, below. The tax is charged on what the item is sold at.'}
+            </p>
+          ) : null}
+        </div>
+      </div>
 
       {/* Who it is for */}
       <div className="panel">
@@ -307,7 +440,7 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
 
         <div className="panel-body">
           <div className="overflow-x-auto -mx-6 px-6">
-            <table className="w-full min-w-[1000px] table-fixed">
+            <table className={`w-full table-fixed ${perItem ? 'min-w-[1150px]' : 'min-w-[1000px]'}`}>
               <thead>
                 <tr>
                   <th className="table-head w-[3%]">#</th>
@@ -317,7 +450,11 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
                   <th className="table-head w-[12%]">MRP (incl. tax)</th>
                   <th className="table-head w-[9%]">Tax</th>
                   <th className="table-head w-[13%]">Rate (before GST)</th>
-                  <th className="table-head w-[11%]">Discounted price</th>
+                  {perItem ? (
+                    <th className="table-head w-[13%]">
+                      {discountType === 'percent' ? 'Discount %' : 'Discounted price'}
+                    </th>
+                  ) : null}
                   <th className="table-head w-[10%]" />
                 </tr>
               </thead>
@@ -382,24 +519,34 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
                       </select>
                     </td>
                     <td className="table-cell !px-2 align-top">
-                      {/* Worked out from the MRP and the tax type — not
+                      {/* Worked out from the price and the tax type — not
                           typed, because there is only one right answer. */}
                       <div className="field bg-page text-ink-muted tnum flex items-center !px-2" aria-label={`Rate before GST for line ${index + 1}`}>
                         {rateBeforeTax(line) === null ? '—' : money(rateBeforeTax(line))}
                       </div>
                     </td>
-                    <td className="table-cell !px-2 align-top">
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        value={line.discounted}
-                        onChange={(e) => setLine(index, { discounted: e.target.value })}
-                        className="field tnum !px-2"
-                        placeholder="No discount"
-                        aria-label={`Discounted price for line ${index + 1}`}
-                      />
-                    </td>
+                    {perItem ? (
+                      <td className="table-cell !px-2 align-top">
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={line.discount_value ?? ''}
+                          onChange={(e) => setLine(index, {
+                            discount_type: discountType,
+                            discount_value: e.target.value,
+                          })}
+                          className="field tnum !px-2"
+                          placeholder={discountType === 'percent' ? '10' : 'No discount'}
+                          aria-label={`Discount for line ${index + 1}`}
+                        />
+                        {discountType === 'percent' && Number(line.discount_value) > 0 ? (
+                          <p className="text-xs text-ink-muted mt-1">
+                            Sells at {money(lineDiscountedPrice(line))}
+                          </p>
+                        ) : null}
+                      </td>
+                    ) : null}
                     <td className="table-cell !px-2 align-top pt-2">
                       <button
                         type="button"
@@ -435,6 +582,14 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
                     <dd className="tnum">{money(row.cgst + row.sgst)}</dd>
                   </div>
                 ))}
+                {totals.discount > 0 ? (
+                  <div className="flex justify-between py-2">
+                    <dt className="text-ink-muted">
+                      Discount{discountType === 'percent' && onTheBill ? ` (${discountType === 'percent' ? discountValue : ''}%)` : ''}
+                    </dt>
+                    <dd className="tnum">− {money(totals.discount)}</dd>
+                  </div>
+                ) : null}
                 {totals.roundOff !== 0 ? (
                   <div className="flex justify-between py-2">
                     <dt className="text-ink-muted">Round-off</dt>
@@ -450,11 +605,22 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
 
             <div>
               <h3 className="text-xs font-medium uppercase tracking-wide text-ink-muted mb-3">How it will print</h3>
-              <p className="text-sm text-ink-muted">
-                {discounted
-                  ? 'This quote carries a discount, so the Discounted Rate column will appear on it.'
-                  : 'No discount on this quote, so the Discounted Rate column will not appear on it.'}
-              </p>
+              {onTheBill ? (
+                <p className="text-sm text-ink-muted">
+                  The discount is on the bill, so it prints as a line under the tax — and the total is
+                  rounded off to the nearest rupee.
+                </p>
+              ) : perItem ? (
+                <p className="text-sm text-ink-muted">
+                  The discount is on each item, so the Discounted Rate column appears on the document.
+                </p>
+              ) : (
+                <p className="text-sm text-ink-muted">
+                  {discounted
+                    ? 'This quote carries a discount, so the Discounted Rate column will appear on it.'
+                    : 'No discount on this quote, so the Discounted Rate column will not appear on it.'}
+                </p>
+              )}
               {totals.taxRows.length > 1 ? (
                 <p className="text-sm text-ink-muted mt-2">
                   This quote carries {totals.taxRows.length} tax rates, so each line says which one it is

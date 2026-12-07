@@ -35,6 +35,7 @@ import {
   groupVersions,
   hasDiscount,
   lineAmounts,
+  lineDiscountedPrice,
   money,
   monthTag,
   periodBounds,
@@ -257,6 +258,20 @@ await check('the owner’s own quote comes to exactly 10,000', () => {
   assert.equal(totals.taxRows.length, 1, 'one rate should be one set of tax rows');
 });
 
+await check('the owner’s Guidehouse quote — 261 NOS each — comes to exactly 26,100', () => {
+  // The sheet the owner sends: four items at 261 NOS, 5% GST, ₹26,100.00.
+  const guidehouse = REFERENCE.map(line => ({ ...line, quantity: 261 }));
+  const totals = quoteTotals(guidehouse);
+  assert.equal(totals.subtotal, 24857.15);
+  assert.equal(totals.cgst, 621.43);
+  assert.equal(totals.sgst, 621.43);
+  // The rows add up to a paisa more than the total, and the total is rounded
+  // off to the rupee — the round-off row says what was taken off.
+  assert.equal(totals.total, 26100);
+  assert.equal(totals.roundOff, -0.01);
+  return true;
+});
+
 await check('the printed rows add up to the total, to the paisa', () => {
   const totals = quoteTotals(REFERENCE);
   const { rows } = quoteRows(REFERENCE);
@@ -306,6 +321,84 @@ await check('a discount changes the total, and the total is still what was quote
 await check('a discounted price the same as the MRP is not a discount', () => {
   const same = REFERENCE.map(line => ({ ...line, discounted: line.mrp }));
   assert.equal(hasDiscount(same), false);
+});
+
+await check('a discount on each item is worked out from a percentage', () => {
+  const tenOff = REFERENCE.map(line => ({ ...line, discount_type: 'percent', discount_value: 10 }));
+  // 25 becomes 22.50, 15 becomes 13.50, and so on.
+  assert.equal(lineDiscountedPrice(tenOff[0]), 22.5);
+  assert.equal(lineDiscountedPrice(tenOff[1]), 13.5);
+  const totals = quoteTotals(tenOff);
+  // The tax is charged on what the item is sold at — so the tax falls too.
+  assert.equal(totals.subtotal, 8571.43);
+  assert.equal(totals.cgst + totals.sgst, 428.58);
+  assert.equal(totals.total, 9000);
+  return true;
+});
+
+await check('a discount on each item can be written as the price it is sold at', () => {
+  const sold = REFERENCE.map(line => ({ ...line, discount_type: 'value', discount_value: line.mrp * 0.9 }));
+  assert.equal(lineDiscountedPrice(sold[0]), 22.5);
+  // The same money as the percentage above.
+  assert.equal(quoteTotals(sold).total, 9000);
+  return true;
+});
+
+await check('a discount that is cleared means no discount on that line', () => {
+  const cleared = cleanLines(REFERENCE.map((line, i) => (
+    i === 0 ? { ...line, discount_type: 'percent', discount_value: '' } : line
+  )));
+  // The field was typed and then emptied — that is not a mistake to report.
+  assert.equal(cleared.errors.length, 0, 'a cleared field is not an error');
+  assert.equal(cleared.lines[0].discount_type, null);
+  assert.equal(cleared.lines[0].discount_value, null);
+  assert.equal(cleared.lines[0].discounted, null);
+  // So the line is sold at its own price, and the quote is unchanged.
+  assert.equal(quoteTotals(cleared.lines).total, 10000);
+  return true;
+});
+
+await check('a percentage on the bill comes off after the tax, and the total is rounded off', () => {
+  const totals = quoteTotals(REFERENCE, 5, { type: 'percent', value: 10 });
+  // 10% of the **before-tax** amount.
+  assert.equal(totals.discount, 952.38);
+  // The GST is charged on the full value — the discount is after the tax.
+  assert.equal(totals.cgst, 238.10);
+  assert.equal(totals.sgst, 238.10);
+  // And the total is rounded off to the nearest rupee.
+  assert.equal(totals.total, 9048);
+  assert.equal(totals.roundOff, 0.38);
+  // The rows still add up to the total.
+  assert.equal(
+    Math.round((totals.subtotal + totals.cgst + totals.sgst - totals.discount + totals.roundOff) * 100) / 100,
+    totals.total,
+    'the breakdown does not add up to the total',
+  );
+  return true;
+});
+
+await check('a value on the bill comes off after the tax', () => {
+  const totals = quoteTotals(REFERENCE, 5, { type: 'value', value: 1000 });
+  assert.equal(totals.discount, 1000);
+  assert.equal(totals.cgst, 238.10);
+  assert.equal(totals.sgst, 238.10);
+  assert.equal(totals.total, 9000);
+  assert.equal(totals.roundOff, 0);
+  return true;
+});
+
+await check('a discount cannot be more than the bill it comes off', () => {
+  const totals = quoteTotals(REFERENCE, 5, { type: 'value', value: 99999 });
+  assert.ok(totals.discount <= totals.subtotal + totals.cgst + totals.sgst, 'the discount is more than the bill');
+  assert.ok(totals.total >= 0, 'the total has gone negative');
+  return true;
+});
+
+await check('a discount that is not a number is no discount', () => {
+  assert.equal(quoteTotals(REFERENCE, 5, { type: 'percent', value: '' }).discount, 0);
+  assert.equal(quoteTotals(REFERENCE, 5, { type: 'value', value: 0 }).discount, 0);
+  assert.equal(quoteTotals(REFERENCE, 5, null).discount, 0);
+  return true;
 });
 
 await check('the same company written two ways is one company', () => {
@@ -765,6 +858,160 @@ try {
     return true;
   });
 
+  // ---- a discount on the bill ----------------------------------------------
+  let billQuoteId = null;
+  // A quote whose lines carry the price they are sold at, the old way.
+  let legacyQuoteId = null;
+  await check('a percentage on the bill is saved, with the tax unchanged', async () => {
+    const res = await fetch(`${APP}/api/quotes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({
+        ...QUOTE_BODY,
+        company_name: `${MARKER} Bill Percent Ltd`,
+        discount_mode: 'invoice',
+        discount_type: 'percent',
+        discount_value: 10,
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'the quote was refused');
+    billQuoteId = body.quote.id;
+    assert.equal(body.quote.discount_mode, 'invoice');
+    assert.equal(body.quote.discount_type, 'percent');
+    assert.equal(body.quote.discount_value, 10);
+    assert.equal(body.quote.discount_amount, 952.38);
+    // The tax is charged on the full value.
+    assert.equal(body.quote.cgst, 238.10);
+    assert.equal(body.quote.sgst, 238.10);
+    // And the total is rounded off.
+    assert.equal(body.quote.total, 9048);
+    assert.equal(body.quote.round_off, 0.38);
+    assert.equal(body.quote.has_discount, true);
+    return true;
+  });
+
+  await check('an amount off the bill is saved', async () => {
+    const res = await fetch(`${APP}/api/quotes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({
+        ...QUOTE_BODY,
+        company_name: `${MARKER} Bill Value Ltd`,
+        discount_mode: 'invoice',
+        discount_type: 'value',
+        discount_value: 1000,
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'the quote was refused');
+    assert.equal(body.quote.discount_amount, 1000);
+    assert.equal(body.quote.total, 9000);
+    assert.equal(body.quote.cgst, 238.10);
+    return true;
+  });
+
+  await check('a discount on each item is saved on the line', async () => {
+    const res = await fetch(`${APP}/api/quotes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({
+        ...QUOTE_BODY,
+        company_name: `${MARKER} Item Percent Ltd`,
+        discount_mode: 'item',
+        discount_type: 'percent',
+        lines: QUOTE_BODY.lines.map(line => ({ ...line, discount_type: 'percent', discount_value: 10 })),
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'the quote was refused');
+    assert.equal(body.lines[0].discount_type, 'percent');
+    assert.equal(body.lines[0].discount_value, 10);
+    assert.equal(body.lines[0].discounted, 22.5);
+    // The tax is charged on what the item is sold at.
+    assert.equal(body.quote.total, 9000);
+    assert.equal(body.quote.cgst + body.quote.sgst, 428.58);
+    return true;
+  });
+
+  await check('a discount saved the old way keeps its price on the line', async () => {
+    const res = await fetch(`${APP}/api/quotes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({
+        ...QUOTE_BODY,
+        company_name: `${MARKER} Old Way Ltd`,
+        // A line carrying the price it is sold at, and no discount on the
+        // quote — the shape a quote saved before the discounts were written
+        // this way has.
+        lines: QUOTE_BODY.lines.map(line => ({ ...line, discounted: line.mrp - 5 })),
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'the quote was refused');
+    legacyQuoteId = body.quote.id;
+    assert.equal(body.lines[0].discounted, 20);
+    assert.equal(body.quote.has_discount, true);
+    // It is a discount on the items, so the total is what the items are sold
+    // at: 20 + 10 + 35 + 15, a hundred of each.
+    assert.equal(body.quote.total, 8000);
+    return true;
+  });
+
+  await check('a discount of more than the bill is refused', async () => {
+    const res = await fetch(`${APP}/api/quotes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({
+        ...QUOTE_BODY,
+        company_name: `${MARKER} Too Much Ltd`,
+        discount_mode: 'invoice',
+        discount_type: 'value',
+        discount_value: 99999,
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    assert.equal(res.ok, false, 'a discount bigger than the bill was accepted');
+    assert.match(body.error || '', /more than the bill/i);
+    return true;
+  });
+
+  await check('a percentage of more than 100 is refused', async () => {
+    const res = await fetch(`${APP}/api/quotes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({
+        ...QUOTE_BODY,
+        company_name: `${MARKER} Over Hundred Ltd`,
+        discount_mode: 'invoice',
+        discount_type: 'percent',
+        discount_value: 120,
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    assert.equal(res.ok, false, 'a discount of 120% was accepted');
+    assert.match(body.error || '', /100/i);
+    return true;
+  });
+
+  await check('an item cannot be sold for more than its price', async () => {
+    const res = await fetch(`${APP}/api/quotes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({
+        ...QUOTE_BODY,
+        company_name: `${MARKER} Overpriced Ltd`,
+        discount_mode: 'item',
+        discount_type: 'value',
+        lines: [{ description: 'OVER', quantity: 1, unit: 'NOS', mrp: 100, discount_type: 'value', discount_value: 150, tax_rate: 5 }],
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    assert.equal(res.ok, false, 'an item was sold for more than its price');
+    assert.match(body.error || '', /more than its price/i);
+    return true;
+  });
+
   // ---- the page ------------------------------------------------------------
   const browser = await chromium.launch();
   try {
@@ -966,6 +1213,18 @@ try {
       return true;
     });
 
+    await check('a discount saved the old way is not lost when the quote is revised', async () => {
+      await page.goto(`${APP}/quotes/${legacyQuoteId}/edit`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('#discount-mode', { timeout: 30000 });
+      // The discount is on the items, so the form opens that way — and the
+      // price each item is sold at is still there.
+      const mode = await page.locator('#discount-mode').inputValue();
+      assert.equal(mode, 'item', 'the discount is not on the items');
+      const price = await page.locator('[aria-label="Discount for line 1"]').inputValue();
+      assert.equal(Number(price), 20, 'the discounted price is not on the form');
+      return true;
+    });
+
     await check('the edit form will not let the company name be changed', async () => {
       await page.goto(`${APP}/quotes/${testQuoteId}/edit`, { waitUntil: 'networkidle' });
       await page.waitForSelector('#company', { timeout: 30000 });
@@ -980,6 +1239,61 @@ try {
       // after the first quote.
       const dateEditable = await page.locator('#date').evaluate(el => !el.readOnly);
       assert.ok(dateEditable, 'the date cannot be changed on an edit');
+      return true;
+    });
+
+    await check('a discount on the bill prints under the tax', async () => {
+      await page.goto(`${APP}/quotes/${billQuoteId}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('text=Proforma Invoice', { timeout: 30000 });
+      const body = await page.locator('body').innerText();
+      assert.ok(body.includes('DISCOUNT'), 'the discount is not on the document');
+      assert.ok(body.includes('₹952.38'), 'the discount amount is not on the document');
+      assert.ok(body.includes('₹9,048.00'), 'the rounded-off total is not on the document');
+      // A quote with a discount on the bill carries no line discount, so the
+      // Discounted Rate column is not on it.
+      assert.ok(!body.includes('Discounted Rate'), 'the line discount column is on a bill-discount quote');
+      return true;
+    });
+
+    await check('the form offers a discount on the bill, or on each item', async () => {
+      await page.goto(`${APP}/quotes/new`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('#discount-mode', { timeout: 30000 });
+
+      // On each item — the discount is typed on the line.
+      await page.selectOption('#discount-mode', 'item');
+      await page.waitForSelector('[aria-label="Discount for line 1"]', { timeout: 30000 });
+
+      // On the bill — one figure, and it comes off after the tax.
+      await page.selectOption('#discount-mode', 'invoice');
+      await page.waitForSelector('#discount-value', { timeout: 30000 });
+      const body = await page.locator('body').innerText();
+      assert.ok(body.includes('comes off the bill after the tax'), 'the bill discount is not explained');
+
+      // A percentage, or an amount.
+      await page.selectOption('#discount-type', 'percent');
+      await page.waitForSelector('#discount-value', { timeout: 30000 });
+      await page.selectOption('#discount-type', 'value');
+      await page.waitForSelector('#discount-value', { timeout: 30000 });
+      return true;
+    });
+
+    await check('the form works out the discount on the bill as it is typed', async () => {
+      await page.goto(`${APP}/quotes/new`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('#discount-mode', { timeout: 30000 });
+      await page.selectOption('#discount-mode', 'invoice');
+      await page.selectOption('#discount-type', 'percent');
+      await page.fill('[aria-label="MRP for line 1"]', '25');
+      await page.fill('[aria-label="Quantity for line 1"]', '100');
+      await page.fill('#discount-value', '10');
+      await page.waitForFunction(() => {
+        const text = document.body.innerText;
+        return text.includes('off the bill');
+      }, { timeout: 30000 });
+      const body = await page.locator('body').innerText();
+      // 25 × 100 at 5% is 2,500 with the tax in it; 10% of the before-tax
+      // amount (2,380.95) is 238.10 off the bill.
+      assert.ok(body.includes('₹238.10 off the bill'), 'the discount was not worked out');
+      assert.ok(body.includes('₹2,262.00'), 'the rounded-off total was not worked out');
       return true;
     });
 
