@@ -51,6 +51,24 @@ export default function EditQuotePage() {
   const quote = data?.quote;
   const lines = data?.lines || [];
 
+  // **Where the discount sits.** A quote saved before the discounts were
+  // written this way carries the price on the line itself — so the discount
+  // is on the items, and the form has to open that way or the discount would
+  // be lost the next time the quote is revised.
+  const carriesLineDiscount = lines.some(line => (
+    line.discounted !== null && line.discounted !== undefined
+    && Math.abs(Number(line.discounted) - Number(line.mrp)) > 0.005
+  ));
+  const explicitMode = quote?.discount_mode && quote.discount_mode !== 'none'
+    ? quote.discount_mode
+    : null;
+  const discountMode = explicitMode || (carriesLineDiscount ? 'item' : 'none');
+  // A discount on a line saved the old way is a price, so it is a value; a
+  // quote with no discount at all opens on the percentage, as a new one does.
+  const discountType = explicitMode
+    ? (quote.discount_type || 'percent')
+    : (carriesLineDiscount ? 'value' : 'percent');
+
   return (
     <main className="min-h-screen bg-page text-ink">
       <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
@@ -92,12 +110,21 @@ export default function EditQuotePage() {
               original_date: quote.quote_date,
               terms: quote.terms ?? undefined,
               notes: quote.notes || '',
+              discount_mode: discountMode,
+              discount_type: discountType,
+              discount_value: quote.discount_value ?? '',
               lines: lines.map(line => ({
                 description: line.description,
                 quantity: line.quantity,
                 unit: line.unit,
                 mrp: line.mrp,
-                discounted: line.discounted === null || line.discounted === undefined ? '' : line.discounted,
+                // A line saved before the discounts were written this way
+                // carries the price it is sold at, which is a value discount.
+                discount_type: line.discount_type
+                  || (line.discounted === null || line.discounted === undefined ? null : 'value'),
+                discount_value: line.discount_type === 'percent'
+                  ? line.discount_value
+                  : (line.discounted ?? ''),
                 tax_rate: line.tax_rate,
               })),
             }}

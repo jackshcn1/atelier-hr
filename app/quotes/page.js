@@ -299,7 +299,7 @@ export default function QuotesPage() {
                               <td className="table-cell text-ink-muted">{q.line_count}</td>
                               <td className="table-cell">
                                 {q.has_discount
-                                  ? <span className="pill-warn">Discounted</span>
+                                  ? <span className="pill-warn">{q.discount_mode === 'invoice' ? 'On the bill' : 'Per item'}</span>
                                   : <span className="pill-quiet">List price</span>}
                               </td>
                               <td className="table-cell">
@@ -326,7 +326,7 @@ export default function QuotesPage() {
                                 <td className="table-cell text-ink-muted">{v.line_count ?? ''}</td>
                                 <td className="table-cell">
                                   {v.has_discount
-                                    ? <span className="pill-warn">Discounted</span>
+                                    ? <span className="pill-warn">{v.discount_mode === 'invoice' ? 'On the bill' : 'Per item'}</span>
                                     : <span className="pill-quiet">List price</span>}
                                 </td>
                                 <td className="table-cell">

@@ -46,6 +46,18 @@ export function formatQuoteDate(value) {
  */
 const amount = money;
 
+/**
+ * A figure that comes off the total, or that is added to it.
+ *
+ * The sign is written in front of the amount, so the sheet reads the same way
+ * all the way down — a discount and a round-off both say what they do.
+ */
+const signed = (value) => {
+  const n = Number(value) || 0;
+  const rupees = Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${n < 0 ? '−' : '+'} ₹${rupees}`;
+};
+
 export default function QuoteDocument({ quote, lines }) {
   if (!quote) return null;
 
@@ -54,6 +66,13 @@ export default function QuoteDocument({ quote, lines }) {
 
   const terms = String(quote.terms || '').split('\n').filter(Boolean);
   const version = Number(quote.version) || 0;
+
+  // **A discount on the bill** comes off the total, after the tax. It prints
+  // as a line of its own under the tax, the way the tax prints.
+  const discountAmount = Number(quote.discount_amount) || 0;
+  const discountPercent = quote.discount_mode === 'invoice' && quote.discount_type === 'percent'
+    ? Number(quote.discount_value)
+    : null;
 
   return (
     <div className="bg-white text-[#1A1613] text-[12px] leading-snug">
@@ -165,6 +184,19 @@ export default function QuoteDocument({ quote, lines }) {
               <td className="py-1.5 text-right tnum">{amount(tax.amount)}</td>
             </tr>
           ))}
+          {discountAmount > 0 ? (
+            <tr>
+              <td className="py-1.5 pr-2" />
+              <td className="py-1.5 pr-2" />
+              <td className="py-1.5 pr-2 text-right">DISCOUNT</td>
+              <td className="py-1.5 pr-2 text-right tnum">
+                {discountPercent ? `${discountPercent}%` : ''}
+              </td>
+              {showDiscountColumn ? <td className="py-1.5 pr-2" /> : null}
+              {showTaxColumn ? <td className="py-1.5 pr-2" /> : null}
+              <td className="py-1.5 text-right tnum">{signed(-discountAmount)}</td>
+            </tr>
+          ) : null}
           {Number(quote.round_off) !== 0 ? (
             <tr>
               <td className="py-1.5 pr-2" />
@@ -173,7 +205,7 @@ export default function QuoteDocument({ quote, lines }) {
               <td className="py-1.5 pr-2" />
               {showDiscountColumn ? <td className="py-1.5 pr-2" /> : null}
               {showTaxColumn ? <td className="py-1.5 pr-2" /> : null}
-              <td className="py-1.5 text-right tnum">{amount(quote.round_off)}</td>
+              <td className="py-1.5 text-right tnum">{signed(quote.round_off)}</td>
             </tr>
           ) : null}
           <tr className="border-t border-[#1A1613]">

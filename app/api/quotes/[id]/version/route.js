@@ -24,7 +24,8 @@ import { NextResponse } from 'next/server';
 import { currentActor } from '../../../../../lib/actor.js';
 import { todayInIST } from '../../../../../lib/financePeriod.js';
 import {
-  cleanLines, companyKey, LINE_TAX_RATES, quoteShape, quoteTotals, hasDiscount, revisionNumber,
+  cleanLines, companyKey, DEFAULT_TAX_RATE, invoiceDiscount, lineAmounts, LINE_TAX_RATES,
+  quoteDiscount, quoteShape, quoteTotals, hasDiscount, revisionNumber,
 } from '../../../../../lib/quotes.js';
 
 /** A client that acts as the signed-in person, so the database's own rules apply. */
@@ -125,24 +126,44 @@ export async function POST(req, { params }) {
     );
   }
 
+  // **The discount on the quote.** It is either on each line, or on the bill
+  // — and it is written as a percentage or as a value.
+  const discount = quoteDiscount(body);
+  if (discount.mode === 'invoice') {
+    if (discount.value === null || discount.value <= 0) {
+      return NextResponse.json({ error: 'The discount needs an amount, or a percentage of more than zero.' }, { status: 400 });
+    }
+    if (discount.type === 'percent' && discount.value > 100) {
+      return NextResponse.json({ error: 'A discount cannot be more than 100%.' }, { status: 400 });
+    }
+  }
+
   // The arithmetic, worked out here so what is saved is what was shown.
   const worked = lines.map(line => {
-    const divisor = 1 + line.tax_rate / 100;
-    const rate = line.mrp / divisor;
-    const discounted = line.discounted;
-    const isDiscounted = discounted !== null && Math.abs(discounted - line.mrp) > 0.005;
-    const discountedRate = isDiscounted ? discounted / divisor : null;
-    const billed = discountedRate !== null ? discountedRate : rate;
+    const amounts = lineAmounts(line, line.tax_rate);
     return {
       ...line,
-      rate,
-      discounted_rate: discountedRate,
-      rate_incl_tax: isDiscounted ? discounted : line.mrp,
-      amount: billed * line.quantity,
+      rate: amounts.rate,
+      discounted_rate: amounts.discountedRate,
+      rate_incl_tax: amounts.rateInclTax,
+      amount: amounts.amount,
     };
   });
-  const totals = quoteTotals(worked);
-  const discounted = hasDiscount(worked);
+  const totals = quoteTotals(
+    worked,
+    DEFAULT_TAX_RATE,
+    discount.mode === 'invoice' ? discount : null,
+  );
+
+  // A discount cannot be more than the bill it comes off.
+  const wanted = discount.mode === 'invoice'
+    ? invoiceDiscount(totals.subtotal, discount)
+    : 0;
+  if (wanted > totals.discount) {
+    return NextResponse.json({ error: 'The discount is more than the bill it comes off.' }, { status: 400 });
+  }
+
+  const discounted = hasDiscount(worked) || totals.discount > 0;
 
   const performedBy = await currentActor(supabase, token);
   const companyName = master.company_name;
@@ -196,6 +217,11 @@ export async function POST(req, { params }) {
         subtotal: totals.subtotal,
         cgst: totals.cgst,
         sgst: totals.sgst,
+        // The discount on the bill, and how it was written.
+        discount_mode: discount.mode,
+        discount_type: discount.type,
+        discount_value: discount.mode === 'invoice' ? discount.value : null,
+        discount_amount: totals.discount,
         round_off: totals.roundOff,
         total: totals.total,
         has_discount: discounted,
@@ -231,6 +257,8 @@ export async function POST(req, { params }) {
     quantity: line.quantity,
     mrp: line.mrp,
     discounted: line.discounted,
+    discount_type: line.discount_type,
+    discount_value: line.discount_value,
     tax_rate: line.tax_rate,
     rate: line.rate,
     discounted_rate: line.discounted_rate,
