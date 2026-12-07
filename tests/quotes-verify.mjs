@@ -1297,6 +1297,35 @@ try {
       return true;
     });
 
+    await check('the lines table fits inside the box, and nothing is cut off', async () => {
+      await page.goto(`${APP}/quotes/new`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('#discount-mode', { timeout: 30000 });
+      // A discount on each item is the widest table — it carries a column
+      // more than a plain one.
+      await page.selectOption('#discount-mode', 'item');
+      await page.waitForSelector('[aria-label="Discount for line 1"]', { timeout: 30000 });
+
+      const fit = await page.evaluate(() => {
+        const table = document.querySelector('table');
+        const box = table.parentElement;
+        const heads = [...table.querySelectorAll('thead th')];
+        const cells = [...table.querySelectorAll('tbody tr:first-child td')]
+          .map(td => Math.round(td.getBoundingClientRect().width));
+        const unit = heads.findIndex(h => h.innerText.trim() === 'UNIT');
+        return {
+          scrolls: table.getBoundingClientRect().width > box.clientWidth + 1,
+          unitWidth: unit >= 0 ? cells[unit] : 0,
+        };
+      });
+
+      // The table has to fit the panel it sits in — the owner should never
+      // have to scroll sideways to see a line.
+      assert.equal(fit.scrolls, false, 'the lines table has to be scrolled sideways');
+      // And the unit box has to hold "NOS" and the dropdown arrow.
+      assert.ok(fit.unitWidth >= 80, `the unit box is only ${fit.unitWidth}px wide — "NOS" is cut off`);
+      return true;
+    });
+
     await check('the form suggests a company we have quoted before', async () => {
       await page.goto(`${APP}/quotes/new`, { waitUntil: 'networkidle' });
       await page.waitForSelector('#company', { timeout: 30000 });
