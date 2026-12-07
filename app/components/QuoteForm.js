@@ -244,88 +244,6 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
     <div className="space-y-8">
       {error ? <div className="note text-bad">{error}</div> : null}
 
-      {/* The discount — on each item, or on the whole bill. */}
-      <div className="panel">
-        <div className="panel-body border-b border-rule-soft">
-          <h2 className="panel-title">Discount</h2>
-          <p className="text-sm text-ink-muted mt-1.5">
-            A discount on each item, or one on the whole bill — written as a percentage or as an amount.
-          </p>
-        </div>
-        <div className="panel-body space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="field-label" htmlFor="discount-mode">Where it applies</label>
-              <select
-                id="discount-mode"
-                value={discountMode}
-                onChange={(e) => chooseMode(e.target.value)}
-                className="field"
-                aria-label="Where the discount applies"
-              >
-                <option value="none">No discount</option>
-                <option value="item">On each item</option>
-                <option value="invoice">On the total bill</option>
-              </select>
-            </div>
-
-            {discountMode !== 'none' ? (
-              <div>
-                <label className="field-label" htmlFor="discount-type">How it is written</label>
-                <select
-                  id="discount-type"
-                  value={discountType}
-                  onChange={(e) => chooseType(e.target.value)}
-                  className="field"
-                  aria-label="How the discount is written"
-                >
-                  <option value="percent">As a percentage</option>
-                  <option value="value">As an amount</option>
-                </select>
-              </div>
-            ) : null}
-          </div>
-
-          {onTheBill ? (
-            <div>
-              <label className="field-label" htmlFor="discount-value">
-                {discountType === 'percent' ? 'Percentage off the bill' : 'Amount off the bill'}
-              </label>
-              <input
-                id="discount-value"
-                type="number"
-                min="0"
-                step="any"
-                value={discountValue}
-                onChange={(e) => setDiscountValue(e.target.value)}
-                className="field max-w-[12rem] tnum"
-                placeholder={discountType === 'percent' ? '10' : '1000'}
-                aria-label="The discount on the bill"
-              />
-              <p className="text-xs text-ink-muted mt-1.5">
-                {discountType === 'percent'
-                  ? `A percentage is worked out on the before-tax amount (${money(totals.subtotal)}), and comes off the bill after the tax — so the GST is charged on the full value.`
-                  : `The amount comes off the bill after the tax — so the GST is charged on the full value.`}
-              </p>
-              {totals.discount > 0 ? (
-                <p className="text-sm text-ink mt-2">
-                  {money(totals.discount)} off the bill. The customer pays{' '}
-                  <span className="font-medium">{money(totals.total)}</span>.
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-
-          {perItem ? (
-            <p className="text-sm text-ink-muted">
-              {discountType === 'percent'
-                ? 'Type the percentage off on each line, below. The tax is charged on what the item is sold at.'
-                : 'Type the price each item is being sold at, below. The tax is charged on what the item is sold at.'}
-            </p>
-          ) : null}
-        </div>
-      </div>
-
       {/* Who it is for */}
       <div className="panel">
         <div className="panel-body border-b border-rule-soft">
@@ -425,37 +343,113 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
 
       {/* The lines */}
       <div className="panel">
-        <div className="panel-body border-b border-rule-soft flex flex-wrap items-start justify-between gap-4">
-          <div>
+        <div className="panel-body border-b border-rule-soft flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div className="min-w-[14rem]">
             <h2 className="panel-title">What is on it</h2>
             <p className="text-sm text-ink-muted mt-1.5">
               Type the MRP — what the customer pays, tax included — and the tax type of the product.
               The rate before the tax is worked out for you.
             </p>
           </div>
-          <button type="button" onClick={addLine} className="btn-secondary text-xs">
-            Add a line
-          </button>
+
+          {/* The discount, on the same line as the button — on each item, or
+              on the whole bill, written as a percentage or as an amount. */}
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="w-[11rem]">
+              <label className="field-label" htmlFor="discount-mode">Where it applies</label>
+              <select
+                id="discount-mode"
+                value={discountMode}
+                onChange={(e) => chooseMode(e.target.value)}
+                className="field"
+                aria-label="Where the discount applies"
+              >
+                <option value="none">No discount</option>
+                <option value="item">On each item</option>
+                <option value="invoice">On the total bill</option>
+              </select>
+            </div>
+
+            {discountMode !== 'none' ? (
+              <div className="w-[10rem]">
+                <label className="field-label" htmlFor="discount-type">How is it written</label>
+                <select
+                  id="discount-type"
+                  value={discountType}
+                  onChange={(e) => chooseType(e.target.value)}
+                  className="field"
+                  aria-label="How the discount is written"
+                >
+                  <option value="percent">As a percentage</option>
+                  <option value="value">As an amount</option>
+                </select>
+              </div>
+            ) : null}
+
+            {onTheBill ? (
+              <div className="w-[9.5rem]">
+                <label className="field-label" htmlFor="discount-value">
+                  {discountType === 'percent' ? 'Percentage off the bill' : 'Amount off the bill'}
+                </label>
+                <input
+                  id="discount-value"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={discountValue}
+                  onChange={(e) => setDiscountValue(e.target.value)}
+                  className="field tnum"
+                  placeholder={discountType === 'percent' ? '10' : '1000'}
+                  aria-label="The discount on the bill"
+                />
+              </div>
+            ) : null}
+
+            <button type="button" onClick={addLine} className="btn-secondary text-xs">
+              Add a line
+            </button>
+          </div>
         </div>
 
         <div className="panel-body">
+          {/* What the discount does, said in a line under the controls. */}
+          {onTheBill ? (
+            <p className="text-xs text-ink-muted mb-3">
+              {discountType === 'percent'
+                ? `A percentage is worked out on the before-tax amount (${money(totals.subtotal)}), and comes off the bill after the tax — so the GST is charged on the full value.`
+                : `The amount comes off the bill after the tax — so the GST is charged on the full value.`}
+              {totals.discount > 0 ? (
+                <> {' '}{money(totals.discount)} off the bill. The customer pays{' '}
+                  <span className="font-medium">{money(totals.total)}</span>.</>
+              ) : null}
+            </p>
+          ) : null}
+
+          {perItem ? (
+            <p className="text-xs text-ink-muted mb-3">
+              {discountType === 'percent'
+                ? 'Type the percentage off on each line, below. The tax is charged on what the item is sold at.'
+                : 'Type the price each item is being sold at, below. The tax is charged on what the item is sold at.'}
+            </p>
+          ) : null}
+
           <div className="overflow-x-auto -mx-6 px-6">
-            <table className={`w-full table-fixed ${perItem ? 'min-w-[1150px]' : 'min-w-[1000px]'}`}>
+            <table className="w-full table-fixed min-w-[760px]">
               <thead>
                 <tr>
                   <th className="table-head w-[3%]">#</th>
                   <th className="table-head">Description</th>
-                  <th className="table-head w-[9%]">Quantity</th>
-                  <th className="table-head w-[8%]">Unit</th>
-                  <th className="table-head w-[12%]">MRP (incl. tax)</th>
-                  <th className="table-head w-[9%]">Tax</th>
-                  <th className="table-head w-[13%]">Rate (before GST)</th>
+                  <th className="table-head w-[8%]">Quantity</th>
+                  <th className="table-head w-[9%]">Unit</th>
+                  <th className="table-head w-[11%]">MRP (incl. tax)</th>
+                  <th className="table-head w-[8%]">Tax</th>
+                  <th className="table-head w-[12%]">Rate (before GST)</th>
                   {perItem ? (
-                    <th className="table-head w-[13%]">
+                    <th className="table-head w-[12%]">
                       {discountType === 'percent' ? 'Discount %' : 'Discounted price'}
                     </th>
                   ) : null}
-                  <th className="table-head w-[10%]" />
+                  <th className="table-head w-[8%]" />
                 </tr>
               </thead>
               <tbody>
