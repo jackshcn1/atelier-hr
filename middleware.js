@@ -47,6 +47,9 @@ export async function middleware(request) {
 // /api/sync is excluded: it is the machine-to-machine Petpooja sync endpoint
 // and authenticates with its own shared secret, not a Supabase session.
 // The anchor matters — /api/sync-petpooja must stay behind the session gate.
+// Anything with a file extension in its name is a static asset and is left
+// out too — the letterhead's logo is one of them, and the document must
+// still print when the session has just expired.
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|api/sync$).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|api/sync$|.*\\..*).*)'],
 };
