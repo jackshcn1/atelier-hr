@@ -356,7 +356,7 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
               on the whole bill, written as a percentage or as an amount. */}
           <div className="flex flex-wrap items-end gap-3">
             <div className="w-[11rem]">
-              <label className="field-label" htmlFor="discount-mode">Where it applies</label>
+              <label className="field-label" htmlFor="discount-mode">Discount</label>
               <select
                 id="discount-mode"
                 value={discountMode}
@@ -404,10 +404,6 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
                 />
               </div>
             ) : null}
-
-            <button type="button" onClick={addLine} className="btn-secondary text-xs">
-              Add a line
-            </button>
           </div>
         </div>
 
@@ -555,6 +551,43 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
                   </tr>
                 ))}
               </tbody>
+
+              {/* The next line goes on here — the button sits under the last
+                  line, so a quote can be built in sequence without reaching
+                  back up to the panel's head. */}
+              <tfoot>
+                <tr>
+                  <td className="py-2.5" />
+                  <td className="py-2.5 !pl-2">
+                    <button
+                      type="button"
+                      onClick={addLine}
+                      className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-rule text-ink-muted hover:text-accent hover:border-accent transition-colors"
+                      aria-label="Add a line"
+                      title="Add a line"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        className="w-3.5 h-3.5"
+                      >
+                        <path d="M12 5v14M5 12h14" />
+                      </svg>
+                    </button>
+                  </td>
+                  <td className="py-2.5" />
+                  <td className="py-2.5" />
+                  <td className="py-2.5" />
+                  <td className="py-2.5" />
+                  <td className="py-2.5" />
+                  {perItem ? <td className="py-2.5" /> : null}
+                  <td className="py-2.5" />
+                </tr>
+              </tfoot>
             </table>
           </div>
 

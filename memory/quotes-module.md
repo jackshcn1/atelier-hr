@@ -189,13 +189,15 @@ The two are not the same thing, and the difference matters:
 - A discount bigger than the bill it comes off is **refused**, and so is a
   percentage over 100.
 
-On the form the discount sits **on the same line as "Add a line"**, under
-"What is on it" — where it applies, how it is written, and the figure as it is
-typed, so the owner sees what the customer will pay before saving. The lines
-table below it **fits inside the panel**, with no sideways scrolling — the
-columns are sized to the box rather than to a minimum width. On the document it
-is a **DISCOUNT row under the tax**, with the percentage under the Rate column
-and the amount under the Amount column.
+On the form the discount sits **under "What is on it"** — where it applies, how
+it is written, and the figure as it is typed, so the owner sees what the
+customer will pay before saving. The button that adds a line is **a small "+"
+under the last line**, so a quote can be built in sequence without reaching
+back up to the panel's head. The lines table below it **fits inside the
+panel**, with no sideways scrolling — the columns are sized to the box rather
+than to a minimum width. On the document it is a **DISCOUNT row under the tax**,
+with the percentage under the Rate column and the amount under the Amount
+column.
 
 A quote saved before the discounts were written this way carries the price on the
 line itself, and the form reads that as **a discount on the items** — so the
