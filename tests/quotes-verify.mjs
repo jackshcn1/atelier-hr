@@ -1326,6 +1326,31 @@ try {
       return true;
     });
 
+    await check('the button under the last line adds the next line', async () => {
+      await page.goto(`${APP}/quotes/new`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('[aria-label="Add a line"]', { timeout: 30000 });
+      const before = await page.locator('tbody tr').count();
+
+      await page.click('[aria-label="Add a line"]');
+      await page.waitForFunction(
+        (n) => document.querySelectorAll('table tbody tr').length === n + 1,
+        before,
+        { timeout: 30000 },
+      );
+
+      // And it sits under the last line, so a quote can be built in sequence
+      // without reaching back up to the panel's head.
+      const below = await page.evaluate(() => {
+        const rows = [...document.querySelectorAll('table tbody tr')];
+        const button = document.querySelector('[aria-label="Add a line"]');
+        const b = button.getBoundingClientRect();
+        const last = rows[rows.length - 1].getBoundingClientRect();
+        return b.top >= last.bottom - 1;
+      });
+      assert.equal(below, true, 'the add button is not under the last line');
+      return true;
+    });
+
     await check('the form suggests a company we have quoted before', async () => {
       await page.goto(`${APP}/quotes/new`, { waitUntil: 'networkidle' });
       await page.waitForSelector('#company', { timeout: 30000 });
