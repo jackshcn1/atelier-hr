@@ -9,6 +9,11 @@
  * A column that is always there is a column that asks for a discount — so a
  * quote without one does not carry it at all.
  *
+ * **Every figure lines up under the column it belongs to.** The tax is
+ * worked out on the Rate column, the CGST and SGST labels sit under the
+ * Quantity column, and the amounts sit under the Amount column — so the
+ * numbers a reader is looking at are in a straight line down the page.
+ *
  * Every number is printed the way the sheet printed it: rupees, to the paisa.
  */
 import {
@@ -48,6 +53,7 @@ export default function QuoteDocument({ quote, lines }) {
   const { taxRows } = quoteTotals(lines);
 
   const terms = String(quote.terms || '').split('\n').filter(Boolean);
+  const version = Number(quote.version) || 0;
 
   return (
     <div className="bg-white text-[#1A1613] text-[12px] leading-snug">
@@ -56,9 +62,14 @@ export default function QuoteDocument({ quote, lines }) {
         Proforma Invoice
       </h1>
 
-      {/* Seller and buyer, side by side */}
+      {/* Seller and buyer, side by side.
+
+          The seller's block starts one line lower than the buyer's, so the
+          seller's name sits on the same line as the buyer's company name —
+          the way the sheet had it. */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-4 mb-5">
         <div>
+          <p className="text-[#7A7168] mb-1">&nbsp;</p>
           <p className="font-semibold">{SELLER.name}</p>
           {SELLER.address.map((line, i) => (
             <p key={i}>{line}</p>
@@ -76,11 +87,17 @@ export default function QuoteDocument({ quote, lines }) {
       </div>
 
       {/* The number and the date */}
-      <div className="flex gap-10 mb-3">
+      <div className="flex flex-wrap gap-10 mb-3 items-baseline">
         <p><span className="text-[#7A7168]">Quote No.</span>{' '}
           <span className="font-semibold">{quote.quote_number}</span></p>
         <p><span className="text-[#7A7168]">Dated</span>{' '}
           <span>{formatQuoteDate(quote.quote_date)}</span></p>
+        {version > 0 ? (
+          <p className="text-[#7A7168]">
+            Revision {version}
+            {quote.revised_at ? ` — revised on ${formatQuoteDate(quote.revised_at)}` : ''}
+          </p>
+        ) : null}
       </div>
 
       {/* The lines */}
@@ -89,16 +106,15 @@ export default function QuoteDocument({ quote, lines }) {
           <tr className="border-y border-[#1A1613]">
             <th className="text-left font-semibold py-1.5 pr-2 w-[6%]">Sl No.</th>
             <th className="text-left font-semibold py-1.5 pr-2 w-[34%]">Description of Goods</th>
-            <th className="text-left font-semibold py-1.5 pr-2 w-[12%]">Quantity</th>
-            <th className="text-right font-semibold py-1.5 pr-2 w-[11%]">Rate</th>
+            <th className="text-right font-semibold py-1.5 pr-2 w-[12%]">Quantity</th>
+            <th className="text-right font-semibold py-1.5 pr-2 w-[14%]">Rate</th>
             {showDiscountColumn ? (
-              <th className="text-right font-semibold py-1.5 pr-2 w-[12%]">Discounted Rate</th>
+              <th className="text-right font-semibold py-1.5 pr-2 w-[14%]">Discounted Rate</th>
             ) : null}
             {showTaxColumn ? (
               <th className="text-right font-semibold py-1.5 pr-2 w-[8%]">GST</th>
             ) : null}
-            <th className="text-right font-semibold py-1.5 pr-2 w-[12%]">Rate (incl of tax)</th>
-            <th className="text-right font-semibold py-1.5 w-[13%]">Amount</th>
+            <th className="text-right font-semibold py-1.5 w-[20%]">Amount</th>
           </tr>
         </thead>
         <tbody>
@@ -106,7 +122,7 @@ export default function QuoteDocument({ quote, lines }) {
             <tr key={row.position ?? row.id} className="border-b border-[#E2DCD2]">
               <td className="py-1.5 pr-2">{row.position}</td>
               <td className="py-1.5 pr-2">{row.description}</td>
-              <td className="py-1.5 pr-2">{Number(row.quantity).toLocaleString('en-IN')} {row.unit}</td>
+              <td className="py-1.5 pr-2 text-right tnum">{Number(row.quantity).toLocaleString('en-IN')} {row.unit}</td>
               <td className="py-1.5 pr-2 text-right tnum">{amount(row.rate)}</td>
               {showDiscountColumn ? (
                 <td className="py-1.5 pr-2 text-right tnum">{amount(row.discountedRate)}</td>
@@ -114,14 +130,17 @@ export default function QuoteDocument({ quote, lines }) {
               {showTaxColumn ? (
                 <td className="py-1.5 pr-2 text-right tnum">{row.taxRate}%</td>
               ) : null}
-              <td className="py-1.5 pr-2 text-right tnum">{amount(row.rateInclTax)}</td>
               <td className="py-1.5 text-right tnum">{amount(row.amount)}</td>
             </tr>
           ))}
 
           {/* The tax, one set for each rate on the quote, and then the total.
               Each rate's CGST and SGST sit together, the way a GST invoice
-              reads them. */}
+              reads them.
+
+              **Each figure sits under the column it belongs to**: the label
+              under the Quantity column, the rate under the Rate column, and
+              the amount under the Amount column. */}
           {taxRows.flatMap(row => ([
             {
               key: `cgst-${row.rate}`,
@@ -138,32 +157,32 @@ export default function QuoteDocument({ quote, lines }) {
           ])).map(tax => (
             <tr key={tax.key}>
               <td className="py-1.5 pr-2" />
+              <td className="py-1.5 pr-2" />
               <td className="py-1.5 pr-2 text-right">{tax.label}</td>
               <td className="py-1.5 pr-2 text-right tnum">{tax.half}%</td>
               {showDiscountColumn ? <td className="py-1.5 pr-2" /> : null}
               {showTaxColumn ? <td className="py-1.5 pr-2" /> : null}
-              <td className="py-1.5 pr-2" />
               <td className="py-1.5 text-right tnum">{amount(tax.amount)}</td>
             </tr>
           ))}
           {Number(quote.round_off) !== 0 ? (
             <tr>
               <td className="py-1.5 pr-2" />
+              <td className="py-1.5 pr-2" />
               <td className="py-1.5 pr-2 text-right">ROUND-OFF</td>
               <td className="py-1.5 pr-2" />
               {showDiscountColumn ? <td className="py-1.5 pr-2" /> : null}
               {showTaxColumn ? <td className="py-1.5 pr-2" /> : null}
-              <td className="py-1.5 pr-2" />
               <td className="py-1.5 text-right tnum">{amount(quote.round_off)}</td>
             </tr>
           ) : null}
           <tr className="border-t border-[#1A1613]">
             <td className="py-2 pr-2" />
+            <td className="py-2 pr-2" />
             <td className="py-2 pr-2 text-right font-semibold">Total</td>
             <td className="py-2 pr-2" />
             {showDiscountColumn ? <td className="py-2 pr-2" /> : null}
             {showTaxColumn ? <td className="py-2 pr-2" /> : null}
-            <td className="py-2 pr-2" />
             <td className="py-2 text-right font-semibold tnum">{amount(quote.total)}</td>
           </tr>
         </tbody>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import FinanceMonthPicker, { monthFromLocation, setMonthInLocation } from '../../components/FinanceMonthPicker';
+import MonthPicker, { monthFromLocation, setMonthInLocation } from '../../components/MonthPicker';
 
 /**
  * The P&L statement, for a plain calendar month.
@@ -119,7 +119,7 @@ export default function PnLPage() {
               {period.isCurrentMonth ? `, month so far (1 – ${period.through})` : ''}
             </p>
           </div>
-          <FinanceMonthPicker month={period.key} currentMonth={period.key} onChange={(key) => load(key)} />
+          <MonthPicker month={period.key} currentMonth={period.key} onChange={(key) => load(key)} />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">

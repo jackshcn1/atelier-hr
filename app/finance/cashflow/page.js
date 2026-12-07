@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import FinanceMonthPicker, { monthFromLocation, setMonthInLocation } from '../../components/FinanceMonthPicker';
+import MonthPicker, { monthFromLocation, setMonthInLocation } from '../../components/MonthPicker';
 
 export default function CashflowPage() {
   const [transactions, setTransactions] = useState([]);
@@ -118,7 +118,7 @@ export default function CashflowPage() {
             </p>
           </div>
           {period && (
-            <FinanceMonthPicker month={period.key} currentMonth={period.key} onChange={(key) => load(key)} />
+            <MonthPicker month={period.key} currentMonth={period.key} onChange={(key) => load(key)} />
           )}
         </div>
 

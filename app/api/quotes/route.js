@@ -20,8 +20,8 @@ import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { currentActor } from '../../../lib/actor.js';
 import {
-  cleanLines, companyKey, DEFAULT_TERMS, LINE_TAX_RATES, quoteNumber, quoteScopeKey,
-  quoteShape, quoteTotals, hasDiscount,
+  cleanLines, companyKey, DEFAULT_TERMS, LINE_TAX_RATES, monthTag, quoteNumber, quoteScopeKey,
+  quoteShape, quoteTotals, hasDiscount, groupVersions,
 } from '../../../lib/quotes.js';
 
 /** The counter the serials come from: one run of numbers that never restarts. */
@@ -71,7 +71,7 @@ export async function GET(req) {
 
   const list = quotes || [];
 
-  // How many lines each quote carries — the list shows it, and it is one
+  // How many lines each version carries — the list shows it, and it is one
   // query rather than one per quote.
   let lineCounts = new Map();
   if (list.length) {
@@ -86,6 +86,20 @@ export async function GET(req) {
 
   const withCounts = list.map(q => ({ ...q, line_count: lineCounts.get(q.id) || 0 }));
 
+  // **The book shows the quotes, not the versions.** A quote that has been
+  // revised is one quote with a few versions of it, and the row carries what
+  // the latest version says — that is the quote as it stands.
+  const masters = groupVersions(withCounts).map((master) => {
+    const latest = master.versions[master.versions.length - 1] || master;
+    return {
+      ...master,
+      total: master.latest_total,
+      has_discount: latest.has_discount ?? master.has_discount,
+      line_count: latest.line_count || 0,
+      version_count: master.versions.length,
+    };
+  });
+
   // The number the next quote will carry. It is a preview, not a promise: the
   // number is taken by the database when the quote is actually saved.
   const { data: peek } = await supabase.rpc('peek_quote_serial', { p_scope_key: SCOPE });
@@ -93,7 +107,7 @@ export async function GET(req) {
   const today = new Date().toISOString().slice(0, 10);
 
   return NextResponse.json({
-    quotes: withCounts,
+    quotes: masters,
     next: {
       serial: nextSerial,
       number: quoteNumber(nextSerial, today),
@@ -190,6 +204,13 @@ export async function POST(req) {
       serial: serialNumber,
       scope_key: scopeKey,
       quote_date: quoteDate,
+      // The month and year the number carries, locked here and copied to every
+      // revision: a quote raised in December still reads `Dec26` in January.
+      number_month: monthTag(quoteDate),
+      // A quote that is not a revision of another one.
+      version: 0,
+      master_id: null,
+      status: 'active',
       company_name: companyName,
       company_key: companyKey(companyName),
       company_address: String(body?.company_address || '').trim() || null,
@@ -306,5 +327,5 @@ export async function POST(req) {
   }
 
   // The same shape the read of one quote answers in.
-  return NextResponse.json(quoteShape(quote, savedLines || []), { status: 201 });
+  return NextResponse.json({ ...quoteShape(quote, savedLines || []), versions: [quote] }, { status: 201 });
 }

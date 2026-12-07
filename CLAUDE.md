@@ -93,13 +93,19 @@ Navigation is grouped into module dropdown families + standalone links. Each mod
    - Calendar (`/calendar`) — **its own main module**: everything that is coming up, in one place. It reads three sets of dates that are already on the books — the **service schedules** on the assets, the **compliance renewals** (a licence that expires, a duty that comes round again) and the **warranties** — and it looks **90 days ahead**, the same window the reminder mail uses. The page shows four figures (Overdue / Next 30 days / Next 90 days / Service schedules), a month grid, a "Coming up" list and the table of service schedules. **Nothing is created on its own**: "Schedule the job" raises a real maintenance job against the asset, and "Mark serviced" says the work was done, so the next one is a cadence later. A routine with a job already open says so, so the same work is not raised twice. See `memory/calendar-module.md`.
 
 8. **Quotes**
-   - All Quotes (`/quotes`) — **its own main module**: the B2B proformas, with their number, the company they were for and what they came to. Four figures (quotes this month / value quoted / companies quoted / the next quote's number) and the book itself.
+   - All Quotes (`/quotes`) — **its own main module**: the B2B proformas, with their number, the company they were for and what they came to. Four figures (quotes in the period / value quoted / companies quoted / the next quote's number) and the book itself. **A filter on top** chooses what is shown: a month, the last 90 days, the last 6 months, the last 12 months, this year, all time, or a custom range of days.
    - New Quote (`/quotes/new`) — **the form, standing alone.** Type the company, the lines, the quantities and the prices; the number and the tax are worked out. **The company is suggested from the ones we have quoted before** while the name is being typed, and choosing one fills in the address and the GST number.
+   - Revise Quote (`/quotes/[id]/edit`) — **the same form again**, with the quote's details filled in. **The company name, the date and the month in the number are locked** — they say which quote it is, not what is on it. The address, the GST number, the lines, the terms and the note are editable.
    - Quote (`/quotes/[id]`) — **the document itself**, as it will print: the seller block, the buyer block, the quote number and date, the table, the tax at the bottom, the terms and the bank details. "Print / Save as PDF" prints it; "Email it" opens the mail client with the number and the total filled in.
    - **The number is `PI/ATL-053/Dec26`** — the prefix, the serial, and the month and year the quote was raised. The serial **does not restart** with the month, and it is **taken by the database**, not by the page, so two people saving at the same moment cannot end up with the same number. A number is never used twice.
+   - **The month in the number is locked at creation.** A quote raised in December 2026 and revised in January 2027 still reads `PI/ATL-054-3/Dec26`.
+   - **An edit makes a new version.** The master keeps its number (`version 0`); a revision takes the number after the serial — `PI/ATL-054-1/Dec26`. Only the master takes a number from the counter. **The book lists the masters**, and clicking a number opens its versions; the row and the figures carry the **latest version's total**, never the sum of the versions.
+   - **A quote can be cancelled.** It **stays on the book** with its status showing, it is **left out of the figures**, and it can be brought back if it was cancelled by mistake.
    - **The prices are tax-inclusive**, the way an MRP is: the quote derives the rate before the tax and adds the GST back at the bottom, so **the total is exactly what was quoted**.
    - **The tax type is per line, not per quote.** The form asks for **the MRP and the tax type** (5%, 12% or 18%) and works out the **Rate (before GST)**, which cannot be typed into — the owner knows a product's price as an MRP and the tax type of the product. A quote can carry **two rates** (the bakery at 5%, the canned juice at 12%), so the tax at the bottom is worked out on each rate's own subtotal and breaks out as one CGST and one SGST per rate. The **GST column appears only when the quote carries more than one rate**.
-   - **The "Discounted Rate" column appears only when the quote has a discount** — a column that is always there is a column that asks for a discount. When it is there, a line without a discount of its own shows its normal rate in it.
+   - **The "Discounted Rate" column appears only when the quote has a discount** — a column that is always there is a column that asks for a discount. When it is there, a line without a discount of its own shows its normal rate in it. The **"Rate (incl of tax)" column is not printed at all**.
+   - **Every figure on the document lines up under its column**: the CGST, SGST and Total labels under the Quantity column, the tax rate under the Rate column, and the amounts under the Amount column. The seller's block starts one line lower than the buyer's, so the two company names sit on the same line.
+   - **The browser's headers and footers are off when printing** — `@page { margin: 0 }` in the quote page's print stylesheet, so Chrome greys the option out rather than printing the URL and the date into the customer's PDF.
    - Only an administrator, or somebody holding the `manage_quotes` permission, may work with the quote book — it carries our prices and a customer's GST number. See `memory/quotes-module.md`.
 
 9. **Standalone Links**
@@ -136,14 +142,18 @@ Navigation is grouped into module dropdown families + standalone links. Each mod
 - `lambda/template.yaml` - The function, its role and its two clocks, as CloudFormation
 - `scripts/setup-aws-lambda.sh` - Installs the Lambda job in one command: the bundle, the bucket, the four secrets as SecureStrings, the function and the clocks
 - `lib/calendar.js` - The calendar's planning, kept apart from the pages and the routes: the cadences, which dates are due, the figures, and the month grid. Pure, so it can be read without a database
-- `lib/quotes.js` - The proforma's rules, kept apart from the pages and the routes: the number, the tax split, the line arithmetic, the totals, whether the Discounted Rate column appears, and the checking of the lines. Pure, so it can be read without a database
-- `app/api/quotes/route.js` - The quote book's one way in: the list, and raising a quote — the number is taken by the database, so two people saving at the same time cannot collide
-- `app/api/quotes/[id]/route.js` - One quote, and taking it off the book
+- `lib/quotes.js` - The proforma's rules, kept apart from the pages and the routes: the number, the locked month, the revision number, the tax split, the line arithmetic, the totals, whether the Discounted Rate column appears, the versions of a quote and the period the book is looked at over. Pure, so it can be read without a database
+- `app/api/quotes/route.js` - The quote book's one way in: the list (the masters, each with its versions), and raising a quote — the number is taken by the database, so two people saving at the same time cannot collide
+- `app/api/quotes/[id]/route.js` - One quote with its versions, cancelling it, and taking it off the book
+- `app/api/quotes/[id]/version/route.js` - A **new version** of a quote: the revision number after the serial, the master's month and date and company name carried over
 - `app/api/quotes/companies/route.js` - The companies we have quoted before, for the form's suggestions
-- `app/components/QuoteDocument.js` - The document itself, as it prints: the seller and buyer blocks, the table with its dynamic column, the tax, the terms and the bank details
-- `app/quotes/page.js` - The quote book: the figures and the list
-- `app/quotes/new/page.js` - The quote form: the company with its suggestions, the lines, the live totals, and what the quote will look like when it prints
-- `app/quotes/[id]/page.js` - One quote, with "Print / Save as PDF" and "Email it"
+- `app/components/QuoteDocument.js` - The document itself, as it prints: the seller and buyer blocks, the table with its dynamic column, the tax under its own column, the terms and the bank details
+- `app/components/QuoteForm.js` - The quote form, **one form for a new quote and for a revision of one** — the company name and the date are locked on a revision
+- `app/components/MonthPicker.js` - The month picker, shared with the finance pages
+- `app/quotes/page.js` - The quote book: the period filter, the figures, and the list whose numbers open the versions
+- `app/quotes/new/page.js` - The quote form on its own page
+- `app/quotes/[id]/edit/page.js` - The same form again, for a revision
+- `app/quotes/[id]/page.js` - One quote, with "Print / Save as PDF" and "Email it", the versions of it, and cancelling it
 - `app/calendar/page.js` - The Calendar page: the four figures, the month grid, the "Coming up" list with "Schedule the job" and "Mark serviced", and the table of service schedules
 - `app/api/calendar/route.js` - The calendar's reading, under the signed-in person's own rules; marks the routines that already have a job open
 - `app/my-variable-pay/page.js` - Individual variable pay scorecard and manager employee selector
@@ -203,6 +213,12 @@ Navigation is grouped into module dropdown families + standalone links. Each mod
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — Public anon key (JWT starting with `eyJ...`)
 - `SUPABASE_SERVICE_ROLE_KEY` — Protected server-side secret key (used strictly in backend routes and local sync scripts)
 - `GOOGLE_PLACES_API_KEY` — Google's Places API key, in `.env.local` only. It reads the rating our Google Maps listing publishes — nothing else. It belongs to the **`atelier-hr-drive`** project, which holds nothing sensitive.
+
+**Last Updated**: 2026-12-08 — Completed:
+- **A quote can be revised, and it can be cancelled.** The owner asked for six refinements to the quote module, and this is the first of them.
+  **An edit is a new version.** The master keeps the number it was raised with (`PI/ATL-054/Dec26`); a revision takes the number after the serial — `PI/ATL-054-1/Dec26`. Only the master takes a number from the counter, so a number is never handed out twice. **The month in the number is locked at creation**: a quote raised in December 2026 and revised in January 2027 still reads `PI/ATL-054-3/Dec26`. **The company name, the date and the month are locked on a revision** — they say which quote it is, not what is on it — while the address, the GST number, the lines, the terms and the note stay editable. **The book lists the masters only**, and clicking a number opens the versions underneath; the row and the figures carry the **latest version's total**, never the sum of the versions.
+  **A quote can be cancelled.** It stays on the book with its status showing, it is left out of the figures, it cannot be revised until it is brought back, and it can be brought back — a quote that has been sent to a customer must never vanish.
+  Migration: `supabase/migrations/20261208090000_add_quote_versions.sql` (`quotes.version`, `quotes.master_id`, `quotes.status`, `quotes.number_month`, `quotes.revised_at`, `quotes.revised_by`, and `next_quote_version()`).
 
 **Last Updated**: 2026-12-07 — Completed:
 - **The B2B Proforma Quote Is Now Raised In The App**: the owner used to prepare every quote by hand in a Google Sheet, export it to a PDF and email it — *"right now, they reach out to me, and I prepare the quote in google sheets, export it as a pdf and send it over to them"*. The team now raises it themselves.

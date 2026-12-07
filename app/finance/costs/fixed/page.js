@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import FinanceMonthPicker, { monthFromLocation, setMonthInLocation } from '../../../components/FinanceMonthPicker';
+import MonthPicker, { monthFromLocation, setMonthInLocation } from '../../../components/MonthPicker';
 
 // The standing costs — the checklist of what the restaurant expects to pay
 // every month.
@@ -134,7 +134,7 @@ export default function FixedCostsPage() {
                 <span className="text-[#8b6f4e]"> · month so far (1 – {period.through})</span>
               )}
             </p>
-            <FinanceMonthPicker month={period.key} currentMonth={period.key} onChange={(key) => load(key)} />
+            <MonthPicker month={period.key} currentMonth={period.key} onChange={(key) => load(key)} />
           </div>
         )}
 

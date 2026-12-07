@@ -1,15 +1,27 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, Fragment } from 'react';
 import Link from 'next/link';
 import { createClient } from '../../lib/supabaseClient';
-import { money } from '../../lib/quotes.js';
+import {
+  money, quoteFigures, QUOTE_PERIODS, periodBounds, dateInPeriod,
+} from '../../lib/quotes.js';
+import { todayInIST } from '../../lib/financePeriod.js';
+import MonthPicker from '../components/MonthPicker.js';
 
 // The quote book.
 //
 // Every proforma raised for B2B sales, with its number, the company it was
 // for and what it came to. The next quote's number is shown at the top,
 // because the number is what a customer asks about first.
+//
+// **Only the quotes are on the book.** A quote that has been edited is one
+// quote with a few versions of it: the row carries the master's number, and
+// clicking it opens the versions underneath.
+//
+// **The figures are the latest version's total** — a quote revised twice has
+// not been sold twice, so adding its versions up would count the same money
+// twice.
 
 function prettyDate(iso) {
   if (!iso) return '';
@@ -18,15 +30,19 @@ function prettyDate(iso) {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-function monthName(month) {
-  return ['January','February','March','April','May','June','July','August','September','October','November','December'][month - 1];
-}
-
 export default function QuotesPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [open, setOpen] = useState({});
+
+  // **The period being looked at.** The month is the plain one, and the quick
+  // options are the ones an owner actually asks for.
+  const [mode, setMode] = useState('month');
+  const [month, setMonth] = useState(() => todayInIST().slice(0, 7));
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -49,24 +65,41 @@ export default function QuotesPage() {
   useEffect(() => { load(); }, [load]);
 
   const quotes = data?.quotes || [];
-  const now = new Date();
-  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const thisMonth = todayInIST().slice(0, 7);
 
-  const figures = useMemo(() => {
-    const inMonth = quotes.filter(q => String(q.quote_date || '').startsWith(thisMonth));
-    const value = inMonth.reduce((sum, q) => sum + (Number(q.total) || 0), 0);
-    const companies = new Set(inMonth.map(q => q.company_key || q.company_name)).size;
-    return { count: inMonth.length, value, companies };
-  }, [quotes, thisMonth]);
+  /** The window the period covers, and the words that name it. */
+  const window = useMemo(
+    () => periodBounds(mode, { month, from, to, today: todayInIST() }),
+    [mode, month, from, to],
+  );
 
-  const filtered = useMemo(() => {
+  const filtered = useMemo(
+    () => quotes.filter(q => dateInPeriod(q.quote_date, window)),
+    [quotes, window],
+  );
+
+  const figures = useMemo(() => quoteFigures(filtered), [filtered]);
+
+  const searched = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return quotes;
-    return quotes.filter(q =>
+    if (!term) return filtered;
+    return filtered.filter(q =>
       String(q.quote_number || '').toLowerCase().includes(term)
       || String(q.company_name || '').toLowerCase().includes(term),
     );
-  }, [quotes, search]);
+  }, [filtered, search]);
+
+  // The months worth offering: every month a quote was raised in.
+  const availableMonths = useMemo(() => {
+    const set = new Set();
+    for (const quote of quotes) {
+      const key = String(quote.quote_date || '').slice(0, 7);
+      if (key) set.add(key);
+    }
+    return [...set].sort().reverse();
+  }, [quotes]);
+
+  const toggle = (id) => setOpen(prev => ({ ...prev, [id]: !prev[id] }));
 
   return (
     <main className="min-h-screen bg-page text-ink">
@@ -98,18 +131,84 @@ export default function QuotesPage() {
           <div className="note">Reading the quote book…</div>
         ) : (
           <>
-            {/* The figures for this month, and the number the next quote carries. */}
+            {/* What is being looked at: a month, or a range of days. */}
+            <div className="panel mb-10">
+              <div className="panel-body flex flex-wrap items-end justify-between gap-6">
+                <div>
+                  <h2 className="panel-title">What to show</h2>
+                  <p className="text-sm text-ink-muted mt-1.5">
+                    A month, a stretch of days, or a range you choose.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-end gap-3">
+                  <div>
+                    <label className="field-label" htmlFor="period">Period</label>
+                    <select
+                      id="period"
+                      value={mode}
+                      onChange={(e) => setMode(e.target.value)}
+                      className="field w-auto min-w-[10rem] text-sm py-1.5 px-2.5"
+                      aria-label="Which quotes to show"
+                    >
+                      {QUOTE_PERIODS.map(period => (
+                        <option key={period.value} value={period.value}>{period.label}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* The month, when a month is what is being looked at. */}
+                  {mode === 'month' ? (
+                    <MonthPicker
+                      month={month}
+                      currentMonth={thisMonth}
+                      onChange={setMonth}
+                      available={availableMonths}
+                    />
+                  ) : null}
+
+                  {/* The range, when the range is the owner's own. */}
+                  {mode === 'custom' ? (
+                    <>
+                      <div>
+                        <label className="field-label" htmlFor="from">From</label>
+                        <input
+                          id="from"
+                          type="date"
+                          className="field w-[9.5rem]"
+                          value={from}
+                          max={to || undefined}
+                          onChange={(e) => setFrom(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label className="field-label" htmlFor="to">To</label>
+                        <input
+                          id="to"
+                          type="date"
+                          className="field w-[9.5rem]"
+                          value={to}
+                          min={from || undefined}
+                          onChange={(e) => setTo(e.target.value)}
+                        />
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+
+            {/* The figures for the period, and the number the next quote carries. */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
               <div className="panel panel-body figure-tile">
                 <div className="figure">{figures.count}</div>
                 <div className="figure-label">
-                  Quotes in {monthName(now.getMonth() + 1)}
+                  Quotes {window.phrase}
                 </div>
               </div>
               <div className="panel panel-body figure-tile">
                 <div className="figure">{money(figures.value)}</div>
                 <div className="figure-label">
-                  Quoted in {monthName(now.getMonth() + 1)}
+                  Quoted {window.phrase}
                 </div>
               </div>
               <div className="panel panel-body figure-tile">
@@ -140,12 +239,14 @@ export default function QuotesPage() {
                 />
               </div>
 
-              {filtered.length === 0 ? (
+              {searched.length === 0 ? (
                 <div className="panel-body">
                   <p className="note">
                     {quotes.length === 0
                       ? 'No quotes yet. Raise the first one and it will be here, with its number.'
-                      : 'No quote matches that search.'}
+                      : filtered.length === 0
+                        ? `No quotes ${window.phrase}. Choose another period, or “All time”.`
+                        : 'No quote matches that search.'}
                   </p>
                 </div>
               ) : (
@@ -158,28 +259,74 @@ export default function QuotesPage() {
                         <th className="table-head">Company</th>
                         <th className="table-head">Lines</th>
                         <th className="table-head">Discount</th>
+                        <th className="table-head">Status</th>
                         <th className="table-head text-right">Total</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {filtered.map(q => (
-                        <tr key={q.id} className="hover:bg-page/60">
-                          <td className="table-cell">
-                            <Link href={`/quotes/${q.id}`} className="font-medium text-accent hover:underline">
-                              {q.quote_number}
-                            </Link>
-                          </td>
-                          <td className="table-cell text-ink-muted">{prettyDate(q.quote_date)}</td>
-                          <td className="table-cell">{q.company_name}</td>
-                          <td className="table-cell text-ink-muted">{q.line_count}</td>
-                          <td className="table-cell">
-                            {q.has_discount
-                              ? <span className="pill-warn">Discounted</span>
-                              : <span className="pill-quiet">List price</span>}
-                          </td>
-                          <td className="table-cell text-right tnum font-medium">{money(q.total)}</td>
-                        </tr>
-                      ))}
+                      {searched.map(q => {
+                        const expanded = Boolean(open[q.id]);
+                        return (
+                          <Fragment key={q.id}>
+                            <tr className="hover:bg-page/60">
+                              <td className="table-cell">
+                                {/* The number opens the versions of the quote. */}
+                                <button
+                                  type="button"
+                                  onClick={() => toggle(q.id)}
+                                  aria-expanded={expanded}
+                                  className="font-medium text-accent hover:underline text-left"
+                                >
+                                  <span aria-hidden="true" className="inline-block w-3">{expanded ? '▾' : '▸'}</span>
+                                  {q.quote_number}
+                                </button>
+                              </td>
+                              <td className="table-cell text-ink-muted">{prettyDate(q.quote_date)}</td>
+                              <td className="table-cell">{q.company_name}</td>
+                              <td className="table-cell text-ink-muted">{q.line_count}</td>
+                              <td className="table-cell">
+                                {q.has_discount
+                                  ? <span className="pill-warn">Discounted</span>
+                                  : <span className="pill-quiet">List price</span>}
+                              </td>
+                              <td className="table-cell">
+                                {q.status === 'cancelled'
+                                  ? <span className="pill-bad">Cancelled</span>
+                                  : <span className="pill-good">Active</span>}
+                              </td>
+                              <td className="table-cell text-right tnum font-medium">{money(q.total)}</td>
+                            </tr>
+
+                            {/* The versions, when the number is opened. */}
+                            {expanded ? [...q.versions].reverse().map(v => (
+                              <tr key={v.id} className="bg-page/50">
+                                <td className="table-cell pl-8">
+                                  <Link href={`/quotes/${v.id}`} className="font-medium text-accent hover:underline">
+                                    {v.quote_number}
+                                  </Link>
+                                  {v.id === q.latest_id ? <span className="pill-quiet ml-2">Latest</span> : null}
+                                </td>
+                                <td className="table-cell text-ink-muted">{prettyDate(v.quote_date)}</td>
+                                <td className="table-cell text-ink-muted">
+                                  {Number(v.version) === 0 ? 'The quote itself' : `Revision ${v.version}`}
+                                </td>
+                                <td className="table-cell text-ink-muted">{v.line_count ?? ''}</td>
+                                <td className="table-cell">
+                                  {v.has_discount
+                                    ? <span className="pill-warn">Discounted</span>
+                                    : <span className="pill-quiet">List price</span>}
+                                </td>
+                                <td className="table-cell">
+                                  {v.status === 'cancelled'
+                                    ? <span className="pill-bad">Cancelled</span>
+                                    : <span className="pill-good">Active</span>}
+                                </td>
+                                <td className="table-cell text-right tnum">{money(v.total)}</td>
+                              </tr>
+                            )) : null}
+                          </Fragment>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

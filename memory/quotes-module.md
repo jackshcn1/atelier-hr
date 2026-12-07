@@ -25,6 +25,78 @@ was raised.
 - The number the next quote will carry is **offered before anything is saved**
   (`peek_quote_serial()`), as a preview — the number itself is taken on save.
 
+### The month is locked at creation
+
+`Dec26` says **the month and year the quote was raised in**, and it never moves.
+It is written into `quotes.number_month` when the quote is raised, and every
+revision copies it.
+
+So a quote raised in December 2026 and revised in January 2027 still reads
+`PI/ATL-054-3/Dec26` — not `Jan27`. The month belongs to the quote, not to the
+day it was last touched.
+
+`monthTag(date)` in `lib/quotes.js` writes it (`Dec26`, not `DEC26`), and the
+migration's backfill writes it the same way, so the two can never disagree.
+
+## A quote can be revised
+
+**An edit is a new version.** The quote itself does not change: it gains a
+revision.
+
+- The master is `version 0`, and it keeps the number it was raised with.
+- A revision is `version 1`, `2`, ... and takes the number after the serial:
+  `PI/ATL-054-1/Dec26`. **Only the master takes a number from the counter** — a
+  revision reuses its master's serial, so a number is never handed out twice.
+- The version number is taken by the database too (`next_quote_version()`), so
+  two people revising at the same moment cannot end up with the same number.
+- **Three things are locked on a revision**, because they say *which* quote it
+  is and not what is on it: the **company name**, the **date**, and the **month
+  in the number**. The address, the GST number, the lines, the terms and the
+  note are all editable.
+- **The book shows the quotes, not the versions.** A row carries the master's
+  number, and clicking it opens the versions underneath it — newest first, with
+  the latest one marked.
+- **The figures are the latest version's total.** A quote revised twice has not
+  been sold twice, so adding its versions up would count the same money twice.
+
+## A quote can be cancelled
+
+A quote entered in error can be cancelled. **It stays on the book** with its
+status showing — a quote that has been sent to a customer must never vanish.
+
+- `quotes.status` is `active` or `cancelled`.
+- **Cancelling a quote cancels every version of it.**
+- **A cancelled quote is left out of the figures** — that is the point of
+  cancelling it — but it is still listed in the book, marked cancelled.
+- A cancelled quote cannot be revised until it is brought back.
+- It can be **brought back**, because a quote cancelled by mistake is exactly
+  the sort of error this is for.
+
+## What is being looked at
+
+The book opens on **the current month**, and a filter on top changes it:
+
+| Period | What it shows |
+|---|---|
+| A month | The calendar month, with the arrows to move between them |
+| Last 90 days | The last 90 days, to today |
+| Last 6 months | The last six months, to today |
+| Last 12 months | The last twelve months, to today |
+| This year | January to today |
+| All time | Everything on the book |
+| Custom range | From and To, any dates you choose |
+
+The figures say which period they are about — "Quotes in December 2026",
+"Quoted in the last 90 days", "Quotes on the book".
+
+**A quote is in the period of the month it was raised in** — the master’s own
+date. A revision does not move its quote into another month, because the month
+in its number does not move either.
+
+`periodBounds(mode, options)` and `dateInPeriod(date, window)` in
+`lib/quotes.js` do the arithmetic, so the book and the figures cannot disagree.
+
+
 ## The prices
 
 **The prices are tax-inclusive, the way an MRP is** — what the customer pays
@@ -105,8 +177,9 @@ is being typed, and choosing one fills in the address and the GST number.
 - `quote_counters` — the serial. **Written only by the functions**, never by the
   page.
 
-The migrations are `supabase/migrations/20261207120000_add_proforma_quotes.sql`
-and `supabase/migrations/20261207150000_add_line_tax_rates.sql`.
+The migrations are `supabase/migrations/20261207120000_add_proforma_quotes.sql`,
+`supabase/migrations/20261207150000_add_line_tax_rates.sql` and
+`supabase/migrations/20261208090000_add_quote_versions.sql`.
 
 **Who may work with the quote book:** an administrator, or somebody holding the
 `manage_quotes` permission. A quote carries our prices and a customer's GST
@@ -120,6 +193,28 @@ and the navigation taken out. "Print / Save as PDF" opens the browser's print
 dialog, and "Save as PDF" is the destination — the same pattern the onboarding
 packet already uses, so no library was added and it costs nothing.
 
+**The browser's own headers and footers are off.** Chrome prints the page's URL
+and the date in the margin unless it is told otherwise, and that has no
+business on a quote a customer is meant to read. The page's print stylesheet
+carries `@page { margin: 0 }` — with no margin, Chrome has nowhere to put a
+header and greys the "Headers and footers" option out in the print dialog. The
+sheet keeps its own margin in millimetres, because the page has none.
+
+### How the document is laid out
+
+- **The "Rate (incl of tax)" column is not printed** — not on a discounted
+  quote and not on a plain one. The Amount column is the pre-tax figure and the
+  tax rows below reconcile it to the total.
+- **Every figure lines up under the column it belongs to**: the CGST and SGST
+  labels under the **Quantity** column, the rate (2.5%, 6%) under the **Rate**
+  column, and the amounts under the **Amount** column. The quantities are
+  right-aligned too, so the labels sit under the quantities.
+- **The seller's block starts one line lower than the buyer's**, so
+  "ATELIER NEXT PLATE INNOVATIONS LLP" sits on the same line as the buyer's
+  company name — the way the owner's own sheet had it.
+- A revision prints its own number and says **"Revision 1"**, with the date it
+  was revised.
+
 "Email it" opens the mail client with the quote number and the total filled in;
 the PDF is attached by hand, exactly as it is today.
 
@@ -129,6 +224,8 @@ the PDF is attached by hand, exactly as it is today.
 the routes, so every reader says the same thing about the same quote:
 
 - `quoteNumber(serial, date)` — the number
+- `monthTag(date)` — the month and year the number carries (`Dec26`)
+- `revisionNumber(serial, version, tag)` — the number a revision carries
 - `quoteScopeKey(date, scope)` — which counter a quote takes its serial from
 - `splitTax(rate)`, `taxDivisor(rate)` — the tax, in half
 - `lineTaxRate(line, fallback)` — the rate a line is charged at
@@ -139,6 +236,11 @@ the routes, so every reader says the same thing about the same quote:
 - `quoteTotals(lines)` — the breakdown and the total, **one set of tax rows per
   rate**
 - `cleanLines(lines)` — the lines, checked
+- `groupVersions(quotes)` — the quotes with their versions, and which is the
+  latest one
+- `quoteFigures(masters)` — the figures, off the latest version, with the
+  cancelled ones left out
+- `periodBounds(mode, options)`, `dateInPeriod(date, window)` — the period
 - `companyKey(name)`, `addressLines(address)`, `money(value)`, `round2(value)`
 - `SELLER`, `BANK`, `DEFAULT_TERMS`, `LINE_TAX_RATES`, `DEFAULT_TAX_RATE` —
   our own details, the terms the owner already put on his sheet, and the rates
@@ -146,6 +248,10 @@ the routes, so every reader says the same thing about the same quote:
 
 `app/components/QuoteDocument.js` is the document itself, and both the quote
 page and the printer use it.
+
+`app/components/QuoteForm.js` is the form — **one form for both a new quote
+and a revision of one**, so the two can never drift apart. The month picker is
+`app/components/MonthPicker.js`, shared with the finance pages.
 
 ## There is deliberately no product catalogue
 
@@ -161,4 +267,6 @@ the form suggests.
 
 `npm run test:quotes` — the rules (no database) and the real books (the
 routes, a real signed-in session, a real browser), cleaning up after itself,
-including the serial counter it moved.
+including the serial counter it moved. It covers the revision, the locked
+month, the cancellation, the period filter, the document's alignment and the
+print rule.

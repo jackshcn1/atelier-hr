@@ -2,12 +2,12 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import FinanceMonthPicker, {
+import MonthPicker, {
   monthFromLocation,
   setMonthInLocation,
   rangeFromLocation,
   setRangeInLocation,
-} from './FinanceMonthPicker';
+} from './MonthPicker';
 import { monthLabel } from '../../lib/financePeriod.js';
 
 /**
@@ -341,7 +341,7 @@ export default function FinanceDashboard() {
               : 'Calendar month, refreshed on the 1st. The 20–19 pay cycle still drives salary and variable pay.'}
           </p>
         </div>
-        <FinanceMonthPicker
+        <MonthPicker
           month={period.key}
           currentMonth={period.key}
           available={data.availableMonths || []}

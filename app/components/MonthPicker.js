@@ -3,7 +3,7 @@
 import { monthLabel, previousMonthKey, nextMonthKey } from '../../lib/financePeriod.js';
 
 /**
- * FinanceMonthPicker — moves the finance pages between calendar months.
+ * MonthPicker — moves a page between calendar months.
  *
  * The finance dashboards and the P&L report on the plain calendar month, and
  * the month rolls over on the 1st by itself. This lets an earlier month be
@@ -49,7 +49,7 @@ export function setRangeInLocation(count) {
   window.history.replaceState({}, '', url);
 }
 
-export default function FinanceMonthPicker({
+export default function MonthPicker({
   month,
   currentMonth,
   onChange,

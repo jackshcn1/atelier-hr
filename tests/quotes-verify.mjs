@@ -31,13 +31,19 @@ import {
   SELLER,
   cleanLines,
   companyKey,
+  dateInPeriod,
+  groupVersions,
   hasDiscount,
   lineAmounts,
   money,
+  monthTag,
+  periodBounds,
+  quoteFigures,
   quoteNumber,
   quoteRows,
   quoteScopeKey,
   quoteTotals,
+  revisionNumber,
   splitTax,
 } from '../lib/quotes.js';
 
@@ -109,6 +115,75 @@ await check('the number is the prefix, the serial and the month it was raised', 
 await check('the serial does not restart with the month', () => {
   assert.equal(quoteScopeKey('2026-12-07', 'all'), 'all');
   assert.equal(quoteScopeKey('2026-11-03', 'all'), 'all');
+});
+
+await check('the month in the number is the month the quote was raised in', () => {
+  assert.equal(monthTag('2026-12-07'), 'Dec26');
+  assert.equal(monthTag('2027-01-05'), 'Jan27');
+});
+
+await check('a revision takes the number after the serial, and keeps the month', () => {
+  assert.equal(revisionNumber(54, 1, 'Dec26'), 'PI/ATL-054-1/Dec26');
+  assert.equal(revisionNumber(54, 3, 'Dec26'), 'PI/ATL-054-3/Dec26');
+  // A quote raised in December and revised in January still reads Dec26.
+  assert.equal(revisionNumber(54, 1, monthTag('2026-12-07')), 'PI/ATL-054-1/Dec26');
+});
+
+await check('the book shows the quotes, not the versions of them', () => {
+  const grouped = groupVersions([
+    { id: 'm', master_id: null, version: 0, total: 100, quote_date: '2026-12-07' },
+    { id: 'v1', master_id: 'm', version: 1, total: 120, quote_date: '2026-12-08' },
+    { id: 'v2', master_id: 'm', version: 2, total: 130, quote_date: '2026-12-09' },
+    { id: 'other', master_id: null, version: 0, total: 50, quote_date: '2026-11-01' },
+  ]);
+  assert.equal(grouped.length, 2, 'the versions were counted as quotes of their own');
+  const master = grouped.find(g => g.id === 'm');
+  assert.equal(master.versions.length, 3);
+  assert.equal(master.latest_version, 2);
+  assert.equal(master.latest_total, 130, 'the latest version is not the one that counts');
+});
+
+await check('the figures are the latest version, and a cancelled quote is left out', () => {
+  const grouped = groupVersions([
+    { id: 'm', master_id: null, version: 0, total: 100, quote_date: '2026-12-07', company_name: 'One Ltd' },
+    { id: 'v1', master_id: 'm', version: 1, total: 130, quote_date: '2026-12-08', company_name: 'One Ltd' },
+    { id: 'other', master_id: null, version: 0, total: 50, quote_date: '2026-11-01', company_name: 'Two Ltd' },
+  ]);
+  const figures = quoteFigures(grouped);
+  assert.equal(figures.count, 2);
+  // 130 and 50 — not 100 + 130 + 50. The same money is not counted twice.
+  assert.equal(figures.value, 180);
+  assert.equal(figures.companies, 2);
+
+  const cancelled = groupVersions([
+    { id: 'c', master_id: null, version: 0, total: 999, status: 'cancelled', quote_date: '2026-12-07' },
+  ]);
+  assert.equal(quoteFigures(cancelled).count, 0, 'a cancelled quote was counted');
+  assert.equal(quoteFigures(cancelled).value, 0);
+});
+
+await check('the period the book is looked at over', () => {
+  const month = periodBounds('month', { month: '2026-12', today: '2026-12-07' });
+  assert.equal(month.start, '2026-12-01');
+  assert.equal(month.end, '2026-12-31');
+  assert.ok(dateInPeriod('2026-12-07', month));
+  assert.ok(!dateInPeriod('2026-11-30', month));
+
+  const ninety = periodBounds('90', { today: '2026-12-07' });
+  assert.equal(ninety.start, '2026-09-09');
+  assert.equal(ninety.end, '2026-12-07');
+  assert.ok(dateInPeriod('2026-09-09', ninety));
+  assert.ok(!dateInPeriod('2026-09-08', ninety));
+
+  const all = periodBounds('all', { today: '2026-12-07' });
+  assert.equal(all.start, '');
+  assert.ok(dateInPeriod('2019-01-01', all), 'the whole book does not include the whole book');
+
+  const custom = periodBounds('custom', { from: '2026-11-01', to: '2026-11-30' });
+  assert.equal(custom.start, '2026-11-01');
+  assert.equal(custom.end, '2026-11-30');
+  assert.ok(dateInPeriod('2026-11-15', custom));
+  assert.ok(!dateInPeriod('2026-12-01', custom));
 });
 
 await check('the rate is the price before the tax, the way the sheet worked it', () => {
@@ -429,8 +504,8 @@ try {
     const res = await fetch(`${APP}/api/quotes/${testQuoteId}`, { headers: authHeaders });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error || 'the quote could not be read');
-    assert.deepEqual(Object.keys(body).sort(), ['lines', 'quote']);
-    assert.deepEqual(Object.keys(postBody).sort(), ['lines', 'quote']);
+    assert.deepEqual(Object.keys(body).sort(), ['lines', 'quote', 'versions']);
+    assert.deepEqual(Object.keys(postBody).sort(), ['lines', 'quote', 'versions']);
     assert.equal(body.quote.quote_number, postBody.quote.quote_number);
     assert.equal(body.lines.length, postBody.lines.length);
     // The numbers come back as numbers, not as text.
@@ -550,6 +625,124 @@ try {
     return true;
   });
 
+  // ---- an edit is a new version ---------------------------------------------
+  const REVISION_ONE = QUOTE_BODY.lines.map(line => ({ ...line, mrp: line.mrp + 5 }));
+  const REVISION_TWO = QUOTE_BODY.lines.map(line => ({ ...line, mrp: line.mrp + 10 }));
+
+  await check('an edit makes a new version, with the number after the serial', async () => {
+    const { data: master } = await service
+      .from('quotes').select('*').eq('id', testQuoteId).maybeSingle();
+    const res = await fetch(`${APP}/api/quotes/${testQuoteId}/version`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({
+        // The company name is sent, and must be ignored — it is not editable.
+        company_name: 'A Name That Must Not Stick',
+        company_address: '99 Revision Street',
+        company_gst: '32BBBBB1111B1Z6',
+        lines: REVISION_ONE,
+        terms: DEFAULT_TERMS,
+        notes: 'Revised by the quotes test run',
+      }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'the revision was refused');
+
+    assert.equal(body.quote.quote_number, revisionNumber(master.serial, 1, master.number_month));
+    assert.equal(body.quote.number_month, master.number_month, 'the month moved on the revision');
+    assert.equal(body.quote.master_id, master.id);
+    assert.equal(body.quote.version, 1);
+    assert.equal(body.quote.quote_date, master.quote_date, 'the date moved on the revision');
+    assert.equal(body.quote.company_name, master.company_name, 'the company name was changed');
+    // The address and the GST number are editable.
+    assert.equal(body.quote.company_address, '99 Revision Street');
+    assert.equal(body.quote.company_gst, '32BBBBB1111B1Z6');
+    // 30, 20, 45 and 25 — twelve thousand.
+    assert.equal(body.quote.total, 12000);
+    return true;
+  });
+
+  await check('a second edit is the version after that, and keeps the month', async () => {
+    const { data: master } = await service
+      .from('quotes').select('*').eq('id', testQuoteId).maybeSingle();
+    const res = await fetch(`${APP}/api/quotes/${testQuoteId}/version`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({ lines: REVISION_TWO, notes: 'Revised twice' }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'the revision was refused');
+    assert.equal(body.quote.version, 2);
+    assert.equal(body.quote.quote_number, revisionNumber(master.serial, 2, master.number_month));
+    assert.equal(body.quote.notes, 'Revised twice');
+    return true;
+  });
+
+  await check('the book shows the quote once, with its versions under it', async () => {
+    const res = await fetch(`${APP}/api/quotes`, { headers: authHeaders });
+    const body = await res.json().catch(() => ({}));
+    const rows = (body.quotes || []).filter(q => q.id === testQuoteId);
+    assert.equal(rows.length, 1, 'the quote is on the book more than once');
+    assert.equal(rows[0].versions.length, 3, 'the versions are not all on the book');
+    assert.equal(rows[0].latest_total, 14000);
+
+    // **The figure is the latest version's total** — not the sum of the
+    // versions, which would count the same money three times over.
+    const figures = quoteFigures(rows);
+    assert.equal(figures.count, 1);
+    assert.equal(figures.value, 14000, 'the figures are not the latest version');
+    return true;
+  });
+
+  // ---- cancelling ------------------------------------------------------------
+  await check('a cancelled quote stays on the book, and is left out of the figures', async () => {
+    const res = await fetch(`${APP}/api/quotes/${testQuoteId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({ status: 'cancelled' }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'the quote could not be cancelled');
+    assert.equal(body.quote.status, 'cancelled');
+    assert.ok(
+      (body.versions || []).every(v => v.status === 'cancelled'),
+      'a version of the quote was left active',
+    );
+
+    const list = await fetch(`${APP}/api/quotes`, { headers: authHeaders });
+    const listed = ((await list.json()).quotes || []).find(q => q.id === testQuoteId);
+    assert.ok(listed, 'the cancelled quote was taken off the book');
+    assert.equal(listed.status, 'cancelled');
+    assert.equal(quoteFigures([listed]).count, 0, 'a cancelled quote was counted');
+    assert.equal(quoteFigures([listed]).value, 0);
+    return true;
+  });
+
+  await check('a cancelled quote cannot be revised', async () => {
+    const res = await fetch(`${APP}/api/quotes/${testQuoteId}/version`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({ lines: REVISION_ONE }),
+    });
+    const body = await res.json().catch(() => ({}));
+    assert.equal(res.ok, false, 'a cancelled quote took a revision');
+    assert.match(body.error || '', /cancelled/i);
+    return true;
+  });
+
+  await check('a quote cancelled by mistake can be brought back', async () => {
+    const res = await fetch(`${APP}/api/quotes/${testQuoteId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({ status: 'active' }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'the quote could not be brought back');
+    assert.equal(body.quote.status, 'active');
+    assert.ok((body.versions || []).every(v => v.status === 'active'));
+    return true;
+  });
+
   // ---- the page ------------------------------------------------------------
   const browser = await chromium.launch();
   try {
@@ -571,6 +764,90 @@ try {
       assert.ok(body.includes(MARKER), 'the company is not on the page');
       assert.ok(body.includes('₹10,000.00'), 'the total is not on the page');
       assert.ok(body.includes('INDUSIND BANK'), 'the bank details are not on the page');
+      return true;
+    });
+
+    await check('the document does not print the Rate (incl of tax) column', async () => {
+      const body = await page.locator('body').innerText();
+      assert.ok(!body.includes('Rate (incl of tax)'), 'the column is still on the document');
+      return true;
+    });
+
+    await check('the tax figures line up under the columns they belong to', async () => {
+      const table = await page.evaluate(() => {
+        // The versions table sits above the document, so the table with the
+        // quote's own columns is the one to read.
+        const el = [...document.querySelectorAll('table')].find(t => [...t.querySelectorAll('thead th')]
+          .some(th => th.textContent.trim() === 'Quantity'));
+        if (!el) return null;
+        const head = [...el.querySelectorAll('thead th')].map(th => th.textContent.trim());
+        const rows = [...el.querySelectorAll('tbody tr')]
+          .map(tr => [...tr.children].map(td => td.textContent.trim()));
+        return { head, rows };
+      });
+      assert.ok(table, 'the quote’s table is not on the document');
+      const quantity = table.head.indexOf('Quantity');
+      const rate = table.head.indexOf('Rate');
+      assert.ok(quantity >= 0 && rate >= 0, 'the columns are not on the document');
+
+      const cgst = table.rows.find(cells => cells[quantity] === 'CGST');
+      assert.ok(cgst, 'the CGST label is not under the Quantity column');
+      assert.equal(cgst[rate], '2.5%', 'the tax rate is not under the Rate column');
+      assert.match(cgst[table.head.length - 1], /₹/, 'the tax amount is not under the Amount column');
+      // Nothing is left in the Description column.
+      assert.equal(cgst[quantity - 1], '', 'something is still in the Description column');
+
+      // The total is labelled the same way.
+      const total = table.rows.find(cells => cells[quantity] === 'Total');
+      assert.ok(total, 'the total is not under the Quantity column');
+      assert.match(total[table.head.length - 1], /₹/, 'the total is not under the Amount column');
+      return true;
+    });
+
+    await check('the seller and the buyer are on the same line', async () => {
+      const tops = await page.evaluate((company) => {
+        const seller = [...document.querySelectorAll('p')]
+          .find(p => p.textContent.trim() === 'ATELIER NEXT PLATE INNOVATIONS LLP');
+        const buyer = [...document.querySelectorAll('p')]
+          .find(p => p.textContent.trim() === company);
+        if (!seller || !buyer) return null;
+        return { seller: seller.getBoundingClientRect().top, buyer: buyer.getBoundingClientRect().top };
+      }, `${MARKER} Industries Pvt Ltd`);
+      assert.ok(tops, 'the seller or the buyer is not on the page');
+      assert.ok(
+        Math.abs(tops.seller - tops.buyer) < 2,
+        `the seller is ${Math.round(tops.seller - tops.buyer)}px away from the buyer's company name`,
+      );
+      return true;
+    });
+
+    await check('the browser’s own headers and footers are off', async () => {
+      const margin = await page.evaluate(() => {
+        // The @page rule may sit inside @media print, so the sheets are
+        // searched all the way down.
+        function find(rules) {
+          for (const rule of rules) {
+            if (rule.type === window.CSSRule.PAGE_RULE) return rule;
+            if (rule.cssRules) {
+              const found = find(rule.cssRules);
+              if (found) return found;
+            }
+          }
+          return null;
+        }
+        for (const sheet of document.styleSheets) {
+          let rules;
+          try { rules = sheet.cssRules; } catch { continue; }
+          const found = find(rules);
+          if (found) return found.style.margin;
+        }
+        return null;
+      });
+      assert.ok(margin !== null, 'there is no @page rule on the page');
+      assert.ok(
+        parseFloat(margin) === 0,
+        `the page margin is "${margin}", so the browser has room to print its headers and footers`,
+      );
       return true;
     });
 
@@ -604,10 +881,79 @@ try {
 
     await check('the quote book page lists the quotes', async () => {
       await page.goto(`${APP}/quotes`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('#period', { timeout: 30000 });
+      // All time, so the book does not depend on the month it is opened in.
+      await page.selectOption('#period', 'all');
       await page.waitForSelector(`text=${MARKER}`, { timeout: 30000 });
       const body = await page.locator('body').innerText();
       assert.ok(body.includes('The next quote'), 'the next number is not shown');
       assert.ok(body.includes('List price'), 'the quote is not marked as a list-price quote');
+      return true;
+    });
+
+    await check('the book shows the quote once, and its number opens the versions', async () => {
+      const { data: master } = await service
+        .from('quotes').select('*').eq('id', testQuoteId).maybeSingle();
+
+      await page.goto(`${APP}/quotes`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('#period', { timeout: 30000 });
+      // All time, so the quote is on the book whatever the month is.
+      await page.selectOption('#period', 'all');
+      await page.waitForSelector(`text=${MARKER}`, { timeout: 30000 });
+
+      const before = await page.locator('body').innerText();
+      assert.ok(!before.includes('Revision 1'), 'the versions were open before the number was clicked');
+
+      const row = page.locator('tbody tr', { hasText: master.quote_number }).first();
+      await row.locator('button').first().click();
+      await page.waitForSelector('text=Revision 2', { timeout: 30000 });
+
+      const after = await page.locator('body').innerText();
+      assert.ok(after.includes('Revision 1'), 'the first revision is not shown');
+      assert.ok(after.includes('Revision 2'), 'the second revision is not shown');
+      assert.ok(after.includes('Latest'), 'the latest version is not marked');
+      // The master's number is the one on the book — the revisions carry their
+      // own numbers after the serial.
+      assert.ok(after.includes(master.quote_number), 'the master’s number is not on the book');
+      assert.ok(
+        after.includes(revisionNumber(master.serial, 1, master.number_month)),
+        'the first revision’s number is not shown',
+      );
+      return true;
+    });
+
+    await check('the filter narrows the book to the dates chosen', async () => {
+      await page.goto(`${APP}/quotes`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('#period', { timeout: 30000 });
+
+      // A range that ends before the quote was raised leaves nothing on it.
+      await page.selectOption('#period', 'custom');
+      await page.waitForSelector('#from', { timeout: 30000 });
+      await page.fill('#from', '2020-01-01');
+      await page.fill('#to', '2020-01-31');
+      await page.waitForFunction(() => {
+        const body = document.body.innerText;
+        return body.includes('No quotes between');
+      }, { timeout: 30000 });
+      const empty = await page.locator('body').innerText();
+      assert.ok(!empty.includes(`${MARKER} Industries Pvt Ltd`), 'a quote outside the range is on the book');
+
+      // Widening it to all time brings the book back.
+      await page.selectOption('#period', 'all');
+      await page.waitForSelector(`text=${MARKER} Industries Pvt Ltd`, { timeout: 30000 });
+      return true;
+    });
+
+    await check('the edit form will not let the company name be changed', async () => {
+      await page.goto(`${APP}/quotes/${testQuoteId}/edit`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('#company', { timeout: 30000 });
+      const readonly = await page.locator('#company').evaluate(el => el.readOnly);
+      assert.ok(readonly, 'the company name can be typed into on an edit');
+      const value = await page.locator('#company').inputValue();
+      assert.equal(value, `${MARKER} Industries Pvt Ltd`);
+      // The address and the GST number are editable.
+      const addressEditable = await page.locator('#address').evaluate(el => !el.readOnly);
+      assert.ok(addressEditable, 'the address cannot be changed on an edit');
       return true;
     });
 
