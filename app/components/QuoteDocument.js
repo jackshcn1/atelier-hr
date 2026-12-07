@@ -1,23 +1,37 @@
 /**
  * app/components/QuoteDocument.js — the proforma, as it is printed.
  *
- * The layout is the owner's own sheet, kept as it is: the seller block and
- * the buyer block side by side, the quote number and the date under them, the
- * table, the tax at the bottom, the terms and the bank details.
+ * **The letterhead.** The sheet is the owner's own proforma, taken from the
+ * PDF he sends out:
+ *
+ *   - the **Atelier by Ambrosia logo** at the top left,
+ *   - a **golden rule** that trails down the left of the sheet, from the logo
+ *     down to the foot,
+ *   - the **contact details and the gold band** at the bottom, carrying the
+ *     firm's name.
+ *
+ * **It is always one A4 sheet**, however small or big the quote is: the sheet
+ * is 210 × 297 mm, the band is pinned to its foot, and the table sits in
+ * between. A quote with one line and a quote with twenty lines are printed on
+ * the same page.
+ *
+ * The tables are the owner's too: the seller block and the buyer block side by
+ * side, the quote number and the date under them, the lines, the tax at the
+ * bottom, the terms and the bank details — all inside one ruled frame.
  *
  * **The Discounted Rate column appears only when the quote has a discount.**
  * A column that is always there is a column that asks for a discount — so a
  * quote without one does not carry it at all.
  *
- * **Every figure lines up under the column it belongs to.** The tax is
- * worked out on the Rate column, the CGST and SGST labels sit under the
- * Quantity column, and the amounts sit under the Amount column — so the
- * numbers a reader is looking at are in a straight line down the page.
+ * **Every figure lines up under the column it belongs to.** The tax is worked
+ * out on the Rate column, the CGST and SGST labels sit under the Quantity
+ * column, and the amounts sit under the Amount column — so the numbers a
+ * reader is looking at are in a straight line down the page.
  *
  * Every number is printed the way the sheet printed it: rupees, to the paisa.
  */
 import {
-  BANK, SELLER, addressLines, money, quoteRows, quoteTotals,
+  BANK, CONTACT, SELLER, addressLines, money, quoteRows, quoteTotals,
 } from '../../lib/quotes.js';
 
 const MONTHS = [
@@ -58,6 +72,32 @@ const signed = (value) => {
   return `${n < 0 ? '−' : '+'} ₹${rupees}`;
 };
 
+/* The three marks the band carries, in the band's own colour. */
+
+const MailIcon = () => (
+  <svg viewBox="0 0 24 24" className="w-[4.4mm] h-[4.4mm] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+    <rect x="2.6" y="5" width="18.8" height="14" rx="1.6" />
+    <path d="M3.4 6.6 12 13l8.6-6.4" strokeLinecap="round" />
+  </svg>
+);
+
+const PhoneIcon = () => (
+  <svg viewBox="0 0 24 24" className="w-[4.8mm] h-[4.8mm] shrink-0">
+    <circle cx="12" cy="12" r="11.2" fill="currentColor" />
+    <path
+      d="M7.6 6.2c.6-.4 1.4-.2 1.8.4l1 1.7c.3.5.2 1.1-.3 1.5l-.7.6c.6 1.4 1.9 2.7 3.3 3.3l.6-.7c.4-.5 1-.6 1.5-.3l1.7 1c.6.4.8 1.2.4 1.8l-.6 1c-.4.7-1.3 1-2.1.8-3.4-.8-6.5-3.9-7.3-7.3-.2-.8.1-1.7.8-2.1z"
+      fill="#fff"
+    />
+  </svg>
+);
+
+const PinIcon = () => (
+  <svg viewBox="0 0 24 24" className="w-[4.4mm] h-[4.4mm] shrink-0">
+    <path d="M12 1.8c-3.9 0-7 3.1-7 7 0 5.3 7 13.4 7 13.4s7-8.1 7-13.4c0-3.9-3.1-7-7-7z" fill="currentColor" />
+    <circle cx="12" cy="8.8" r="2.6" fill="#fff" />
+  </svg>
+);
+
 export default function QuoteDocument({ quote, lines }) {
   if (!quote) return null;
 
@@ -74,176 +114,459 @@ export default function QuoteDocument({ quote, lines }) {
     ? Number(quote.discount_value)
     : null;
 
+  // **The columns of the lines table.** The description takes what is left,
+  // so the table is the same width however many columns it carries. The
+  // other columns keep the widths the reference proforma gives them, so
+  // "Sl No.", "Quantity" and "ROUND-OFF" sit on one line.
+  const descriptionWidth = 100 - (
+    10 + 14.5 + 11 + 14.8
+    + (showDiscountColumn ? 12 : 0)
+    + (showTaxColumn ? 8 : 0)
+  );
+
+  // A cell that is empty, but keeps the table's columns in place.
+  const blank = <td className="quote-cell" />;
+
+  // **The template is the same for every quote.** The space between the lines
+  // and the tax belongs to the template, not to the quote: it is the same
+  // whether the quote carries one line or twenty, so the tax and the total
+  // always land in the same place on the sheet. It gives ground only when
+  // the quote is long enough to need it.
+  const TEMPLATE_GAP_MM = 52.5;
+  const LINE_MM = 6.9;
+  const gapMm = Math.max(0, TEMPLATE_GAP_MM - (rows.length - 4) * LINE_MM);
+  const columnCount = 5 + (showDiscountColumn ? 1 : 0) + (showTaxColumn ? 1 : 0);
+
   return (
-    <div className="bg-white text-[#1A1613] text-[12px] leading-snug">
-      {/* The title */}
-      <h1 className="font-serif text-[26px] tracking-tight text-center mb-6">
-        Proforma Invoice
-      </h1>
+    <div className="quote-page">
+      {/* The logo, at the top left — the rule starts at its monogram. */}
+      <img className="quote-logo" src="/atelier-logo.jpg" alt="Atelier by Ambrosia" />
 
-      {/* Seller and buyer, side by side.
+      {/* The golden rule, trailing down the sheet. */}
+      <div className="quote-rule" />
 
-          The seller's block starts one line lower than the buyer's, so the
-          seller's name sits on the same line as the buyer's company name —
-          the way the sheet had it. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-4 mb-5">
-        <div>
-          <p className="text-[#7A7168] mb-1">&nbsp;</p>
-          <p className="font-semibold">{SELLER.name}</p>
-          {SELLER.address.map((line, i) => (
-            <p key={i}>{line}</p>
-          ))}
-          <p className="mt-1">GSTIN: {SELLER.gstin}</p>
-        </div>
-        <div>
-          <p className="text-[#7A7168] mb-1">Buyer (Bill to)</p>
-          <p className="font-semibold">{quote.company_name}</p>
-          {addressLines(quote.company_address).map((line, i) => (
-            <p key={i}>{line}</p>
-          ))}
-          {quote.company_gst ? <p className="mt-1">GSTIN: {quote.company_gst}</p> : null}
-        </div>
-      </div>
+      {/* The title, at the top right. */}
+      <h1 className="quote-title">Proforma Invoice</h1>
 
-      {/* The number and the date */}
-      <div className="flex flex-wrap gap-10 mb-3 items-baseline">
-        <p><span className="text-[#7A7168]">Quote No.</span>{' '}
-          <span className="font-semibold">{quote.quote_number}</span></p>
-        <p><span className="text-[#7A7168]">Dated</span>{' '}
-          <span>{formatQuoteDate(quote.quote_date)}</span></p>
-        {version > 0 ? (
-          <p className="text-[#7A7168]">
-            Revision {version}
-            {quote.revised_at ? ` — revised on ${formatQuoteDate(quote.revised_at)}` : ''}
-          </p>
-        ) : null}
-      </div>
-
-      {/* The lines */}
-      <table className="w-full border-collapse">
-        <thead>
-          <tr className="border-y border-[#1A1613]">
-            <th className="text-left font-semibold py-1.5 pr-2 w-[6%]">Sl No.</th>
-            <th className="text-left font-semibold py-1.5 pr-2 w-[34%]">Description of Goods</th>
-            <th className="text-right font-semibold py-1.5 pr-2 w-[12%]">Quantity</th>
-            <th className="text-right font-semibold py-1.5 pr-2 w-[14%]">Rate</th>
-            {showDiscountColumn ? (
-              <th className="text-right font-semibold py-1.5 pr-2 w-[14%]">Discounted Rate</th>
-            ) : null}
-            {showTaxColumn ? (
-              <th className="text-right font-semibold py-1.5 pr-2 w-[8%]">GST</th>
-            ) : null}
-            <th className="text-right font-semibold py-1.5 w-[20%]">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(row => (
-            <tr key={row.position ?? row.id} className="border-b border-[#E2DCD2]">
-              <td className="py-1.5 pr-2">{row.position}</td>
-              <td className="py-1.5 pr-2">{row.description}</td>
-              <td className="py-1.5 pr-2 text-right tnum">{Number(row.quantity).toLocaleString('en-IN')} {row.unit}</td>
-              <td className="py-1.5 pr-2 text-right tnum">{amount(row.rate)}</td>
-              {showDiscountColumn ? (
-                <td className="py-1.5 pr-2 text-right tnum">{amount(row.discountedRate)}</td>
-              ) : null}
-              {showTaxColumn ? (
-                <td className="py-1.5 pr-2 text-right tnum">{row.taxRate}%</td>
-              ) : null}
-              <td className="py-1.5 text-right tnum">{amount(row.amount)}</td>
-            </tr>
-          ))}
-
-          {/* The tax, one set for each rate on the quote, and then the total.
-              Each rate's CGST and SGST sit together, the way a GST invoice
-              reads them.
-
-              **Each figure sits under the column it belongs to**: the label
-              under the Quantity column, the rate under the Rate column, and
-              the amount under the Amount column. */}
-          {taxRows.flatMap(row => ([
-            {
-              key: `cgst-${row.rate}`,
-              label: 'CGST',
-              half: row.rate / 2,
-              amount: row.cgst,
-            },
-            {
-              key: `sgst-${row.rate}`,
-              label: 'SGST',
-              half: row.rate / 2,
-              amount: row.sgst,
-            },
-          ])).map(tax => (
-            <tr key={tax.key}>
-              <td className="py-1.5 pr-2" />
-              <td className="py-1.5 pr-2" />
-              <td className="py-1.5 pr-2 text-right">{tax.label}</td>
-              <td className="py-1.5 pr-2 text-right tnum">{tax.half}%</td>
-              {showDiscountColumn ? <td className="py-1.5 pr-2" /> : null}
-              {showTaxColumn ? <td className="py-1.5 pr-2" /> : null}
-              <td className="py-1.5 text-right tnum">{amount(tax.amount)}</td>
-            </tr>
-          ))}
-          {discountAmount > 0 ? (
+      <div className="quote-body">
+        {/* The seller and the buyer, the quote number and the date — all in
+            one ruled frame, the way the sheet had it. */}
+        <table className="quote-table quote-table-head">
+          <colgroup>
+            <col style={{ width: '14.5%' }} />
+            <col style={{ width: '35.5%' }} />
+            <col style={{ width: '35.5%' }} />
+            <col style={{ width: '14.5%' }} />
+          </colgroup>
+          <tbody>
+            {/* The seller's block starts one line lower than the buyer's, so
+                the seller's name sits on the same line as the buyer's company
+                name — the way the sheet had it. */}
             <tr>
-              <td className="py-1.5 pr-2" />
-              <td className="py-1.5 pr-2" />
-              <td className="py-1.5 pr-2 text-right">DISCOUNT</td>
-              <td className="py-1.5 pr-2 text-right tnum">
-                {discountPercent ? `${discountPercent}%` : ''}
+              <td className="quote-cell" colSpan={2}>
+                <p className="quote-spacer">&nbsp;</p>
+                <p className="quote-name">{SELLER.name}</p>
+                {SELLER.address.map((line, i) => (
+                  <p key={i} className="quote-line">{line}</p>
+                ))}
+                <p className="quote-line quote-gstin">GSTIN: {SELLER.gstin}</p>
               </td>
-              {showDiscountColumn ? <td className="py-1.5 pr-2" /> : null}
-              {showTaxColumn ? <td className="py-1.5 pr-2" /> : null}
-              <td className="py-1.5 text-right tnum">{signed(-discountAmount)}</td>
+              <td className="quote-cell" colSpan={2}>
+                <p className="quote-muted">Buyer (Bill to)</p>
+                <p className="quote-name">{quote.company_name}</p>
+                {addressLines(quote.company_address).map((line, i) => (
+                  <p key={i} className="quote-line">{line}</p>
+                ))}
+                {quote.company_gst ? <p className="quote-line quote-gstin">GSTIN: {quote.company_gst}</p> : null}
+              </td>
             </tr>
-          ) : null}
-          {Number(quote.round_off) !== 0 ? (
             <tr>
-              <td className="py-1.5 pr-2" />
-              <td className="py-1.5 pr-2" />
-              <td className="py-1.5 pr-2 text-right">ROUND-OFF</td>
-              <td className="py-1.5 pr-2" />
-              {showDiscountColumn ? <td className="py-1.5 pr-2" /> : null}
-              {showTaxColumn ? <td className="py-1.5 pr-2" /> : null}
-              <td className="py-1.5 text-right tnum">{signed(quote.round_off)}</td>
+              <td className="quote-cell">Quote No.</td>
+              <td className="quote-cell" colSpan={3}>
+                <span className="quote-strong">{quote.quote_number}</span>
+                {version > 0 ? (
+                  <span className="quote-muted">
+                    {' '}— Revision {version}
+                    {quote.revised_at ? `, revised on ${formatQuoteDate(quote.revised_at)}` : ''}
+                  </span>
+                ) : null}
+              </td>
             </tr>
-          ) : null}
-          <tr className="border-t border-[#1A1613]">
-            <td className="py-2 pr-2" />
-            <td className="py-2 pr-2" />
-            <td className="py-2 pr-2 text-right font-semibold">Total</td>
-            <td className="py-2 pr-2" />
-            {showDiscountColumn ? <td className="py-2 pr-2" /> : null}
-            {showTaxColumn ? <td className="py-2 pr-2" /> : null}
-            <td className="py-2 text-right font-semibold tnum">{amount(quote.total)}</td>
-          </tr>
-        </tbody>
-      </table>
+            <tr>
+              <td className="quote-cell">Dated</td>
+              <td className="quote-cell" colSpan={3}>
+                <span className="quote-strong">{formatQuoteDate(quote.quote_date)}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
 
-      {/* The terms and the bank details */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-4 mt-8">
-        <div>
-          <p className="font-semibold mb-1">Terms and Conditions</p>
-          {terms.length ? terms.map((line, i) => (
-            <p key={i}>{line}</p>
-          )) : null}
-        </div>
-        <div>
-          <p className="font-semibold mb-1">Company Bank Details</p>
-          <p>Bank Name: {BANK.name}</p>
-          <p>Account No.: {BANK.account}</p>
-          <p>Branch &amp; IFSC: {BANK.ifsc}</p>
-        </div>
+        {/* The lines, and the tax under them. */}
+        <table className="quote-table quote-table-lines">
+          <colgroup>
+            <col style={{ width: '10%' }} />
+            <col style={{ width: `${descriptionWidth}%` }} />
+            <col style={{ width: '14.5%' }} />
+            <col style={{ width: '11%' }} />
+            {showDiscountColumn ? <col style={{ width: '12%' }} /> : null}
+            {showTaxColumn ? <col style={{ width: '8%' }} /> : null}
+            <col style={{ width: '14.8%' }} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th className="quote-head">Sl No.</th>
+              <th className="quote-head">Description of Goods</th>
+              <th className="quote-head quote-right">Quantity</th>
+              <th className="quote-head quote-right">Rate</th>
+              {showDiscountColumn ? <th className="quote-head quote-right">Discounted Rate</th> : null}
+              {showTaxColumn ? <th className="quote-head quote-right">GST</th> : null}
+              <th className="quote-head quote-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(row => (
+              <tr key={row.position ?? row.id}>
+                <td className="quote-cell">{row.position}</td>
+                <td className="quote-cell quote-strong">{row.description}</td>
+                <td className="quote-cell quote-right quote-strong">
+                  {Number(row.quantity).toLocaleString('en-IN')} {row.unit}
+                </td>
+                <td className="quote-cell quote-right">{amount(row.rate)}</td>
+                {showDiscountColumn ? (
+                  <td className="quote-cell quote-right">{amount(row.discountedRate)}</td>
+                ) : null}
+                {showTaxColumn ? (
+                  <td className="quote-cell quote-right">{row.taxRate}%</td>
+                ) : null}
+                <td className="quote-cell quote-right quote-strong">{amount(row.amount)}</td>
+              </tr>
+            ))}
+
+            {/* The template's own space between the lines and the tax — the
+                same on every quote, so the tax and the total always land in
+                the same place on the sheet. */}
+            {gapMm > 0 ? (
+              <tr className="quote-gap">
+                {Array.from({ length: columnCount }, (_, c) => (
+                  <td key={c} className="quote-cell" style={{ height: `${gapMm}mm` }} />
+                ))}
+              </tr>
+            ) : null}
+
+            {/* The tax, one set for each rate on the quote, and then the total.
+                Each rate's CGST and SGST sit together, the way a GST invoice
+                reads them.
+
+                **Each figure sits under the column it belongs to**: the label
+                under the Quantity column, the rate under the Rate column, and
+                the amount under the Amount column. */}
+            {taxRows.flatMap(row => ([
+              {
+                key: `cgst-${row.rate}`,
+                label: 'CGST',
+                half: row.rate / 2,
+                amount: row.cgst,
+              },
+              {
+                key: `sgst-${row.rate}`,
+                label: 'SGST',
+                half: row.rate / 2,
+                amount: row.sgst,
+              },
+            ])).map(tax => (
+              <tr key={tax.key}>
+                {blank}
+                {blank}
+                <td className="quote-cell quote-right quote-strong quote-label">{tax.label}</td>
+                <td className="quote-cell quote-right">{tax.half}%</td>
+                {showDiscountColumn ? blank : null}
+                {showTaxColumn ? blank : null}
+                <td className="quote-cell quote-right quote-strong">{amount(tax.amount)}</td>
+              </tr>
+            ))}
+            {discountAmount > 0 ? (
+              <tr>
+                {blank}
+                {blank}
+                <td className="quote-cell quote-right quote-strong quote-label">DISCOUNT</td>
+                <td className="quote-cell quote-right">
+                  {discountPercent ? `${discountPercent}%` : ''}
+                </td>
+                {showDiscountColumn ? blank : null}
+                {showTaxColumn ? blank : null}
+                <td className="quote-cell quote-right quote-strong">{signed(-discountAmount)}</td>
+              </tr>
+            ) : null}
+            {Number(quote.round_off) !== 0 ? (
+              <tr>
+                {blank}
+                {blank}
+                <td className="quote-cell quote-right quote-strong quote-label">ROUND-OFF</td>
+                <td className="quote-cell" />
+                {showDiscountColumn ? blank : null}
+                {showTaxColumn ? blank : null}
+                <td className="quote-cell quote-right quote-strong">{signed(quote.round_off)}</td>
+              </tr>
+            ) : null}
+            <tr>
+              {blank}
+              {blank}
+              <td className="quote-cell quote-right quote-strong quote-total quote-label">Total</td>
+              <td className="quote-cell" />
+              {showDiscountColumn ? blank : null}
+              {showTaxColumn ? blank : null}
+              <td className="quote-cell quote-right quote-strong quote-total">{amount(quote.total)}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        {/* The terms and the bank details — the foot of the frame. */}
+        <table className="quote-table quote-table-foot">
+          <colgroup>
+            <col style={{ width: '50%' }} />
+            <col style={{ width: '50%' }} />
+          </colgroup>
+          <tbody>
+            <tr>
+              <td className="quote-cell">
+                <p className="quote-strong quote-block">Terms and Conditions</p>
+                {terms.map((line, i) => (
+                  <p key={i} className="quote-line">- {line}</p>
+                ))}
+              </td>
+              <td className="quote-cell">
+                <p className="quote-strong quote-block">Company Bank Details</p>
+                <p className="quote-line">
+                  <span className="quote-bank-label">Bank Name:</span>
+                  <span className="quote-strong">{BANK.name}</span>
+                </p>
+                <p className="quote-line">
+                  <span className="quote-bank-label">Account No.</span>
+                  <span className="quote-strong">{BANK.account}</span>
+                </p>
+                <p className="quote-line">
+                  <span className="quote-bank-label">Branch &amp; IFSC:</span>
+                  <span className="quote-strong">{BANK.ifsc}</span>
+                </p>
+              </td>
+            </tr>
+            {quote.notes ? (
+              <tr>
+                <td className="quote-cell" colSpan={2}>
+                  <p className="quote-strong quote-block">Note</p>
+                  {String(quote.notes).split('\n').filter(Boolean).map((line, i) => (
+                    <p key={i} className="quote-line">{line}</p>
+                  ))}
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
       </div>
 
-      {quote.notes ? (
-        <div className="mt-6">
-          <p className="font-semibold mb-1">Note</p>
-          {String(quote.notes).split('\n').filter(Boolean).map((line, i) => (
-            <p key={i}>{line}</p>
-          ))}
-        </div>
-      ) : null}
+      {/* The foot: how we can be reached, and the band with our name on it. */}
+      <div className="quote-contact">
+        <p className="quote-contact-row">
+          <MailIcon />
+          <span>{CONTACT.email}</span>
+          <PhoneIcon />
+          <span>{CONTACT.phone}</span>
+        </p>
+        <p className="quote-contact-row">
+          <PinIcon />
+          <span>{CONTACT.address}</span>
+        </p>
+      </div>
+
+      {/* The band: the gold strip at the foot of the sheet. It is drawn as one
+          path — a flat strip on the left, a curve that rises to a taller
+          strip on the right — so the shape is the reference's own shape and
+          nothing can paint over it. */}
+      <svg
+        className="quote-band"
+        viewBox="0 0 183.8 22.11"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path
+          fill="#efbd7e"
+          d="M0 11.17 L115.06 11.17 C118.43 11.17 124.83 5.39 124.83 0 L183.8 0 L183.8 22.11 L0 22.11 Z"
+        />
+      </svg>
+      <p className="quote-band-name">{SELLER.bandName}</p>
+
+      <style jsx global>{`
+        /* ---------------------------------------------------------------
+           The sheet.
+
+           **One A4 page, always** — however small or big the quote is. The
+           band is pinned to the foot of it, the logo and the rule to the head,
+           and the table sits in between.
+           --------------------------------------------------------------- */
+
+        .quote-page {
+          position: relative;
+          width: 210mm;
+          min-height: 297mm;
+          background: #ffffff;
+          color: #1a1613;
+          font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+          font-size: 8.5pt;
+          line-height: 1.45;
+          overflow: hidden;
+        }
+
+        /* The logo. The rule begins at its monogram, so the two are one
+           line from the top of the sheet. */
+        .quote-logo {
+          position: absolute;
+          left: 13.9mm;
+          top: 19.1mm;
+          width: 88.4mm;
+          height: auto;
+        }
+
+        /* The golden rule, trailing down the sheet. */
+        .quote-rule {
+          position: absolute;
+          left: 21.65mm;
+          top: 19.1mm;
+          bottom: 57mm;
+          width: 0.5mm;
+          background: #ec8a61;
+        }
+
+        /* The title, at the top right, above the frame. */
+        .quote-title {
+          position: absolute;
+          top: 34mm;
+          right: 13mm;
+          margin: 0;
+          font-size: 10.5pt;
+          font-weight: 600;
+          line-height: 1.2;
+        }
+
+        /* The content: the frame of the document, clear of the rule on the
+           left and of the page's edge on the right. */
+        .quote-body {
+          position: relative;
+          margin: 0 13mm 0 31.8mm;
+          padding: 43mm 0 58mm;
+        }
+
+        /* The ruled frame. The tables sit one under the other, so the frame
+           reads as one box. */
+        .quote-table {
+          width: 100%;
+          border-collapse: collapse;
+          table-layout: fixed;
+        }
+        .quote-table-head,
+        .quote-table-lines,
+        .quote-table-foot {
+          border: 0.6pt solid #2a2520;
+        }
+        .quote-cell,
+        .quote-head {
+          border: 0.6pt solid #2a2520;
+          padding: 1.1mm 1.6mm;
+          vertical-align: top;
+          font-weight: 400;
+        }
+        .quote-head {
+          padding: 1.6mm 1.6mm;
+          text-align: left;
+        }
+        .quote-right {
+          text-align: right;
+        }
+        .quote-strong {
+          font-weight: 600;
+        }
+        .quote-muted {
+          color: #7a7168;
+        }
+        .quote-spacer {
+          margin: 0;
+          height: 4.6mm;
+        }
+        .quote-name {
+          margin: 0;
+          font-weight: 600;
+        }
+        .quote-line {
+          margin: 0;
+          line-height: 1.9;
+        }
+        .quote-gstin {
+          padding-top: 1.2mm;
+        }
+        .quote-block {
+          margin: 0 0 1.4mm;
+        }
+        .quote-label {
+          white-space: nowrap;
+        }
+        /* The template's space: an empty band of the table, with the
+           vertical rules carrying on through it. */
+        .quote-total {
+          padding-top: 2mm;
+          padding-bottom: 2mm;
+          font-size: 9.5pt;
+        }
+        .quote-bank-label {
+          display: inline-block;
+          width: 26mm;
+        }
+
+        /* The foot: how we can be reached. */
+        .quote-contact {
+          position: absolute;
+          left: 33mm;
+          bottom: 36.6mm;
+          display: flex;
+          flex-direction: column;
+          gap: 4.7mm;
+          color: #3a342e;
+          font-size: 10pt;
+          font-weight: 400;
+        }
+        .quote-contact-row {
+          display: flex;
+          align-items: center;
+          gap: 2.4mm;
+          margin: 0;
+          line-height: 1.25;
+        }
+        .quote-contact-row svg {
+          color: #efbd7e;
+        }
+
+        /* The band: the gold strip at the foot, drawn as one path. */
+        .quote-band {
+          position: absolute;
+          left: 13.2mm;
+          bottom: 20mm;
+          width: 183.8mm;
+          height: 22.11mm;
+          display: block;
+        }
+        .quote-band-name {
+          position: absolute;
+          left: 13.2mm;
+          width: 183.8mm;
+          bottom: 22.54mm;
+          margin: 0;
+          text-align: center;
+          color: #ffffff;
+          font-size: 9.5pt;
+          font-weight: 300;
+          letter-spacing: 0.01em;
+          line-height: 1.25;
+        }
+      `}</style>
     </div>
   );
 }

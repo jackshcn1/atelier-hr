@@ -95,7 +95,7 @@ export default function QuotePage() {
 
   return (
     <main className="min-h-screen bg-page text-ink">
-      <div className="max-w-shell mx-auto px-6 py-16 lg:py-24 print:px-0 print:py-0">
+      <div className="max-w-shell mx-auto px-6 py-16 lg:py-24 print:max-w-none print:px-0 print:py-0">
         <div className="no-print">
           <div className="flex items-center gap-3 mb-6">
             <Link href="/quotes" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
@@ -234,7 +234,7 @@ export default function QuotePage() {
                 the figures.
               </div>
             ) : null}
-            <div className="panel p-6 lg:p-12 shadow-sm print:border-0 print:shadow-none quote-sheet">
+            <div className="quote-sheet">
               <QuoteDocument quote={quote} lines={lines} />
             </div>
           </>
@@ -242,20 +242,27 @@ export default function QuotePage() {
       </div>
 
       <style jsx global>{`
+        /* The sheet: one A4 page, on the screen as it will print. */
+        .quote-sheet {
+          background: #ffffff;
+          border: 1px solid rgba(26, 22, 19, 0.12);
+          border-radius: 2px;
+          box-shadow: 0 1px 2px rgba(26, 22, 19, 0.05), 0 12px 32px rgba(26, 22, 19, 0.06);
+          overflow: hidden;
+        }
+
         @media print {
-          /* No margin on the page: Chrome has nowhere to put a header or a
-             footer, so the browser's own headers and footers are off. */
-          @page { margin: 0; }
+          /* **A4, with no margin on the page.** Chrome has nowhere to put a
+             header or a footer, so the browser's own headers and footers are
+             off — and the sheet is the whole page. */
+          @page { size: A4; margin: 0; }
           nav, header, aside, .no-print { display: none !important; }
           body { background: white !important; }
           main { padding: 0 !important; }
-          /* The sheet keeps its own margin, in millimetres, because the page
-             has none. */
           .quote-sheet {
-            padding: 14mm 12mm !important;
             border: 0 !important;
-            box-shadow: none !important;
             border-radius: 0 !important;
+            box-shadow: none !important;
           }
         }
       `}</style>
