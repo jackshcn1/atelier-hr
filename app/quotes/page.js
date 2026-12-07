@@ -68,17 +68,20 @@ export default function QuotesPage() {
   const thisMonth = todayInIST().slice(0, 7);
 
   /** The window the period covers, and the words that name it. */
-  const window = useMemo(
+  const periodWindow = useMemo(
     () => periodBounds(mode, { month, from, to, today: todayInIST() }),
     [mode, month, from, to],
   );
 
   const filtered = useMemo(
-    () => quotes.filter(q => dateInPeriod(q.quote_date, window)),
-    [quotes, window],
+    () => quotes.filter(q => dateInPeriod(q.quote_date, periodWindow)),
+    [quotes, periodWindow],
   );
 
   const figures = useMemo(() => quoteFigures(filtered), [filtered]);
+
+  // The cancelled ones are on the book but out of the figures — so say so.
+  const cancelledCount = filtered.filter(q => q.status === 'cancelled').length;
 
   const searched = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -202,13 +205,13 @@ export default function QuotesPage() {
               <div className="panel panel-body figure-tile">
                 <div className="figure">{figures.count}</div>
                 <div className="figure-label">
-                  Quotes {window.phrase}
+                  Quotes {periodWindow.phrase}
                 </div>
               </div>
               <div className="panel panel-body figure-tile">
                 <div className="figure">{money(figures.value)}</div>
                 <div className="figure-label">
-                  Quoted {window.phrase}
+                  Quoted {periodWindow.phrase}
                 </div>
               </div>
               <div className="panel panel-body figure-tile">
@@ -239,13 +242,23 @@ export default function QuotesPage() {
                 />
               </div>
 
+              {cancelledCount ? (
+                <div className="panel-body border-b border-rule-soft">
+                  <p className="note">
+                    {cancelledCount} cancelled quote{cancelledCount === 1 ? '' : 's'} on the book
+                    {cancelledCount === 1 ? ' is' : ' are'} marked below, and
+                    {cancelledCount === 1 ? ' is' : ' are'} not counted in the figures.
+                  </p>
+                </div>
+              ) : null}
+
               {searched.length === 0 ? (
                 <div className="panel-body">
                   <p className="note">
                     {quotes.length === 0
                       ? 'No quotes yet. Raise the first one and it will be here, with its number.'
                       : filtered.length === 0
-                        ? `No quotes ${window.phrase}. Choose another period, or “All time”.`
+                        ? `No quotes ${periodWindow.phrase}. Choose another period, or “All time”.`
                         : 'No quote matches that search.'}
                   </p>
                 </div>
