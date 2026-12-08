@@ -119,6 +119,45 @@ export async function POST(req) {
     }
 
     // 2. Upsert profile row in `profiles` table
+    //
+    // **The preset is the person's own layer** — what they have on top of the
+    // blanket — so it is written to `employee_access`, and the answer in
+    // force (the blanket and the preset together) goes into the profile.
+    // That is the same place the matrix writes, so there is one answer and
+    // not two.
+    const { data: blanketRow } = await adminClient
+      .from('access_settings')
+      .select('blanket')
+      .eq('id', 1)
+      .maybeSingle();
+    const blanket = blanketRow?.blanket || {};
+
+    // Is this somebody on the employee list? Then their own layer hangs off
+    // their employee id, and it is waiting for them either way.
+    const { data: matchingEmployee } = await adminClient
+      .from('employees')
+      .select('employee_id')
+      .ilike('email', cleanedEmail)
+      .is('deleted_at', null)
+      .limit(1)
+      .maybeSingle();
+    const subject = matchingEmployee?.employee_id
+      ? String(matchingEmployee.employee_id)
+      : authUserId;
+
+    const own = {};
+    for (const [k, v] of Object.entries(permissions || {})) {
+      own[k] = v === true;
+    }
+    if (Object.keys(own).length > 0) {
+      await adminClient.from('employee_access').upsert({
+        subject,
+        kind: matchingEmployee?.employee_id ? 'employee' : 'account',
+        permissions: own,
+        updated_at: new Date().toISOString(),
+      });
+    }
+
     const profilePayload = {
       id: authUserId,
       email: cleanedEmail,
@@ -127,7 +166,7 @@ export async function POST(req) {
       department: department || null,
       department_scope,
       is_super_admin: !!is_super_admin,
-      permissions: permissions || {},
+      permissions: is_super_admin ? (permissions || {}) : { ...blanket, ...own },
       access_status: 'active',
       updated_at: new Date().toISOString()
     };

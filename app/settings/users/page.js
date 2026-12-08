@@ -216,24 +216,45 @@ function UserManagementContent() {
       else role = 'employee';
     }
 
-    const { error: updateErr } = await supabase
-      .from('profiles')
-      .update({
-        permissions: perms,
-        department_scope: scope,
-        role,
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', profile.id);
+    try {
+      // **The preset is the person's own layer** — what they have on top of
+      // the blanket — so it goes to the one place that holds it. The blanket
+      // and the matrix are not disturbed.
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch('/api/admin/user-access', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session ? { 'Authorization': `Bearer ${session.access_token}` } : {}),
+        },
+        body: JSON.stringify({
+          scope: 'user-bulk',
+          subject: profile.employee_id || profile.id,
+          permissions: perms,
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || 'The permissions were refused.');
 
-    setSavingId(null);
-    if (updateErr) {
-      setError(`Failed to save permissions: ${updateErr.message}`);
-    } else {
+      // The scope and the role are the account's own.
+      const { error: updateErr } = await supabase
+        .from('profiles')
+        .update({
+          department_scope: scope,
+          role,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', profile.id);
+      if (updateErr) throw new Error(updateErr.message);
+
       setMessage(`✓ Permissions successfully updated for ${profile.display_name || profile.email}`);
       setTimeout(() => setMessage(''), 4000);
       setExpandedUserId(null);
       loadData();
+    } catch (err) {
+      setError(err.message || 'Failed to save permissions');
+    } finally {
+      setSavingId(null);
     }
   }
 
