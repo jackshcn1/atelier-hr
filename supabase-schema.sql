@@ -46,7 +46,7 @@ create table employees (
   probation_end_date date,
   date_of_leaving date,
   exit_reason text check (exit_reason in ('resigned','absconding','terminated_disciplinary','terminated_admin')),
-  status text default 'active' check (status in ('active','on-notice','exited')),
+  status text default 'active' check (status in ('active','on-notice','exited','left','terminated')),
   pf_applicable boolean default false,
   esi_applicable boolean default false,
   accommodation_provided boolean default false,

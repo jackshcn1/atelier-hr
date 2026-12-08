@@ -17,13 +17,13 @@ update public.employees
    set status = 'exited',
        date_of_leaving = coalesce(date_of_leaving, deleted_at::date)
  where deleted_at is not null
-   and status = 'active';
+   and status in ('active', 'on-notice');
 
 -- A leaving date always implies the person has left.
 update public.employees
    set status = 'exited'
  where date_of_leaving is not null
-   and status = 'active';
+   and status in ('active', 'on-notice');
 
 -- 2. Keep `status` and `deleted_at` in step automatically.
 --
@@ -42,7 +42,7 @@ begin
   -- Soft-deleted: the person is no longer active. Preserve an existing leaving
   -- date; otherwise derive it from when the record was removed.
   if new.deleted_at is not null and old.deleted_at is null then
-    if new.status = 'active' then
+    if new.status in ('active', 'on-notice') then
       new.status := 'exited';
     end if;
     new.date_of_leaving := coalesce(new.date_of_leaving, new.deleted_at::date);
@@ -51,7 +51,7 @@ begin
   -- Restored: bring them back as active unless someone deliberately marked
   -- them on-notice, and drop the leaving date that the removal set.
   if new.deleted_at is null and old.deleted_at is not null then
-    if new.status = 'exited' then
+    if new.status in ('exited', 'left', 'terminated') then
       new.status := 'active';
     end if;
     new.date_of_leaving := null;
@@ -73,19 +73,19 @@ alter table public.employees
   drop constraint if exists employees_deleted_implies_not_active;
 alter table public.employees
   add constraint employees_deleted_implies_not_active
-  check (deleted_at is null or status <> 'active') not valid;
+  check (deleted_at is null or status not in ('active', 'on-notice')) not valid;
 
 alter table public.employees
   drop constraint if exists employees_leaving_implies_exited;
 alter table public.employees
   add constraint employees_leaving_implies_exited
-  check (date_of_leaving is null or status = 'exited') not valid;
+  check (date_of_leaving is null or status in ('exited', 'left', 'terminated')) not valid;
 
 alter table public.employees
   drop constraint if exists employees_exited_has_leaving_date;
 alter table public.employees
   add constraint employees_exited_has_leaving_date
-  check (status <> 'exited' or date_of_leaving is not null) not valid;
+  check (status not in ('exited', 'left', 'terminated') or date_of_leaving is not null) not valid;
 
 alter table public.employees validate constraint employees_deleted_implies_not_active;
 alter table public.employees validate constraint employees_leaving_implies_exited;

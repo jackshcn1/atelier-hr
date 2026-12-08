@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { createClient } from '../../lib/supabaseClient';
+import { hasLeft, isEmployed } from '../../lib/employmentStatus';
 
 function OrgNode({ emp, childrenMap, allEmployees, onReassign, depth = 0 }) {
   const [collapsed, setCollapsed] = useState(false);
   const kids = childrenMap[emp.employee_id] || [];
-  const isExited = emp.status === 'exited';
+  const isExited = hasLeft(emp.status);
   const hasReports = kids.length > 0;
   const flagged = isExited && hasReports;
 
@@ -97,7 +98,7 @@ function OrgNode({ emp, childrenMap, allEmployees, onReassign, depth = 0 }) {
                   style={{ fontSize: 9, padding: '2px 4px', borderRadius: 3, border: '1px solid #f59e0b', background: 'white' }}
                 >
                   <option value="">Reassign all reports to…</option>
-                  {allEmployees.filter(m => m.status !== 'exited' && m.employee_id !== emp.employee_id).map(m => (
+                  {allEmployees.filter(m => isEmployed(m.status) && m.employee_id !== emp.employee_id).map(m => (
                     <option key={m.employee_id} value={m.employee_id}>{m.name} ({m.designation || 'Staff'})</option>
                   ))}
                 </select>
@@ -188,9 +189,10 @@ export default function OrgChartPage() {
         map[e.reporting_manager_id].push(e);
       });
 
-      // Roots: active employees without a manager, or exited managers who still have unreassigned reports
+      // Roots: employees still here without a manager, or managers who have
+      // left but still have unreassigned reports
       const roots = data.filter(e =>
-        e.status !== 'exited' ? !e.reporting_manager_id : (map[e.employee_id] || []).length > 0
+        isEmployed(e.status) ? !e.reporting_manager_id : (map[e.employee_id] || []).length > 0
       );
 
       setTree({ roots, map });

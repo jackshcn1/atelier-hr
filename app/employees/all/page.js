@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { createClient } from '../../../lib/supabaseClient';
+import { hasLeft } from '../../../lib/employmentStatus';
 
 export default function AllEmployeesPage() {
   const supabase = createClient();
@@ -10,9 +11,9 @@ export default function AllEmployeesPage() {
   useEffect(() => {
     supabase.from('employees').select('*').is('deleted_at', null).order('name').then(({ data }) => {
       if (!data) return;
-      // active + on-notice first, exited last; alphabetical within each group
-      const order = { active: 0, 'on-notice': 1, exited: 2 };
-      setEmployees([...data].sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3) || a.name.localeCompare(b.name)));
+      // still employed first, then the ones who have gone; alphabetical within each group
+      const order = { active: 0, 'on-notice': 1, exited: 2, left: 3, terminated: 4 };
+      setEmployees([...data].sort((a, b) => (order[a.status] ?? 5) - (order[b.status] ?? 5) || a.name.localeCompare(b.name)));
     });
   }, []);
 
@@ -56,7 +57,7 @@ export default function AllEmployeesPage() {
           {filtered.map(emp => (
             <tr key={emp.employee_id} style={{
               borderBottom: '1px solid #eee',
-              opacity: emp.status === 'exited' ? 0.65 : 1
+              opacity: hasLeft(emp.status) ? 0.65 : 1
             }}>
               <td style={{ padding: 8 }}>{emp.name}</td>
               <td>{emp.designation}</td>

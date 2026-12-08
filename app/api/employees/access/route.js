@@ -2,9 +2,9 @@
  * app/api/employees/access/route.js — the employee's account, put right.
  *
  * The employee page writes the employee record, and this puts the **account**
- * in step with it: the account is made when the employee becomes Active, and
- * the access is revoked — and the person signed out — the moment they are
- * moved off it.
+ * in step with it: the account is made when the employee becomes part of the
+ * team, and the access is revoked — and the person signed out — the moment
+ * they have left.
  *
  * The rule itself lives in `lib/employeeAccounts.js`, and the database's own
  * trigger holds it too. This route is the one that can reach the sessions,

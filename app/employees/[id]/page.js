@@ -4,6 +4,14 @@ import { useParams, useRouter } from 'next/navigation';
 import { createClient } from '../../../lib/supabaseClient';
 import { computeSalarySplit } from '../../../lib/salarySplit';
 import { syncEmployeeAccess } from '../../../lib/employeeAccess';
+import {
+  carriesLeavingDate,
+  hasLeft,
+  isEmployed,
+  statusLabel,
+  statusShortLabel,
+  STATUS_CHOICES,
+} from '../../../lib/employmentStatus';
 
 export default function EmployeeDetail() {
   const { id } = useParams();
@@ -270,8 +278,8 @@ export default function EmployeeDetail() {
     const update = {
       reporting_manager_id: managerEdit || null,
       status: statusEdit,
-      date_of_leaving: statusEdit === 'exited' ? (exitDate || new Date().toISOString().slice(0, 10)) : null,
-      exit_reason: statusEdit === 'exited' ? (exitReason || null) : null
+      date_of_leaving: carriesLeavingDate(statusEdit) ? (exitDate || new Date().toISOString().slice(0, 10)) : null,
+      exit_reason: carriesLeavingDate(statusEdit) ? (exitReason || null) : null
     };
 
     if (statusEdit === 'on-notice' && !resignationLetter) {
@@ -280,8 +288,8 @@ export default function EmployeeDetail() {
         return;
     }
 
-    if (statusEdit === 'exited' && exitRecord?.clearance_status !== 'cleared') {
-        setError('Cannot move employee directly to Exited. The Exit Clearance Form must be completed, signed off, and cleared first. Click "Exit Clearance →" above to finalize.');
+    if (carriesLeavingDate(statusEdit) && exitRecord?.clearance_status !== 'cleared') {
+        setError(`Cannot move employee directly to ${statusLabel(statusEdit)}. The Exit Clearance Form must be completed, signed off, and cleared first. Click "Exit Clearance →" above to finalize.`);
         setSavingStatus(false);
         return;
     }
@@ -294,9 +302,9 @@ export default function EmployeeDetail() {
       return;
     }
 
-    // **The account follows the record.** Moved off Active, the access is
-    // revoked and they are signed out where they stand; back to Active, the
-    // door opens again.
+    // **The account follows the record.** The moment they have left, the
+    // access is revoked and they are signed out where they stand; while they
+    // are still employed — on notice included — the door stays open.
     const account = await syncEmployeeAccess(id);
 
     setManagerAndStatusSaved(true);
@@ -654,7 +662,7 @@ export default function EmployeeDetail() {
     return `${y}y ${m}m`;
   })();
 
-  const candidateManagers = allEmployees.filter(e => e.employee_id !== id && e.status !== 'exited');
+  const candidateManagers = allEmployees.filter(e => e.employee_id !== id && isEmployed(e.status));
 
   const initials = String(employee.name || 'Emp')
     .split(/\s+/)
@@ -675,7 +683,7 @@ export default function EmployeeDetail() {
     { id: 'notes', label: 'Notes & Record', icon: '📝', count: trackRecord.length }
   ];
 
-  if (employee.status === 'exited' || employee.status === 'on-notice' || exitRecord) {
+  if (hasLeft(employee.status) || employee.status === 'on-notice' || exitRecord) {
     TABS.push({
       id: 'exit',
       label: 'Exit & Offboarding',
@@ -761,7 +769,7 @@ export default function EmployeeDetail() {
                     ? 'bg-amber-50 text-amber-800 border-amber-200'
                     : 'bg-red-50 text-red-800 border-red-200'
                 }`}>
-                  {employee.status === 'active' ? '● Active Staff' : employee.status === 'on-notice' ? '⏳ On Notice' : '🚪 Exited'}
+                  {employee.status === 'active' ? '● ' : employee.status === 'on-notice' ? '⏳ ' : '🚪 '}{statusShortLabel(employee.status)}
                 </span>
 
                 {/* Onboarding Stage Stepper Pill */}
@@ -1060,15 +1068,15 @@ export default function EmployeeDetail() {
                     onChange={e => setStatusEdit(e.target.value)}
                     className="field"
                   >
-                    <option value="active">Active Staff</option>
-                    <option value="on-notice">Serving Notice Period</option>
-                    <option value="exited">Exited Staff</option>
+                    {STATUS_CHOICES.map(c => (
+                      <option key={c.value} value={c.value}>{c.label}</option>
+                    ))}
                   </select>
                 </div>
 
-                {['on-notice', 'exited'].includes(statusEdit) && (
+                {['on-notice', 'exited', 'left', 'terminated'].includes(statusEdit) && (
                   <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-control space-y-3">
-                    {statusEdit === 'exited' && (
+                    {carriesLeavingDate(statusEdit) && (
                       <>
                         <div>
                           <label className="field-label text-amber-900">Official Date of Leaving</label>
@@ -1826,7 +1834,7 @@ export default function EmployeeDetail() {
                             </select>
                           </td>
                           <td className="py-2.5 px-3 text-right">
-                            {employee.status !== 'exited' && (
+                            {!hasLeft(employee.status) && (
                               <button
                                 type="button"
                                 onClick={() => removeAsset(a.id)}
@@ -2721,7 +2729,7 @@ export default function EmployeeDetail() {
         )}
 
         {/* Section 7: Exit Clearance & Departure Settlement Archive (for Exited Staff) */}
-        {(employee.status === 'exited' || exitRecord) && (
+        {(hasLeft(employee.status) || exitRecord) && (
           <div className="mb-4">
             <div className="text-xs uppercase font-bold tracking-wider text-gray-900 border-b border-gray-400 pb-1 mb-2">
               7. Exit Clearance & Departure Settlement Archive

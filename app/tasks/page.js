@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { createClient } from '../../lib/supabaseClient';
+import { EMPLOYED_STATUSES } from '../../lib/employmentStatus';
 import { syncChecklistRuns, formatDelayString } from '../../lib/checklistScheduler';
 
 function TasksAndChecklistsContent() {
@@ -92,7 +93,7 @@ function TasksAndChecklistsContent() {
     const { data: depts } = await supabase.from('departments').select('name').order('name');
     setDepartments((depts || []).map(d => d.name));
 
-    const { data: emps } = await supabase.from('employees').select('employee_id, name, department, designation').eq('status', 'active');
+    const { data: emps } = await supabase.from('employees').select('employee_id, name, department, designation').in('status', EMPLOYED_STATUSES);
     setEmployees(emps || []);
 
     // 3. Sync & load checklists

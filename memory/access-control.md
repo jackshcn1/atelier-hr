@@ -90,15 +90,15 @@ raise a quote may read the book it goes in.
 **The employee's own record decides who may sign in.** Not the accounts table,
 and not who happens to have signed in — those are consequences of it.
 
-- **An employee is made a user when their profile is made and marked Active.**
-  The account is there before they arrive, so their access can be set before
-  they arrive too. It is made by `lib/employeeAccounts.js`, called from the
-  employee page, the bulk import, the recruitment handover and the exit
-  clearance.
-- **Only an Active employee with a registered email may ask for a login code.**
-  The login page asks `/api/auth/login-code` first; anybody else is told they
-  are **not a member of the organisation**. The account is never made from the
-  login page — so nobody can get in by typing an email address.
+- **An employee is made a user when their profile is made and they are marked
+  as still employed.** The account is there before they arrive, so their access
+  can be set before they arrive too. It is made by `lib/employeeAccounts.js`,
+  called from the employee page, the bulk import, the recruitment handover and
+  the exit clearance.
+- **Only an employee who is still employed, with a registered email, may ask for
+  a login code.** The login page asks `/api/auth/login-code` first; anybody else
+  is told they are **not a member of the organisation**. The account is never
+  made from the login page — so nobody can get in by typing an email address.
 - **An employee with no email on file cannot sign in at all** — the code goes
   by email. Their access can still be set in the matrix, waiting for them.
 - **The two super admins are not on the employee list.** They are the owner's
@@ -126,11 +126,30 @@ The code is verified by the ordinary `verifyOtp` with the public key, so it is
 not a shortcut round the gate — the code only exists for an address the gate
 has already said yes to.
 
-### The access is revoked the moment they are moved off Active
+### Access is revoked the moment they have left
 
-The owner's words: *"the moment they are moved from active state, their access
-needs to be revoked."* So anything that is not Active revokes — and the rule
-lives in **two** places, which agree:
+The owner's words: *"an employee on notice needs to retain all the same access
+as a regular employee, until their status is moved to LEFT or TERMINATED or any
+other status that indicates they are no longer employed here."*
+
+So the rule is a **shortlist of the statuses that mean "still employed"**:
+
+```js
+export const EMPLOYED_STATUSES = ['active', 'on-notice'];   // lib/employmentStatus.js
+export const LEFT_STATUSES = ['exited', 'left', 'terminated'];
+```
+
+**An employee serving notice keeps everything a regular employee has** — their
+access, their payslips, their variable pay, and their place on the team lists
+(payroll, tasks, checklists, assets, compliance, the feedback form's waiter
+picker). `left` and `terminated` are **real status values**, so the owner can
+say it as they mean it; `exited` stays as it was.
+
+**Shortlist on purpose.** Anything not on the employed list has left — so a
+status nobody has thought of yet **shuts the door**, and the safe answer is
+the one that closes it.
+
+The rule lives in **two** places, which agree:
 
 1. **A trigger on `employees`** (`sync_employee_access_status()`) keeps
    `profiles.access_status` in step with the record, however the row was
@@ -141,11 +160,19 @@ lives in **two** places, which agree:
 2. **The application** (`lib/employeeAccounts.js`) also makes the account,
    writes the answer in force, and **ends the sessions**.
 
-**The one line to change** if an employee on notice should keep signing in:
+**`lib/employmentStatus.js` is the pure module both of them read** — no server,
+no database, no secrets — so the pages and the routes can ask the same
+question. `tests/access-verify.mjs` holds the database's trigger to the same
+list, so the two cannot drift apart.
+
+**The one line to change** if the employed list ever moves:
 
 ```js
-export const STATUSES_THAT_REVOKE = ['on-notice', 'exited'];   // lib/employeeAccounts.js
+export const EMPLOYED_STATUSES = ['active', 'on-notice'];   // lib/employmentStatus.js
 ```
+
+...and the trigger in `supabase/migrations/20261212100000_employment_status_rule.sql`
+with it.
 
 ### A forced sign-out is a ban
 

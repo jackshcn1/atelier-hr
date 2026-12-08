@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { createClient } from '../../../lib/supabaseClient';
 import { dueSoon, itemStatus, nextDueFrom, summarise } from '../../../lib/compliance';
 import { vendorNameKey } from '../../../lib/vendorName.js';
+import { EMPLOYED_STATUSES } from '../../../lib/employmentStatus';
 
 /**
  * app/operations/compliance/page.js — the compliance register.
@@ -139,7 +140,7 @@ export default function CompliancePage() {
       const [itemsRes, vendorsRes, employeesRes, templatesRes, runsRes] = await Promise.all([
         supabase.from('compliance_items').select('*').order('id'),
         supabase.from('vendors').select('id,name,description').order('name'),
-        supabase.from('employees').select('employee_id,name,designation').eq('status', 'active').order('name'),
+        supabase.from('employees').select('employee_id,name,designation').in('status', EMPLOYED_STATUSES).order('name'),
         supabase.from('checklist_templates').select('id,title,cadence,department,schedule_times,is_active').eq('is_active', true),
         supabase.from('checklist_runs').select('id,template_id,title,status,due_at,submitted_at,approved_at,department')
           .order('due_at', { ascending: false }).limit(400),
