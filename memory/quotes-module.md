@@ -289,6 +289,40 @@ contact details and our name.
 - **The rule stops 57 mm above the foot**, the way the owner's sheet has it —
   it trails down the page, but it does not run into the band.
 
+### Printing
+
+- **A4 is the default paper.** The `@page { size: A4; margin: 0 }` rule sits at
+  the **top level** of the quote page's stylesheet — not inside `@media print` —
+  because that is where the browser's print dialog looks for it when it decides
+  what paper to offer. Inside a media block it still applies to the page, but
+  the dialog does not read it, so the owner gets whatever the printer last used.
+- **The whole quote is one page.** The foot is pinned to the sheet with
+  `position: absolute`, so the body's bottom padding is wasted height — it was
+  58 mm and it is 20 mm now. Nothing may add to the height of the sheet when it
+  is printed, so `html`, `body` and `main` have their padding and their
+  min-height taken out in `@media print`.
+- **The line items carry no rule of their own.** The quote keeps its box: the
+  head of the table, the total and the outer frame are all still ruled. The
+  lines, the tax rows, the discount and the round-off sit in the open area,
+  with the vertical rules carrying on down the page — the way a tally quote
+  reads. The rows that are plain carry `quote-row-plain`, which takes the rule
+  above them and the rule below them away.
+- **The golden rule is a border, not a background.** Chrome leaves backgrounds
+  out of the print unless "Background graphics" is ticked in the print dialog;
+  a border always prints. That is why the rule used to vanish the moment the
+  quote was printed, and it is why the rule is checked in the test.
+- **The line height is measured, not guessed.** `LINE_MM` in the document is the
+  height of one line of the quote as it is now — 6.545 mm, which is the type and
+  the padding with no rule of its own. It was 6.9 mm when the lines were ruled,
+  because the rule was part of the line's height. If the type or the padding is
+  ever changed, measure the line again and change it with it: the gap between
+  the lines and the tax is measured against it, so a wrong number makes the tax
+  drift down the sheet a little further with every line on the quote.
+- **The proof is in the PDF's own drawing instructions.** A PDF keeps its
+  content in compressed streams, so inflate them and look for the golden colour
+  — that is how we know the rule is really on the printed page, and not only in
+  the browser's preview.
+
 ### How the document is laid out
 
 - **The "Rate (incl of tax)" column is not printed** — not on a discounted

@@ -124,16 +124,28 @@ export default function QuoteDocument({ quote, lines }) {
     + (showTaxColumn ? 8 : 0)
   );
 
-  // A cell that is empty, but keeps the table's columns in place.
+  // A cell that is empty, but keeps the table's columns in place. The plain
+  // one carries no rule, for the rows that sit in the open area.
   const blank = <td className="quote-cell" />;
+  const blankPlain = <td className="quote-cell quote-row-plain" />;
 
   // **The template is the same for every quote.** The space between the lines
   // and the tax belongs to the template, not to the quote: it is the same
   // whether the quote carries one line or twenty, so the tax and the total
   // always land in the same place on the sheet. It gives ground only when
   // the quote is long enough to need it.
+  //
+  // **LINE_MM is the height of one line of the quote, measured.** The line
+  // items carry no rule of their own, so a line is the text and the padding
+  // alone: 12.325pt of type at a line-height of 1.45, plus 1.1mm above and
+  // below — 6.545mm. (When the lines carried a rule of their own, a line was
+  // 6.9mm, and the gap was measured against that. Take the rule away and the
+  // line gets shorter, so the gap has to be measured against the line as it
+  // is now.) If the type or the padding is ever changed, measure the line
+  // again and change this with it — otherwise the tax drifts down the sheet
+  // a little further with every line on the quote.
   const TEMPLATE_GAP_MM = 52.5;
-  const LINE_MM = 6.9;
+  const LINE_MM = 6.545;
   const gapMm = Math.max(0, TEMPLATE_GAP_MM - (rows.length - 4) * LINE_MM);
   const columnCount = 5 + (showDiscountColumn ? 1 : 0) + (showTaxColumn ? 1 : 0);
 
@@ -226,19 +238,19 @@ export default function QuoteDocument({ quote, lines }) {
           <tbody>
             {rows.map(row => (
               <tr key={row.position ?? row.id}>
-                <td className="quote-cell">{row.position}</td>
-                <td className="quote-cell quote-strong">{row.description}</td>
-                <td className="quote-cell quote-right quote-strong">
+                <td className="quote-cell quote-row-plain">{row.position}</td>
+                <td className="quote-cell quote-strong quote-row-plain">{row.description}</td>
+                <td className="quote-cell quote-right quote-strong quote-row-plain">
                   {Number(row.quantity).toLocaleString('en-IN')} {row.unit}
                 </td>
-                <td className="quote-cell quote-right">{amount(row.rate)}</td>
+                <td className="quote-cell quote-right quote-row-plain">{amount(row.rate)}</td>
                 {showDiscountColumn ? (
-                  <td className="quote-cell quote-right">{amount(row.discountedRate)}</td>
+                  <td className="quote-cell quote-right quote-row-plain">{amount(row.discountedRate)}</td>
                 ) : null}
                 {showTaxColumn ? (
-                  <td className="quote-cell quote-right">{row.taxRate}%</td>
+                  <td className="quote-cell quote-right quote-row-plain">{row.taxRate}%</td>
                 ) : null}
-                <td className="quote-cell quote-right quote-strong">{amount(row.amount)}</td>
+                <td className="quote-cell quote-right quote-strong quote-row-plain">{amount(row.amount)}</td>
               </tr>
             ))}
 
@@ -248,7 +260,7 @@ export default function QuoteDocument({ quote, lines }) {
             {gapMm > 0 ? (
               <tr className="quote-gap">
                 {Array.from({ length: columnCount }, (_, c) => (
-                  <td key={c} className="quote-cell" style={{ height: `${gapMm}mm` }} />
+                  <td key={c} className="quote-cell quote-row-plain" style={{ height: `${gapMm}mm` }} />
                 ))}
               </tr>
             ) : null}
@@ -275,37 +287,37 @@ export default function QuoteDocument({ quote, lines }) {
               },
             ])).map(tax => (
               <tr key={tax.key}>
-                {blank}
-                {blank}
-                <td className="quote-cell quote-right quote-strong quote-label">{tax.label}</td>
-                <td className="quote-cell quote-right">{tax.half}%</td>
-                {showDiscountColumn ? blank : null}
-                {showTaxColumn ? blank : null}
-                <td className="quote-cell quote-right quote-strong">{amount(tax.amount)}</td>
+                {blankPlain}
+                {blankPlain}
+                <td className="quote-cell quote-right quote-strong quote-label quote-row-plain">{tax.label}</td>
+                <td className="quote-cell quote-right quote-row-plain">{tax.half}%</td>
+                {showDiscountColumn ? blankPlain : null}
+                {showTaxColumn ? blankPlain : null}
+                <td className="quote-cell quote-right quote-strong quote-row-plain">{amount(tax.amount)}</td>
               </tr>
             ))}
             {discountAmount > 0 ? (
               <tr>
-                {blank}
-                {blank}
-                <td className="quote-cell quote-right quote-strong quote-label">DISCOUNT</td>
-                <td className="quote-cell quote-right">
+                {blankPlain}
+                {blankPlain}
+                <td className="quote-cell quote-right quote-strong quote-label quote-row-plain">DISCOUNT</td>
+                <td className="quote-cell quote-right quote-row-plain">
                   {discountPercent ? `${discountPercent}%` : ''}
                 </td>
-                {showDiscountColumn ? blank : null}
-                {showTaxColumn ? blank : null}
-                <td className="quote-cell quote-right quote-strong">{signed(-discountAmount)}</td>
+                {showDiscountColumn ? blankPlain : null}
+                {showTaxColumn ? blankPlain : null}
+                <td className="quote-cell quote-right quote-strong quote-row-plain">{signed(-discountAmount)}</td>
               </tr>
             ) : null}
             {Number(quote.round_off) !== 0 ? (
               <tr>
-                {blank}
-                {blank}
-                <td className="quote-cell quote-right quote-strong quote-label">ROUND-OFF</td>
-                <td className="quote-cell" />
-                {showDiscountColumn ? blank : null}
-                {showTaxColumn ? blank : null}
-                <td className="quote-cell quote-right quote-strong">{signed(quote.round_off)}</td>
+                {blankPlain}
+                {blankPlain}
+                <td className="quote-cell quote-right quote-strong quote-label quote-row-plain">ROUND-OFF</td>
+                <td className="quote-cell quote-row-plain" />
+                {showDiscountColumn ? blankPlain : null}
+                {showTaxColumn ? blankPlain : null}
+                <td className="quote-cell quote-right quote-strong quote-row-plain">{signed(quote.round_off)}</td>
               </tr>
             ) : null}
             <tr>
@@ -427,14 +439,24 @@ export default function QuoteDocument({ quote, lines }) {
           height: auto;
         }
 
-        /* The golden rule, trailing down the sheet. */
+        /* The golden rule, trailing down the sheet.
+           It is drawn as a **border**, not a background: Chrome leaves
+           backgrounds out of the print unless "Background graphics" is
+           ticked, and a border always prints.
+
+           The line sits at 21.78mm, which is the middle of the logo's own
+           vertical line — the logo carries one, and the rule carries on
+           down from it. The browser paints a border in whole pixels, so
+           0.5mm comes out as 1px (0.26mm); the reference's own line is
+           0.35mm, and 1px is the nearer of the two widths we can ask for. */
         .quote-rule {
           position: absolute;
-          left: 21.65mm;
+          left: 21.78mm;
           top: 19.1mm;
           bottom: 57mm;
           width: 0.5mm;
-          background: #ec8a61;
+          box-sizing: border-box;
+          border-left: 0.5mm solid #ec8a61;
         }
 
         /* The title, at the top right, above the frame. */
@@ -453,7 +475,7 @@ export default function QuoteDocument({ quote, lines }) {
         .quote-body {
           position: relative;
           margin: 0 13mm 0 31.8mm;
-          padding: 43mm 0 58mm;
+          padding: 43mm 0 20mm;
         }
 
         /* The ruled frame. The tables sit one under the other, so the frame
@@ -508,6 +530,13 @@ export default function QuoteDocument({ quote, lines }) {
         }
         .quote-label {
           white-space: nowrap;
+        }
+        /* A row with no rule above it and none below it — the lines of the
+           quote sit inside one box, the way a tally quote does. The vertical
+           rules carry on down the page. */
+        .quote-row-plain {
+          border-top: 0;
+          border-bottom: 0;
         }
         /* The template's space: an empty band of the table, with the
            vertical rules carrying on through it. */
