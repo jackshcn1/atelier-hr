@@ -11,6 +11,12 @@ export default function FinanceOverviewPage() {
       href: '/finance/invoice-entry',
     },
     {
+      title: 'Petty Cash',
+      subtitle: 'The Cash Float',
+      description: 'The money in the drawer. A cash entry loads it, an expense takes from it, and the balance is what is actually there.',
+      href: '/finance/invoice-entry/petty',
+    },
+    {
       title: 'Costs & Expenses',
       subtitle: 'Cost Tracking',
       description: 'How the month is going against what it was forecast to be.',

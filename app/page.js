@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '../lib/supabaseClient';
 import { can } from '../lib/permissions.js';
+import { TOOL_PERMS } from '../lib/tools.js';
 
 export default function Home() {
   const router = useRouter();
@@ -91,12 +92,14 @@ export default function Home() {
       perms: ['view_calendar'],
     },
     {
-      title: 'Quotes',
-      subtitle: 'B2B Proformas',
-      description: 'Proforma quotes for corporate sales — numbered, printed to PDF, and ready to send',
-      href: '/quotes',
+      // **The quote book came in to the Tools module** — it was a main module
+      // of its own, and the owner brought it in with the rest of the toolbox.
+      title: 'Tools',
+      subtitle: 'The Employee Toolbox',
+      description: 'Everything to put something in — quotes, a bill, the petty cash float, customer feedback, checklists and tasks',
+      href: '/tools',
       accent: '#4a6b5c',
-      perms: ['view_quotes'],
+      perms: TOOL_PERMS,
     },
     {
       title: 'Settings',
