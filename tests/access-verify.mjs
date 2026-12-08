@@ -412,6 +412,128 @@ try {
     return true;
   });
 
+  await check('a role preset can be put on a person, and taken back', async () => {
+    const { people } = await (await fetch(`${APP}/api/admin/user-access`, { headers: authHeaders })).json();
+    const person = people.find(p => p.kind === 'employee' && !p.opensEverything);
+    assert.ok(person, 'there is no employee to try a role on');
+
+    // What they had before, so it can be put back.
+    const before = { ...(person.own || {}) };
+    const KEY = 'view_bills';
+
+    try {
+      const put = await fetch(`${APP}/api/admin/user-access`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({
+          scope: 'user-bulk',
+          subject: person.subject,
+          permissions: { [KEY]: true },
+        }),
+      });
+      assert.equal(put.status, 200, `the role was refused: ${(await put.clone().text()).slice(0, 120)}`);
+
+      const answer = await put.json();
+      const after = answer.people.find(p => String(p.subject) === String(person.subject));
+      assert.ok(after, 'the person was not in the answer');
+      assert.equal(after.own?.[KEY], true, 'the role did not take');
+      assert.equal(after.access?.[KEY], true, 'the role did not reach the answer in force');
+
+      // And the books agree.
+      const { data: row } = await service
+        .from('employee_access').select('permissions').eq('subject', String(person.subject)).maybeSingle();
+      assert.equal(row?.permissions?.[KEY], true, 'the books did not take the role');
+    } finally {
+      // Put it back exactly as it was found.
+      await fetch(`${APP}/api/admin/user-access`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({
+          scope: 'user-bulk',
+          subject: person.subject,
+          permissions: before,
+        }),
+      });
+    }
+
+    const { data: back } = await service
+      .from('employee_access').select('permissions').eq('subject', String(person.subject)).maybeSingle();
+    assert.deepEqual(back?.permissions || {}, before, 'the role was not put back');
+    return true;
+  });
+
+  await check('a revoked account is signed out, and can be given back', async () => {
+    const { data: profs } = await service
+      .from('profiles').select('id, email, access_status').not('employee_id', 'is', null).limit(1);
+    assert.ok(profs?.length, 'there is no employee account to try');
+    const person = profs[0];
+
+    // Their own live session.
+    const { data: link } = await admin.auth.admin.generateLink({ type: 'magiclink', email: person.email });
+    const { data: minted } = await admin.auth.verifyOtp({ token_hash: link.properties.hashed_token, type: 'magiclink' });
+    const raw = 'base64-' + Buffer.from(JSON.stringify(minted.session)).toString('base64url');
+    const empCookie = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token=${raw}`;
+    const empHeaders = { Authorization: `Bearer ${minted.session.access_token}`, Cookie: empCookie };
+
+    const before = await fetch(`${APP}/api/calendar`, { headers: empHeaders });
+    assert.equal(before.status, 200, 'the employee could not open a page they may open');
+
+    try {
+      const rev = await fetch(`${APP}/api/admin/user-access`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({ scope: 'access-status', subject: person.id, status: 'revoked' }),
+      });
+      assert.equal(rev.status, 200, `the revocation was refused: ${(await rev.clone().text()).slice(0, 120)}`);
+
+      // **The live session is dead** — this is the forced sign-out. The ban
+      // ends the session at the sign-in service, so the request is bounced to
+      // the sign-in page rather than answered.
+      const during = await fetch(`${APP}/api/calendar`, {
+        headers: empHeaders,
+        redirect: 'manual',
+      });
+      assert.ok(
+        during.status === 307 || during.status === 401,
+        `the session was still open: ${during.status}`,
+      );
+      if (during.status === 307) {
+        assert.ok(
+          String(during.headers.get('location') || '').includes('/login'),
+          'the session was not ended at the sign-in page',
+        );
+      }
+
+      // And the sign-in service says so itself.
+      const { error: bannedErr } = await admin.auth.getUser(minted.session.access_token);
+      assert.ok(bannedErr, 'the sign-in service still accepted the session');
+
+      // The ban is recorded on the account. **supabase-js's `getUserById`
+      // does not carry `banned_until`**, so the raw admin API is read.
+      const banned = await (await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${person.id}`, {
+        headers: {
+          apikey: SERVICE_KEY,
+          Authorization: `Bearer ${SERVICE_KEY}`,
+        },
+      })).json();
+      assert.ok(banned?.banned_until, 'the account was not banned, so the sessions would have lived on');
+    } finally {
+      // Give it back, and lift the ban.
+      await fetch(`${APP}/api/admin/user-access`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({ scope: 'access-status', subject: person.id, status: 'active' }),
+      });
+    }
+
+    const { data: after } = await service
+      .from('profiles').select('access_status').eq('id', person.id).maybeSingle();
+    assert.equal(after.access_status, 'active', 'the account was not given back');
+    const { data: lifted } = await admin.auth.admin.getUserById(person.id);
+    assert.ok(!lifted?.banned_until, 'the ban was not lifted');
+    return true;
+  });
+
   await check('a route refuses somebody who may not open it', async () => {
     // An employee's own session — the person with the least access on the books.
     const { data: empProfiles } = await service

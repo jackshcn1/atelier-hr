@@ -206,18 +206,26 @@ export async function POST(req) {
   const key = String(body?.key || '');
   const allowed = body?.allowed === true ? true : body?.allowed === false ? false : null;
 
-  if (!key) {
-    return NextResponse.json({ error: 'Which feature?' }, { status: 400 });
-  }
-  const known = PERMISSIONS[key];
-  if (!known) {
-    return NextResponse.json({ error: 'That is not a feature of this site.' }, { status: 400 });
-  }
-  if (known.adminOnly) {
-    return NextResponse.json(
-      { error: 'That one belongs to a super admin alone.' },
-      { status: 403 },
-    );
+  // **Two scopes do not name a feature.** One puts a whole role on a person,
+  // and one opens or closes an account — so the question "which feature?" is
+  // only asked of the scopes that answer it. Asking it of all of them meant
+  // those two could never be reached at all.
+  const needsKey = scope === 'blanket' || scope === 'user';
+
+  if (needsKey) {
+    if (!key) {
+      return NextResponse.json({ error: 'Which feature?' }, { status: 400 });
+    }
+    const known = PERMISSIONS[key];
+    if (!known) {
+      return NextResponse.json({ error: 'That is not a feature of this site.' }, { status: 400 });
+    }
+    if (known.adminOnly) {
+      return NextResponse.json(
+        { error: 'That one belongs to a super admin alone.' },
+        { status: 403 },
+      );
+    }
   }
 
   // ---- the blanket ---------------------------------------------------------
@@ -246,7 +254,9 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Who, and what?' }, { status: 400 });
     }
     const people = await readPeople();
-    const person = people.find(p => String(p.subject) === subject);
+    const person = people.find(
+      p => String(p.subject) === subject || String(p.profileId || '') === subject,
+    );
     if (!person) {
       return NextResponse.json({ error: 'There is no such person.' }, { status: 404 });
     }
@@ -256,6 +266,9 @@ export async function POST(req) {
         { status: 400 },
       );
     }
+    // **The row is keyed on the subject**, not on whatever the caller used to
+    // name the person — so the same person is always found in the same place.
+    const rowKey = String(person.subject);
     // The powers that cannot be given away are not in a preset either.
     const own = {};
     for (const [k, v] of Object.entries(given)) {
@@ -263,10 +276,10 @@ export async function POST(req) {
       own[k] = v === true;
     }
     if (Object.keys(own).length === 0) {
-      await getSupabase().from('employee_access').delete().eq('subject', subject);
+      await getSupabase().from('employee_access').delete().eq('subject', rowKey);
     } else {
       await getSupabase().from('employee_access').upsert({
-        subject,
+        subject: rowKey,
         kind: person.kind,
         permissions: own,
         updated_at: new Date().toISOString(),
@@ -293,7 +306,12 @@ export async function POST(req) {
     }
 
     const people = await readPeople();
-    const person = people.find(p => String(p.subject) === subject);
+    // **A person may be named either way** — by the subject the answer in
+    // force is keyed on (the employee id for an employee), or by their
+    // profile id. Both are asked for in different places.
+    const person = people.find(
+      p => String(p.subject) === subject || String(p.profileId || '') === subject,
+    );
     if (!person) {
       return NextResponse.json({ error: 'There is no such person.' }, { status: 404 });
     }
@@ -333,7 +351,9 @@ export async function POST(req) {
   }
 
   const people = await readPeople();
-  const person = people.find(p => String(p.subject) === subject);
+  const person = people.find(
+    p => String(p.subject) === subject || String(p.profileId || '') === subject,
+  );
   if (!person) {
     return NextResponse.json({ error: 'There is no such person.' }, { status: 404 });
   }
@@ -344,10 +364,14 @@ export async function POST(req) {
     );
   }
 
+  // **The row is keyed on the subject**, not on whatever the caller used to
+  // name the person.
+  const rowKey = String(person.subject);
+
   const { data: row } = await getSupabase()
     .from('employee_access')
     .select('permissions')
-    .eq('subject', subject)
+    .eq('subject', rowKey)
     .maybeSingle();
 
   const own = { ...(row?.permissions || {}) };
@@ -360,10 +384,10 @@ export async function POST(req) {
   // Nothing of their own left? Then there is no row to keep — the blanket is
   // the whole of their answer, and an empty row would only be clutter.
   if (Object.keys(own).length === 0) {
-    await getSupabase().from('employee_access').delete().eq('subject', subject);
+    await getSupabase().from('employee_access').delete().eq('subject', rowKey);
   } else {
     await getSupabase().from('employee_access').upsert({
-      subject,
+      subject: rowKey,
       kind: person.kind,
       permissions: own,
       updated_at: new Date().toISOString(),

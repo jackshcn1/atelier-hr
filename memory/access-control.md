@@ -155,6 +155,17 @@ once** — not just the next page they open. `admin.updateUserById(id,
 revoked profile before any permission is checked, so an ex-employee cannot
 read anything even in the moment before the ban lands.
 
+**The ban kills the token, so the request never reaches the route.** The
+middleware asks the sign-in service who the caller is, the service says the
+account is banned, and the request is **redirected to the sign-in page** —
+which is the forced sign-out the owner asked for, seen from the browser. The
+route's own guard answers 401 with `signOut` for the case where the token is
+still good.
+
+**supabase-js's `getUserById` does not carry `banned_until`** — the field is
+dropped by the library. Read the raw admin API
+(`GET /auth/v1/admin/users/{id}`) when the ban itself has to be checked.
+
 ## The presets
 
 `PRESETS` in the same file is what the four roles start with. **They are the
