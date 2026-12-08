@@ -105,8 +105,8 @@ export default function QuotePage() {
       <div className="max-w-shell mx-auto px-6 py-16 lg:py-24 print:max-w-none print:px-0 print:py-0">
         <div className="no-print">
           <div className="flex items-center gap-3 mb-6">
-            <Link href="/quotes" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
-              ← Quotes
+            <Link href="/tools" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
+              ← Tools
             </Link>
             <span className="text-ink-muted text-sm">
               {quote ? quote.quote_number : 'Quote'}

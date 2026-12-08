@@ -42,10 +42,10 @@ export default function NewQuotePage() {
     <main className="min-h-screen bg-page text-ink">
       <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
         <div className="flex items-center gap-3 mb-6">
-          <Link href="/quotes" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
-            ← Quotes
+          <Link href="/tools" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
+            ← Tools
           </Link>
-          <span className="text-ink-muted text-sm">New quote</span>
+          <span className="text-ink-muted text-sm">Tools / New Quote</span>
         </div>
 
         <div className="page-head">

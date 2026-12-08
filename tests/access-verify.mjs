@@ -913,6 +913,32 @@ try {
     return true;
   });
 
+  await check('every tool goes back to the toolbox', async () => {
+    // **A tool opened from the toolbox must take you back to the toolbox** —
+    // not to the module it also lives in. The owner asked for it: Petty Cash
+    // used to send you back to Invoice Entry, which is nowhere you wanted to be.
+    const tools = [
+      '/finance/invoice-entry/petty',
+      '/finance/invoice-entry',
+      '/customers/feedback/new',
+      '/quotes',
+      '/checklists',
+      '/tasks',
+    ];
+    for (const path of tools) {
+      await page.goto(`${APP}${path}`, { waitUntil: 'networkidle' });
+      await page.waitForTimeout(300);
+      const back = page.locator('a:has-text("← Tools")').first();
+      assert.ok(await back.count(), `${path} has no way back to the toolbox`);
+      assert.equal(
+        await back.getAttribute('href'),
+        '/tools',
+        `${path} goes back to the wrong place`,
+      );
+    }
+    return true;
+  });
+
   await check('the navigation offers only what the person may open', async () => {
     // A super admin may open everything, so every module's links are there.
     // **The quote book is in the Tools menu now** — the menu is a set of

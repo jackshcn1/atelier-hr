@@ -168,10 +168,10 @@ export default function InvoiceEntryPage() {
     <main className="min-h-screen bg-[#f6f4f2] text-[#1e1812]">
       <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
         <div className="flex items-center gap-3 mb-6">
-          <Link href="/finance" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
-            ← Back to Finance
+          <Link href="/tools" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
+            ← Tools
           </Link>
-          <span className="text-[#8b6f4e] text-sm">Finance / Invoice Entry</span>
+          <span className="text-[#8b6f4e] text-sm">Tools / Invoice Entry</span>
         </div>
 
         <div className="page-head mb-8">
