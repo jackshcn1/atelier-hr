@@ -8,7 +8,6 @@ import {
 } from '../../lib/quotes.js';
 import { todayInIST } from '../../lib/financePeriod.js';
 import MonthPicker from '../components/MonthPicker.js';
-import QuoteSettingsForm from '../components/QuoteSettingsForm.js';
 
 // The quote book.
 //
@@ -37,8 +36,6 @@ export default function QuotesPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState({});
-  // Whether the quote settings are open right here on the quotes page.
-  const [showSettings, setShowSettings] = useState(false);
 
   // **The period being looked at.** The month is the plain one, and the quick
   // options are the ones an owner actually asks for.
@@ -133,7 +130,9 @@ export default function QuotesPage() {
           <div className="note mb-8 text-bad">{error}</div>
         ) : null}
 
-        {/* The settings every quote carries — ours to change, from here. */}
+        {/* The settings every quote carries — ours to change. They live in the
+            Settings module, where every module's settings live; this is the
+            way in. The form itself is in one place, not two. */}
         <div className="panel mb-10">
           <div className="panel-body flex flex-wrap items-center justify-between gap-4">
             <div className="max-w-prose">
@@ -144,26 +143,10 @@ export default function QuotesPage() {
                 on the footer.
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowSettings(s => !s)}
-                className="btn-secondary text-xs"
-                aria-expanded={showSettings}
-              >
-                {showSettings ? 'Close' : 'Change these'}
-              </button>
-              <Link href="/settings?tab=quotes" className="btn-quiet text-xs">
-                Open in Settings
-              </Link>
-            </div>
+            <Link href="/settings?tab=quotes" className="btn-secondary text-xs shrink-0">
+              Change these
+            </Link>
           </div>
-
-          {showSettings ? (
-            <div className="panel-body border-t border-rule pt-6">
-              <QuoteSettingsForm />
-            </div>
-          ) : null}
         </div>
 
         {loading ? (

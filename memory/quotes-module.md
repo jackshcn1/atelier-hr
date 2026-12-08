@@ -306,6 +306,11 @@ details on the letterhead are **ours, and ours to change**.
   a revision keeps the terms its quote carries, whatever the settings say.
 - The route is `app/api/quote-settings/route.js` — reading needs the quote
   book, changing needs `manage_quote_settings`.
+- **The form lives in the Settings module, on its Quotes tab** — the owner's
+  decision (8 Dec 2026), and `app/components/QuoteSettingsForm.js` is rendered
+  there and nowhere else. The **quotes landing page carries a "Quote settings"
+  panel with a "Change these" link** to `/settings?tab=quotes`, so the way in is
+  on the quotes page as well — but the form is in one place, not two.
 - The migration is `supabase/migrations/20261208200000_add_quote_settings_and_access.sql`.
 
 ### Printing
