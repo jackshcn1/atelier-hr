@@ -23,6 +23,7 @@
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import { chromium } from 'playwright';
 
 import {
@@ -461,6 +462,35 @@ const authHeaders = {
   Authorization: `Bearer ${minted.session.access_token}`,
   Cookie: cookie,
 };
+
+/**
+ * The drawing instructions of a PDF, as text.
+ *
+ * A PDF keeps its content in compressed streams, so the colours and the shapes
+ * on the page are not readable until they are inflated. This is how we look at
+ * what is actually on the printed sheet — the golden rule is either in the
+ * instructions or it is not.
+ *
+ * @param {Buffer} pdf
+ * @returns {string}
+ */
+function inflatePdf(pdf) {
+  const raw = pdf.toString('latin1');
+  const parts = [];
+  const marker = /stream\r?\n/g;
+  let m;
+  while ((m = marker.exec(raw)) !== null) {
+    const start = m.index + m[0].length;
+    const end = raw.indexOf('endstream', start);
+    if (end < 0) continue;
+    let bytes = pdf.subarray(start, end);
+    while (bytes.length && (bytes[bytes.length - 1] === 10 || bytes[bytes.length - 1] === 13)) {
+      bytes = bytes.subarray(0, bytes.length - 1);
+    }
+    try { parts.push(zlib.inflateSync(bytes).toString('latin1')); } catch { /* not a flate stream */ }
+  }
+  return parts.join('\n');
+}
 
 /**
  * Take the books back to how they were found.
@@ -1278,6 +1308,130 @@ try {
         Math.abs(little.top - big.top) < 2,
         `the tax sits ${Math.round(little.top - big.top)}px apart on a one-line quote and a four-line quote`,
       );
+      return true;
+    });
+
+    // ---- printing -----------------------------------------------------------
+    // The owner's four asks, after the letterhead was deployed:
+    //   1. A4 by default, and the whole quote in one PDF.
+    //   2. No border between the line items — the quote keeps its box.
+    //   3. One page: the foot must not spill onto a second.
+    //   4. The golden rule must still be there when it is printed.
+
+    await check('the print is A4, and the whole quote is on one page', async () => {
+      await page.goto(`${APP}/quotes/${testQuoteId}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('text=Proforma Invoice', { timeout: 30000 });
+      await page.waitForTimeout(300);
+
+      // The @page rule has to sit at the **top level** of the stylesheet: that
+      // is where the print dialog looks for it, and that is what makes A4 the
+      // paper it offers by default. Inside @media print it is ignored here.
+      const pageRule = await page.evaluate(() => {
+        const PAGE = window.CSSRule.PAGE_RULE;
+        for (const sheet of document.styleSheets) {
+          let rules; try { rules = sheet.cssRules; } catch { continue; }
+          for (const r of rules) {
+            if (r.type === PAGE) return { size: r.style.size, margin: r.style.margin };
+          }
+        }
+        return null;
+      });
+      assert.ok(pageRule, 'the paper size is not set at all');
+      assert.match(pageRule.size, /a4/i, `the paper is ${pageRule.size}, not A4`);
+      assert.match(pageRule.margin, /^0(px)?$/, `the paper has a ${pageRule.margin} margin`);
+
+      // And what comes out of the printer is one page — with the browser's
+      // backgrounds off, which is how Chrome prints by default.
+      const pdf = await page.pdf({
+        format: 'A4', preferCSSPageSize: true, printBackground: false,
+        margin: { top: 0, right: 0, bottom: 0, left: 0 },
+      });
+      const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+      assert.equal(pages, 1, `the quote printed on ${pages} pages, not one`);
+      return true;
+    });
+
+    await check('the line items are not separated by a border', async () => {
+      await page.goto(`${APP}/quotes/${testQuoteId}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('text=Proforma Invoice', { timeout: 30000 });
+      const marks = await page.evaluate(() => {
+        const table = document.querySelector('.quote-table-lines');
+        if (!table) return null;
+        const edge = (el) => {
+          const s = getComputedStyle(el);
+          return { top: s.borderTopWidth, bottom: s.borderBottomWidth, left: s.borderLeftWidth, right: s.borderRightWidth };
+        };
+        const body = [...table.querySelectorAll('tbody tr')];
+        const isItem = (r) => {
+          const t = r.textContent;
+          return !/CGST|SGST|DISCOUNT|ROUND-OFF|Total/.test(t);
+        };
+        const items = body.filter(isItem);
+        const tax = body.filter((r) => /CGST|SGST|DISCOUNT|ROUND-OFF/.test(r.textContent));
+        const total = body.filter((r) => /Total/.test(r.textContent));
+        const head = table.querySelector('thead th');
+        return {
+          items: items.length,
+          itemEdges: items.map((r) => edge(r.cells[1])),
+          taxEdges: tax.map((r) => edge(r.cells[1])),
+          totalEdges: total.map((r) => edge(r.cells[1])),
+          headEdges: head ? edge(head) : null,
+          tableEdge: edge(table),
+          firstCell: items[0] ? edge(items[0].cells[0]) : null,
+          lastCell: items[0] ? edge(items[0].cells[items[0].cells.length - 1]) : null,
+        };
+      });
+      assert.ok(marks, 'the lines table is not on the page');
+      assert.ok(marks.items > 0, 'the quote carries no line items');
+      // No rule above or below a line item.
+      for (const e of marks.itemEdges) {
+        assert.equal(e.top, '0px', 'a line item has a rule above it');
+        assert.equal(e.bottom, '0px', 'a line item has a rule below it');
+      }
+      // Nor above or below the tax rows, the discount or the round-off.
+      for (const e of marks.taxEdges) {
+        assert.equal(e.top, '0px', 'a tax row has a rule above it');
+        assert.equal(e.bottom, '0px', 'a tax row has a rule below it');
+      }
+      // The box is still there: the head, the total and the outer frame.
+      assert.ok(parseFloat(marks.headEdges.bottom) > 0, 'the head of the table has lost its rule');
+      assert.ok(parseFloat(marks.totalEdges[0].top) > 0, 'the total has lost its rule');
+      assert.ok(parseFloat(marks.tableEdge.top) > 0, 'the table has lost its top edge');
+      assert.ok(parseFloat(marks.firstCell.left) > 0, 'the table has lost its left edge');
+      assert.ok(parseFloat(marks.lastCell.right) > 0, 'the table has lost its right edge');
+      return true;
+    });
+
+    await check('the golden rule prints', async () => {
+      // Chrome leaves **backgrounds** out of the print unless "Background
+      // graphics" is ticked — and a border always prints. So the rule has to
+      // be a border, or it disappears the moment the quote is printed.
+      await page.goto(`${APP}/quotes/${testQuoteId}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('text=Proforma Invoice', { timeout: 30000 });
+      const rule = await page.evaluate(() => {
+        const el = document.querySelector('.quote-rule');
+        if (!el) return null;
+        const s = getComputedStyle(el);
+        return { border: s.borderLeftWidth, colour: s.borderLeftColor, background: s.backgroundColor };
+      });
+      assert.ok(rule, 'the golden rule is not on the page');
+      assert.ok(parseFloat(rule.border) > 0, 'the golden rule is not a border, so it would not print');
+      assert.equal(rule.colour, 'rgb(236, 138, 97)', 'the rule is not the golden colour');
+      assert.match(rule.background, /rgba\(0, 0, 0, 0\)/, 'the rule is a background, and Chrome leaves those out of the print');
+
+      // And the printed page really does carry it: the PDF's own drawing
+      // instructions hold the golden colour, even with the backgrounds off.
+      const pdf = await page.pdf({
+        format: 'A4', preferCSSPageSize: true, printBackground: false,
+        margin: { top: 0, right: 0, bottom: 0, left: 0 },
+      });
+      const text = inflatePdf(pdf);
+      const gold = text.match(/\.?([\d.]+)\s+\.?([\d.]+)\s+\.?([\d.]+)\s+(?:rg|RG)/g) || [];
+      const isGolden = gold.some((c) => {
+        const n = c.split(/\s+/).map(Number);
+        return Math.abs(n[0] * 255 - 236) < 3 && Math.abs(n[1] * 255 - 138) < 3 && Math.abs(n[2] * 255 - 97) < 3;
+      });
+      assert.ok(isGolden, 'the golden rule is not in the printed PDF');
       return true;
     });
 

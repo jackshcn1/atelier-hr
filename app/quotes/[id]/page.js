@@ -251,14 +251,21 @@ export default function QuotePage() {
           overflow: hidden;
         }
 
+        /* **A4, with no margin on the page.** The rule sits here, at the top
+           level and not inside @media print, because that is where the
+           browser's print dialog looks for it — this is what makes A4 the
+           paper it offers by default. Chrome has nowhere to put a header or
+           a footer with no margin, so the browser's own headers and footers
+           are off too, and the sheet is the whole page. */
+        @page { size: A4; margin: 0; }
+
         @media print {
-          /* **A4, with no margin on the page.** Chrome has nowhere to put a
-             header or a footer, so the browser's own headers and footers are
-             off — and the sheet is the whole page. */
-          @page { size: A4; margin: 0; }
           nav, header, aside, .no-print { display: none !important; }
+          html, body { margin: 0 !important; padding: 0 !important; }
           body { background: white !important; }
-          main { padding: 0 !important; }
+          /* Nothing may add to the height of the sheet, or the printer sends
+             the foot onto a second page. */
+          main { padding: 0 !important; min-height: 0 !important; }
           .quote-sheet {
             border: 0 !important;
             border-radius: 0 !important;
