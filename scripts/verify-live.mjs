@@ -12,8 +12,9 @@
 //   node scripts/verify-live.mjs --expect "Maintenance POCs" --expect "Compliance"
 //   node scripts/verify-live.mjs --shot /tmp/operations.png
 //   node scripts/verify-live.mjs --email someone@example.com
+//   node scripts/verify-live.mjs --click Tools --expect "Petty Cash"
 //
-// Flags: --url, --email, --expect (repeatable), --shot, --headed.
+// Flags: --url, --email, --expect (repeatable), --shot, --headed, --click.
 //
 // Exit code 0 means: the page loaded signed in, and every --expect was found.
 // Nothing secret is printed: no token, no key.
@@ -36,6 +37,9 @@ const target = flag('url', `${LOCAL}${flag('path', '') || ''}`);
 const expects = flagAll('expect');
 const shot = flag('shot');
 const headed = args.includes('--headed');
+// **Open a menu first** — the navigation is a set of dropdowns, so the links
+// inside one are only on the page once it has been opened.
+const clickText = flag('click');
 
 // --- the environment -------------------------------------------------------
 function readEnv(file) {
@@ -134,7 +138,7 @@ let failed = false;
 try {
   const response = await page.goto(target, { waitUntil: 'networkidle' });
   const landed = new URL(page.url());
-  const body = await page.content();
+  let body = await page.content();
   const signedIn = !landed.pathname.startsWith('/login');
 
   console.log(`signed in as : ${email}`);
@@ -148,6 +152,20 @@ try {
     failed = true;
   } else {
     console.log('\nPASS  loaded signed in (the login gate was passed)');
+  }
+
+  if (clickText) {
+    const menu = page.locator(`nav button:has-text("${clickText}")`).first();
+    const count = await menu.count();
+    if (!count) {
+      console.log(`\nFAIL  no menu called "${clickText}" on the page`);
+      failed = true;
+    } else {
+      await menu.click();
+      await page.waitForTimeout(400);
+      body = await page.content();
+      console.log(`\nopened  : the "${clickText}" menu`);
+    }
   }
 
   for (const text of expects) {

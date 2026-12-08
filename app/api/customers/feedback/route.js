@@ -114,7 +114,11 @@ async function readSheet() {
  * anything.
  */
 export async function GET(request) {
-  const { denied } = await requirePermission(request, 'manage_feedback');
+  // **The permission that means "may record feedback"** — not the one that
+  // means "may read the answers". They are two different powers, and the
+  // matrix holds them apart: a captain given the form and not the answers
+  // must still be able to open the form and fill it in.
+  const { denied } = await requirePermission(request, 'record_feedback');
   if (denied) return denied;
 
   try {
@@ -185,7 +189,7 @@ export async function GET(request) {
  * POST — one response, recorded.
  */
 export async function POST(request) {
-  const { denied } = await requirePermission(request, 'manage_feedback');
+  const { denied } = await requirePermission(request, 'record_feedback');
   if (denied) return denied;
 
   try {

@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { createClient } from '../../lib/supabaseClient';
 import { can } from '../../lib/permissions.js';
+import { toolNavLinks } from '../../lib/tools.js';
 
 const ADMIN_NAV = [
   {
@@ -109,6 +110,11 @@ function isLinkActive(pathname, href) {
   // "Feedback" is the answers; "Record Feedback" is the form. They are two
   // different things, so only one of them is ever lit.
   if (pathOnly === '/customers/feedback') return pathname === '/customers/feedback';
+  // **The Tools module's links are exact** — "Invoice Entry" and "Petty Cash"
+  // are two different tools, so only one of them is ever lit.
+  if (pathOnly === '/finance/invoice-entry') return pathname === '/finance/invoice-entry';
+  if (pathOnly === '/finance/invoice-entry/petty') return pathname === '/finance/invoice-entry/petty';
+  if (pathOnly === '/quotes') return pathname === '/quotes';
   return pathname === pathOnly || pathname?.startsWith(`${pathOnly}/`);
 }
 
@@ -209,12 +215,15 @@ export default function Navbar() {
   const isLandingPage = pathname === '/';
   if (isLoginPage) return null;
 
+  // **The quote book lives in the Tools module now** — it was a main module
+  // of its own, and the owner brought it in. So `/quotes` is part of Tools.
   const currentModule = pathname.startsWith('/operations') ? 'operations' :
                         pathname.startsWith('/calendar') ? 'calendar' :
                         pathname.startsWith('/sales') ? 'sales' :
                         pathname.startsWith('/marketing') ? 'marketing' :
                         pathname.startsWith('/customers') ? 'customers' :
-                        pathname.startsWith('/quotes') ? 'quotes' :
+                        pathname.startsWith('/tools') ? 'tools' :
+                        pathname.startsWith('/quotes') ? 'tools' :
                         pathname.startsWith('/finance') ? 'finance' : 'hrms';
 
   // Define module-specific navigations.
@@ -323,25 +332,15 @@ export default function Navbar() {
         { label: 'Marketing', links: [{ href: '/marketing', label: 'Spends & ROI', perm: 'view_marketing' }] },
       ]
     },
-    quotes: {
-      admin: [
-        { label: 'Quotes', links: [
-          { href: '/quotes', label: 'All Quotes', perm: 'view_quotes' },
-          { href: '/quotes/new', label: 'New Quote', perm: 'manage_quotes' },
-        ] },
-      ],
-      employee: [
-        { label: 'Quotes', links: [
-          { href: '/quotes', label: 'All Quotes', perm: 'view_quotes' },
-          { href: '/quotes/new', label: 'New Quote', perm: 'manage_quotes' },
-        ] },
-      ]
-    },
+    // **The Tools module has no links of its own here** — its group is added
+    // to every module below, so the toolbox is one click away from anywhere.
+    tools: { admin: [], employee: [] },
     finance: {
       admin: [
         { label: 'Finance', links: [
           { href: '/finance', label: 'Overview', perm: 'view_finance' },
           { href: '/finance/invoice-entry', label: 'Invoice Entry', perm: 'enter_bills' },
+          { href: '/finance/invoice-entry/petty', label: 'Petty Cash', perm: 'enter_bills' },
           { href: '/finance/costs', label: 'Costs & Expenses', perm: 'view_finance' },
           { href: '/finance/bills', label: 'Bills', perm: 'view_bills' },
           { href: '/finance/vendors', label: 'Suppliers', perm: 'view_suppliers' },
@@ -375,9 +374,18 @@ export default function Navbar() {
     }
   };
 
+  // **The toolbox is always in the menu.** The owner asked for one window
+  // holding every tool a person uses, so it must be reachable from wherever
+  // they are — not only from its own landing page.
+  const TOOLS_GROUP = { label: 'Tools', links: toolNavLinks() };
+
+  const moduleGroups = isLandingPage
+    ? []
+    : (isAdmin ? MODULE_NAV[currentModule]?.admin : MODULE_NAV[currentModule]?.employee) || [];
+
   const groups = isLandingPage
     ? []
-    : (isAdmin ? MODULE_NAV[currentModule].admin : MODULE_NAV[currentModule].employee);
+    : moduleGroups.concat([TOOLS_GROUP]);
 
   // **The menu shows what the person may open.** A link whose feature they
   // may not open is not offered, and a group left with no links is not

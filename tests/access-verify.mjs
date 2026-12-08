@@ -844,6 +844,12 @@ try {
       contactPhone: '+91-9000000000',
     };
 
+    // **The quote to print is raised by this run.** The check used to lean on
+    // a quote somebody had left on the book, so it failed the moment the book
+    // was cleared — a test must not depend on the state it is testing.
+    const COMPANY = 'ZZ Access test company';
+    let raised = null;
+
     try {
       const put = await fetch(`${APP}/api/quote-settings`, {
         method: 'PUT',
@@ -852,12 +858,27 @@ try {
       });
       assert.equal(put.status, 200, 'the change was refused');
 
-      // And it is on the sheet.
-      const { data: quotes } = await service
-        .from('quotes').select('id').eq('quote_number', 'PI/ATL-053/Dec26').limit(1);
-      assert.ok(quotes?.length, 'there is no quote to print');
+      const post = await fetch(`${APP}/api/quotes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({
+          company_name: COMPANY,
+          company_address: '1 Test Street',
+          company_gst: '32AAAAA0000A1Z5',
+          quote_date: new Date().toISOString().slice(0, 10),
+          notes: 'Raised by the access test run',
+          lines: [{
+            description: 'Test item', quantity: 1, unit: 'pc',
+            mrp: 100, discounted: null, tax_rate: 5,
+          }],
+        }),
+      });
+      const postBody = await post.json().catch(() => ({}));
+      assert.ok(post.ok, `the quote was refused: ${postBody.error || post.status}`);
+      raised = postBody.quote || postBody;
 
-      await page.goto(`${APP}/quotes/${quotes[0].id}`, { waitUntil: 'networkidle' });
+      // And it is on the sheet.
+      await page.goto(`${APP}/quotes/${raised.id}`, { waitUntil: 'networkidle' });
       await page.waitForSelector('text=Proforma Invoice', { timeout: 30000 });
       const body = await page.locator('.quote-page').innerText();
       assert.ok(body.includes(MARKER), 'the change did not reach the sheet');
@@ -869,6 +890,19 @@ try {
         headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({ settings: original }),
       });
+
+      // And the quote this run raised is taken off the book again.
+      if (raised?.id) {
+        const { data: made } = await service
+          .from('quotes').select('id, serial').eq('id', raised.id).maybeSingle();
+        await service.from('quotes').delete().eq('id', raised.id);
+        await service.from('quote_companies').delete().eq('name', COMPANY);
+        // The number goes back with it — a number that is out there must never
+        // be handed out twice, and one that is not there may be handed again.
+        if (made?.serial) {
+          await service.rpc('release_quote_serial', { p_scope_key: 'all', p_serial: made.serial });
+        }
+      }
     }
 
     // And the books say it is back — not the route, the books.
@@ -881,10 +915,19 @@ try {
 
   await check('the navigation offers only what the person may open', async () => {
     // A super admin may open everything, so every module's links are there.
+    // **The quote book is in the Tools menu now** — the menu is a set of
+    // dropdowns, so the menu is opened before its links can be read.
     await page.goto(`${APP}/quotes`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(500);
+
+    const tools = page.locator('nav button:has-text("Tools")').first();
+    assert.ok(await tools.count(), 'the Tools menu is not in the menu');
+    await tools.click();
+    await page.waitForTimeout(400);
+
     const nav = await page.locator('nav').innerText();
-    assert.ok(nav.includes('Quotes'), 'the quote book is not in the menu');
+    assert.ok(nav.includes('All Quotes'), 'the quote book is not in the menu');
+    assert.ok(nav.includes('Petty Cash'), 'the petty cash float is not in the menu');
     return true;
   });
 } finally {

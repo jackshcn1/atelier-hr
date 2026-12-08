@@ -4,8 +4,15 @@ The quotes are the B2B proformas. The owner used to prepare each one by hand
 in a Google Sheet, export it to PDF and email it; now the team raises it in the
 app and prints it.
 
-It is its own main module in the navbar ("Quotes" — All Quotes, New Quote) and
-its own card on the home page.
+**The quote book now lives inside the Tools module** — the toolbox the owner
+asked for, holding every tool an employee needs to use (quotes, invoice entry,
+petty cash, feedback, checklists, tasks) in one window. The Tools module has its
+own card on the home page, and its dropdown is in the menu on every page. The
+quote book's own pages are unchanged: All Quotes, New Quote, and the document
+itself. See `lib/tools.js` for the list of tools.
+
+**A card in the toolbox is a link, not a copy.** The tool still lives where it
+lived — the quote book is still the quote book, with its own rules below.
 
 ## The number
 
@@ -16,6 +23,10 @@ was raised.
 - The last number the owner had handed out was **052** (`PI/ATL-052/Dec26`, the
   Guidehouse quote). So the counter is seeded at 52 and the first quote in the
   app is **053**.
+- **The dummies are gone.** Every quote and every saved company name raised
+  while the module was being built was a test — the owner cleared them all on
+  8 Dec 2026, so the book starts empty again. The counter stands where it was
+  (55) unless the owner asks for it to go back.
 - **The number is taken by the database**, not by the page — `next_quote_serial()`
   in `supabase/migrations/20261207120000_add_proforma_quotes.sql`. Two people can
   save a quote at the same moment, and one number must not be used twice.
