@@ -105,7 +105,7 @@ export default function AccessMatrix() {
               <th className="table-head text-left">The feature</th>
               {shown.map(p => (
                 <th key={p.id} className="table-head text-center w-32">
-                  <div className="font-medium text-ink">{p.name}</div>
+                  <div className="font-medium text-ink normal-case tracking-normal">{p.name}</div>
                   <div className="text-[0.7rem] font-normal text-ink-muted normal-case tracking-normal">
                     {p.isSuperAdmin ? 'super admin' : (p.role ? p.role.replace(/_/g, ' ') : '')}
                     {p.isSuperAdmin || p.role === 'admin' || p.role === 'super_admin' ? ' · opens everything' : ''}
