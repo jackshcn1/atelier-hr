@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { createClient } from '../../../lib/supabaseClient';
 import { computeSalarySplit } from '../../../lib/salarySplit';
+import { syncEmployeeAccess } from '../../../lib/employeeAccess';
 
 export default function EmployeeDetail() {
   const { id } = useParams();
@@ -293,8 +294,17 @@ export default function EmployeeDetail() {
       return;
     }
 
+    // **The account follows the record.** Moved off Active, the access is
+    // revoked and they are signed out where they stand; back to Active, the
+    // door opens again.
+    const account = await syncEmployeeAccess(id);
+
     setManagerAndStatusSaved(true);
-    notify('Reporting manager & employment status updated.');
+    notify(
+      account?.ok
+        ? 'Reporting manager & employment status updated.'
+        : 'Reporting manager & employment status updated. The sign-in account will be put right in a moment.'
+    );
     setTimeout(() => setManagerAndStatusSaved(false), 4000);
     load();
   }
@@ -330,6 +340,9 @@ export default function EmployeeDetail() {
     setError(''); setPersonalSaved(false);
     const { error } = await supabase.from('employees').update(personal).eq('employee_id', id);
     if (error) { setError(error.message); return; }
+    // The email on the record is the email the account signs in with, so a
+    // change here is put through to the account too.
+    await syncEmployeeAccess(id);
     setPersonalSaved(true);
     notify('Personal details saved.');
     load();

@@ -33,8 +33,13 @@ export async function middleware(request) {
   // login is no policy.
   const isPublicPage =
     request.nextUrl.pathname === '/privacy' || request.nextUrl.pathname === '/terms';
+  // The membership check asks whether an email may ask for a login code, and
+  // the login-code route sends it. Both have to be answered **before** anybody
+  // has signed in — that is the whole point of them — so they are the API
+  // routes the session gate lets through.
+  const isPublicApi = request.nextUrl.pathname.startsWith('/api/auth/');
 
-  if (!user && !isLoginPage && !isPublicPage) {
+  if (!user && !isLoginPage && !isPublicPage && !isPublicApi) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     return NextResponse.redirect(url);

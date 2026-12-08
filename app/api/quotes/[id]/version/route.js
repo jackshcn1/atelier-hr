@@ -59,7 +59,7 @@ function isDuplicateNumber(error) {
 }
 
 export async function POST(req, { params }) {
-  const { error: denied } = await requirePermission(req, 'manage_quotes');
+  const { denied } = await requirePermission(req, 'manage_quotes');
   if (denied) return denied;
 
   const { token, supabase } = clientFor(req);

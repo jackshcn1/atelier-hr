@@ -84,7 +84,7 @@ async function readQuote(supabase, id) {
  * Read one quote.
  */
 export async function GET(req, { params }) {
-  const { error: denied } = await requirePermission(req, 'view_quotes');
+  const { denied } = await requirePermission(req, 'view_quotes');
   if (denied) return denied;
 
   const { token, supabase } = clientFor(req);
@@ -116,7 +116,7 @@ export async function GET(req, { params }) {
  * quote is cancelled too.
  */
 export async function PATCH(req, { params }) {
-  const { error: denied } = await requirePermission(req, 'manage_quotes');
+  const { denied } = await requirePermission(req, 'manage_quotes');
   if (denied) return denied;
 
   const { token, supabase } = clientFor(req);
@@ -175,7 +175,7 @@ export async function PATCH(req, { params }) {
  * document must never be on another one.
  */
 export async function DELETE(req, { params }) {
-  const { error: denied } = await requirePermission(req, 'manage_quotes');
+  const { denied } = await requirePermission(req, 'manage_quotes');
   if (denied) return denied;
 
   const { token, supabase } = clientFor(req);

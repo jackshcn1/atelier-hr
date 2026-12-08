@@ -74,6 +74,8 @@ export async function POST(req) {
       );
     }
 
+    const cleanedEmail = email.trim().toLowerCase();
+
     // Only existing super admin can create a new super admin
     if (is_super_admin && !callerProfile?.is_super_admin) {
       return NextResponse.json(
@@ -87,7 +89,27 @@ export async function POST(req) {
       auth: { autoRefreshToken: false, persistSession: false }
     });
 
-    const cleanedEmail = email.trim().toLowerCase();
+    // **An employee's account is made from their employee record**, not from
+    // here — it is made when their profile is made and they are marked Active,
+    // and it is revoked the moment they are moved off it. So this page is for
+    // administrators, and an employee on the list cannot be added here.
+    const { data: onEmployeeList } = await adminClient
+      .from('employees')
+      .select('employee_id, name, status')
+      .ilike('email', cleanedEmail)
+      .is('deleted_at', null)
+      .limit(1)
+      .maybeSingle();
+
+    if (onEmployeeList) {
+      return NextResponse.json(
+        {
+          error: `${onEmployeeList.name} is on the employee list, so their account is made from their employee record — it is there already, and their access is set in the access matrix.`,
+        },
+        { status: 400 }
+      );
+    }
+
     const finalDisplayName = (display_name || cleanedEmail.split('@')[0]).trim();
 
     // 1. Create user in Supabase Auth

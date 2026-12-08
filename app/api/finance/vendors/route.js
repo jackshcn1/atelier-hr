@@ -30,7 +30,7 @@ const empty = {
 };
 
 export async function GET(request) {
-  const { error: denied } = await requirePermission(request, 'view_suppliers');
+  const { denied } = await requirePermission(request, 'view_suppliers');
   if (denied) return denied;
 
   try {
@@ -122,7 +122,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { error: denied } = await requirePermission(request, 'view_suppliers');
+  const { denied } = await requirePermission(request, 'view_suppliers');
   if (denied) return denied;
 
   try {
@@ -177,7 +177,7 @@ export async function POST(request) {
 }
 
 export async function PATCH(request) {
-  const { error: denied } = await requirePermission(request, 'view_suppliers');
+  const { denied } = await requirePermission(request, 'view_suppliers');
   if (denied) return denied;
 
   try {
@@ -233,7 +233,7 @@ export async function PATCH(request) {
 }
 
 export async function DELETE(request) {
-  const { error: denied } = await requirePermission(request, 'view_suppliers');
+  const { denied } = await requirePermission(request, 'view_suppliers');
   if (denied) return denied;
 
   try {

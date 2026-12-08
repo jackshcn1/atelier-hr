@@ -27,6 +27,7 @@ import { NextResponse } from 'next/server';
 import { requirePermission } from '../../../../lib/access.js';
 import { getSupabase } from '../../../../lib/supabaseServer.js';
 import { PERMISSIONS, mergeAccess } from '../../../../lib/permissions.js';
+import { banUser, unbanUser } from '../../../../lib/employeeAccounts.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,15 +71,19 @@ async function materialise() {
 
 /** The people: every active employee, and the accounts that are not one. */
 async function readPeople() {
-  const [employees, profiles, ownRows] = await Promise.all([
+  const [employees, allEmployees, profiles, ownRows] = await Promise.all([
     getSupabase()
       .from('employees')
       .select('employee_id, name, email, phone, designation, department, status')
       .eq('status', 'active')
       .is('deleted_at', null),
     getSupabase()
+      .from('employees')
+      .select('employee_id, name, email, status')
+      .is('deleted_at', null),
+    getSupabase()
       .from('profiles')
-      .select('id, email, display_name, role, is_super_admin, employee_id, access_status, permissions, department'),
+      .select('id, email, display_name, role, is_super_admin, employee_id, access_status, permissions, department, department_scope'),
     getSupabase().from('employee_access').select('subject, permissions'),
   ]);
 
@@ -87,7 +92,11 @@ async function readPeople() {
   const people = [];
   const taken = new Set();
 
-  // Every active employee is a column, whether or not they have ever signed in.
+  const opensEverything = (p) => Boolean(
+    p?.is_super_admin || p?.role === 'admin' || p?.role === 'super_admin',
+  );
+
+  // Every active employee is here, whether or not they have ever signed in.
   for (const e of employees.data || []) {
     const subject = e.employee_id;
     taken.add(String(subject));
@@ -99,6 +108,9 @@ async function readPeople() {
     people.push({
       subject: String(subject),
       kind: 'employee',
+      // **An administrator is shown with the administrators**, whatever their
+      // employee record says — one person, one place.
+      group: opensEverything(profile) ? 'admin' : 'employee',
       name: e.name || e.email || `Employee ${subject}`,
       email: e.email || null,
       department: e.department || null,
@@ -107,9 +119,7 @@ async function readPeople() {
       profileId: profile?.id || null,
       hasAccount: Boolean(profile),
       isSuperAdmin: Boolean(profile?.is_super_admin),
-      opensEverything: Boolean(
-        profile?.is_super_admin || profile?.role === 'admin' || profile?.role === 'super_admin',
-      ),
+      opensEverything: opensEverything(profile),
       accessStatus: profile?.access_status || 'active',
       own: ownBy.get(String(subject)) || {},
     });
@@ -117,23 +127,31 @@ async function readPeople() {
 
   // And the accounts that are not an active employee — the super admins, and
   // anyone whose own row is on the books but who has left.
+  const leftById = new Map((allEmployees.data || []).map(e => [String(e.employee_id), e]));
   for (const p of profiles.data || []) {
     if (p.employee_id && taken.has(String(p.employee_id))) continue;
-    const subject = p.id;
+
+    // Is this account somebody who has left? Then it is shown as such, and
+    // not as an administrator.
+    const emp = p.employee_id ? leftById.get(String(p.employee_id)) : null;
+    const isPast = Boolean(emp && emp.status !== 'active');
+
     people.push({
-      subject: String(subject),
+      subject: String(p.id),
       kind: 'account',
-      name: p.display_name || p.email || 'Account',
+      group: isPast ? 'past' : 'admin',
+      name: p.display_name || emp?.name || p.email || 'Account',
       email: p.email || null,
-      department: p.department || null,
-      designation: null,
+      department: p.department || emp?.department || null,
+      designation: emp?.designation || null,
       employeeId: p.employee_id || null,
       profileId: p.id,
+      departmentScope: p.department_scope || 'own_department',
       hasAccount: true,
       isSuperAdmin: Boolean(p.is_super_admin),
-      opensEverything: Boolean(p.is_super_admin || p.role === 'admin' || p.role === 'super_admin'),
+      opensEverything: opensEverything(p),
       accessStatus: p.access_status || 'active',
-      own: ownBy.get(String(subject)) || {},
+      own: ownBy.get(String(p.id)) || {},
     });
   }
 
@@ -164,7 +182,7 @@ async function readTheAnswer() {
  * The people, and what each of them may open.
  */
 export async function GET(req) {
-  const { error: denied } = await requirePermission(req, 'manage_user_access');
+  const { denied } = await requirePermission(req, 'manage_user_access');
   if (denied) return denied;
 
   return NextResponse.json(await readTheAnswer());
@@ -174,7 +192,7 @@ export async function GET(req) {
  * Set the blanket, or set one person's own layer.
  */
 export async function POST(req) {
-  const { error: denied } = await requirePermission(req, 'manage_user_access');
+  const { denied } = await requirePermission(req, 'manage_user_access');
   if (denied) return denied;
 
   let body;
@@ -257,6 +275,51 @@ export async function POST(req) {
     await materialise();
     const answer = await readTheAnswer();
     return NextResponse.json({ ok: true, scope, subject, ...answer });
+  }
+
+  // ---- open or close an account, and sign them out while they are in ----
+  //
+  // Revoking access is not only a matter of the flag: the person must be
+  // **signed out**, and the way to do that is to end the sessions they are
+  // holding. A ban does it in one move — every session they have, at once.
+  if (scope === 'access-status') {
+    const subject = String(body?.subject || '');
+    const status = String(body?.status || '');
+    if (!subject) {
+      return NextResponse.json({ error: 'Who?' }, { status: 400 });
+    }
+    if (!['active', 'revoked', 'inactive'].includes(status)) {
+      return NextResponse.json({ error: 'Open or closed?' }, { status: 400 });
+    }
+
+    const people = await readPeople();
+    const person = people.find(p => String(p.subject) === subject);
+    if (!person) {
+      return NextResponse.json({ error: 'There is no such person.' }, { status: 404 });
+    }
+    if (!person.profileId) {
+      return NextResponse.json(
+        { error: 'That person has no account yet, so there is nothing to close.' },
+        { status: 400 },
+      );
+    }
+    if (person.isSuperAdmin) {
+      return NextResponse.json(
+        { error: 'The primary Super Admin account cannot be closed.' },
+        { status: 403 },
+      );
+    }
+
+    await getSupabase()
+      .from('profiles')
+      .update({ access_status: status, updated_at: new Date().toISOString() })
+      .eq('id', person.profileId);
+
+    // And the sessions go.
+    await (status === 'active' ? unbanUser(getSupabase(), person.profileId) : banUser(getSupabase(), person.profileId));
+
+    const answer = await readTheAnswer();
+    return NextResponse.json({ ok: true, scope, subject, status, ...answer });
   }
 
   // ---- one person ----------------------------------------------------------

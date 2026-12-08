@@ -2,6 +2,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { createClient } from '../../lib/supabaseClient';
 import { computeSalarySplit } from '../../lib/salarySplit';
+import { syncEmployeeAccess } from '../../lib/employeeAccess';
 
 const initialEmptyForm = {
   // 1. Role & Job Basics
@@ -613,6 +614,11 @@ export default function EmployeesPage() {
         await supabase.from('employees').update({ acknowledgment_id: ackData.id }).eq('employee_id', cleanId);
       }
 
+      // 10. The account. **An employee is made a user when their profile is
+      // made and marked Active** — so the account is there before they arrive,
+      // and their access can be set before they arrive too.
+      const account = await syncEmployeeAccess(cleanId);
+
       // Reset form & state
       setForm(initialEmptyForm);
       setAssetsForm({
@@ -628,7 +634,11 @@ export default function EmployeesPage() {
       setIsSignedCollected(false);
       setShowForm(false);
       setSubmitting(false);
-      setMessage(`✓ ${form.name.trim()} successfully onboarded with status: ${calcOnboardingStatus}!`);
+      setMessage(
+        account?.ok
+          ? `✓ ${form.name.trim()} successfully onboarded with status: ${calcOnboardingStatus}!`
+          : `✓ ${form.name.trim()} successfully onboarded with status: ${calcOnboardingStatus}! (The sign-in account will be made in a moment.)`
+      );
       load();
     } catch (err) {
       setError(err.message || 'Failed to create employee.');

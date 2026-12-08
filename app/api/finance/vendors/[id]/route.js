@@ -26,7 +26,7 @@ import { supplierDue } from '../../../../../lib/debitNotes.js';
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
 
 export async function GET(request, { params }) {
-  const { error: denied } = await requirePermission(request, 'view_suppliers');
+  const { denied } = await requirePermission(request, 'view_suppliers');
   if (denied) return denied;
 
   try {

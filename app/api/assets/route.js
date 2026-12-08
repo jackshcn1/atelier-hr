@@ -95,7 +95,7 @@ function writeRefused(error) {
  * Read the register.
  */
 export async function GET(req) {
-  const { error: denied } = await requirePermission(req, 'view_assets');
+  const { denied } = await requirePermission(req, 'view_assets');
   if (denied) return denied;
 
   const { token, supabase } = clientFor(req);
@@ -217,7 +217,7 @@ export async function GET(req) {
  * assets, not one row saying twelve.
  */
 export async function POST(req) {
-  const { error: denied } = await requirePermission(req, 'view_assets');
+  const { denied } = await requirePermission(req, 'view_assets');
   if (denied) return denied;
 
   const { token, supabase } = clientFor(req);
@@ -349,7 +349,7 @@ export async function POST(req) {
  * the record says who moved what, and when.
  */
 export async function PATCH(req) {
-  const { error: denied } = await requirePermission(req, 'view_assets');
+  const { denied } = await requirePermission(req, 'view_assets');
   if (denied) return denied;
 
   const { token, supabase } = clientFor(req);
@@ -482,7 +482,7 @@ export async function PATCH(req) {
  * here is still a record.
  */
 export async function DELETE(req) {
-  const { error: denied } = await requirePermission(req, 'view_assets');
+  const { denied } = await requirePermission(req, 'view_assets');
   if (denied) return denied;
 
   const { token, supabase } = clientFor(req);

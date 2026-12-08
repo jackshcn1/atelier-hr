@@ -12,7 +12,7 @@ import { monthCosts } from '../../../../lib/financeCosts.js';
 //
 // GET with a month answers "which of these have their invoice in yet".
 export async function GET(request) {
-  const { error: denied } = await requirePermission(request, 'manage_standing_costs');
+  const { denied } = await requirePermission(request, 'manage_standing_costs');
   if (denied) return denied;
 
   try {
@@ -43,7 +43,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { error: denied } = await requirePermission(request, 'manage_standing_costs');
+  const { denied } = await requirePermission(request, 'manage_standing_costs');
   if (denied) return denied;
 
   try {
@@ -74,7 +74,7 @@ export async function POST(request) {
 }
 
 export async function PATCH(request) {
-  const { error: denied } = await requirePermission(request, 'manage_standing_costs');
+  const { denied } = await requirePermission(request, 'manage_standing_costs');
   if (denied) return denied;
 
   try {
@@ -106,7 +106,7 @@ export async function PATCH(request) {
 }
 
 export async function DELETE(request) {
-  const { error: denied } = await requirePermission(request, 'manage_standing_costs');
+  const { denied } = await requirePermission(request, 'manage_standing_costs');
   if (denied) return denied;
 
   try {

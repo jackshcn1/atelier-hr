@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../lib/supabaseClient';
 
@@ -10,12 +10,32 @@ export default function LoginPage() {
   // Mode: 'employee' (OTP) | 'admin' (Password)
   const [loginMode, setLoginMode] = useState('employee');
 
+  // **Already signed in?** The sign-in link the employee clicks in their email
+  // brings them back here with the session already made, so they are sent
+  // straight on to the module list rather than being asked to sign in again.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session && !cancelled) router.replace('/');
+      } catch {
+        // No session — the page carries on.
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Employee OTP state
   const [employeeEmail, setEmployeeEmail] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [sendingOtp, setSendingOtp] = useState(false);
   const [verifyingOtp, setVerifyingOtp] = useState(false);
+  // **How many digits the code is** — the server says, so the page never
+  // guesses and the employee is never told to type a code they cannot fit in.
+  const [codeDigits, setCodeDigits] = useState(8);
 
   // Admin Password state
   const [adminEmail, setAdminEmail] = useState('');
@@ -31,6 +51,15 @@ export default function LoginPage() {
   const [error, setError] = useState('');
 
   // 1. Employee: Send Email OTP
+  //
+  // **Only an Active employee with an email on file is sent a code.** The
+  // check is made against the employee record — the accounts table is a
+  // consequence of it — so somebody who has never signed in is still a member,
+  // and somebody who has left is not, however old their account is.
+  //
+  // The code is made and sent by the server, which is the only way it can be
+  // sent free of charge — and the server says how many digits it is, so this
+  // page never has to guess.
   async function handleSendOtp(e) {
     e.preventDefault();
     setError('');
@@ -43,19 +72,48 @@ export default function LoginPage() {
     }
 
     setSendingOtp(true);
-    const { error: otpErr } = await supabase.auth.signInWithOtp({
-      email,
-      options: {
-        shouldCreateUser: true
-      }
-    });
 
-    setSendingOtp(false);
-    if (otpErr) {
-      setError(otpErr.message || 'Failed to send login code. Please verify your email.');
-    } else {
+    try {
+      const res = await fetch('/api/auth/login-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const answer = await res.json().catch(() => ({}));
+
+      if (!answer.ok) {
+        setSendingOtp(false);
+
+        // **The mail could not go out.** A sign-in link does not depend on our
+        // mail working, so the employee is sent that instead — they click it
+        // and they are in. Being locked out is not an option.
+        if (answer.fallback === 'link') {
+          const { error: linkErr } = await supabase.auth.signInWithOtp({
+            email,
+            options: {
+              shouldCreateUser: false,
+              emailRedirectTo: window.location.origin,
+            },
+          });
+          if (linkErr) {
+            setError('The login code could not be sent. Please try again in a moment, or contact management.');
+          } else {
+            setMessage(`✓ We could not send a code, so we have emailed you a sign-in link instead. Open it and you will be signed in.`);
+          }
+          return;
+        }
+
+        setError(answer.message || 'The code could not be sent. Please try again.');
+        return;
+      }
+
+      setCodeDigits(answer.digits || 8);
       setOtpSent(true);
-      setMessage(`✓ A 6-digit login code has been sent to ${email}. Please check your inbox.`);
+      setMessage(`✓ A ${answer.digits || 8}-digit login code has been sent to ${email}. Please check your inbox.`);
+      setSendingOtp(false);
+    } catch {
+      setSendingOtp(false);
+      setError('The code could not be sent. Please try again in a moment.');
     }
   }
 
@@ -69,7 +127,7 @@ export default function LoginPage() {
     const token = otpCode.trim();
 
     if (!token) {
-      setError('Please enter the 6-digit code received on your email.');
+      setError('Please enter the code received on your email.');
       return;
     }
 
@@ -97,11 +155,9 @@ export default function LoginPage() {
         return;
       }
 
-      if (profile?.is_super_admin || profile?.role === 'admin' || profile?.role === 'super_admin' || profile?.permissions?.manage_users) {
-        router.push('/payroll');
-      } else {
-        router.push('/my-payslips');
-      }
+      // **The module list is the landing page** — every module, in one
+      // screen — for an employee and an administrator alike.
+      router.push('/');
       router.refresh();
     }
   }
@@ -134,7 +190,8 @@ export default function LoginPage() {
         return;
       }
 
-      router.push('/payroll');
+      // **The module list is the landing page**, the same as for an employee.
+      router.push('/');
       router.refresh();
     }
   }
@@ -185,7 +242,7 @@ export default function LoginPage() {
             ATELIER HR
           </h1>
           <p style={{ margin: 0, fontSize: 13, color: '#6b7280' }}>
-            {loginMode === 'employee' ? 'Employee Payslip & Self-Service Portal' : 'Admin & Management Portal'}
+            {loginMode === 'employee' ? 'Employee sign-in — a code sent to your email' : 'Admin & Management Portal'}
           </p>
         </div>
 
@@ -266,7 +323,8 @@ export default function LoginPage() {
                     }}
                   />
                   <span style={{ fontSize: 11, color: '#6b7280', marginTop: 4, display: 'block' }}>
-                    Enter the email registered on your Atelier employee profile.
+                    Enter the email registered on your Atelier employee profile. Only
+                    Active employees with an email on file can sign in here.
                   </span>
                 </div>
 
@@ -292,16 +350,16 @@ export default function LoginPage() {
               <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div>
                   <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 6 }}>
-                    Enter 6-Digit Code
+                    Enter the {codeDigits}-digit code
                   </label>
                   <input
                     type="text"
                     inputMode="numeric"
                     pattern="[0-9]*"
-                    placeholder="123456"
+                    placeholder={'0'.repeat(codeDigits)}
                     value={otpCode}
                     onChange={e => setOtpCode(e.target.value)}
-                    maxLength={6}
+                    maxLength={codeDigits}
                     autoFocus
                     required
                     style={{

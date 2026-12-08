@@ -32,7 +32,7 @@ function clientFor(req) {
  * Read the companies on record.
  */
 export async function GET(req) {
-  const { error: denied } = await requirePermission(req, 'view_quotes');
+  const { denied } = await requirePermission(req, 'view_quotes');
   if (denied) return denied;
 
   const { token, supabase } = clientFor(req);

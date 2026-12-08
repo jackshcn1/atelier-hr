@@ -25,7 +25,7 @@ import {
 // transfer share one date, one form of payment and one bank reference.
 
 export async function POST(request) {
-  const { error: denied } = await requirePermission(request, 'manage_bills');
+  const { denied } = await requirePermission(request, 'manage_bills');
   if (denied) return denied;
 
   try {

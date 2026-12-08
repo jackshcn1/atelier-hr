@@ -113,7 +113,7 @@ async function readSheet() {
  * anything.
  */
 export async function GET(request) {
-  const { error: denied } = await requirePermission(request, 'manage_feedback');
+  const { denied } = await requirePermission(request, 'manage_feedback');
   if (denied) return denied;
 
   try {
@@ -184,7 +184,7 @@ export async function GET(request) {
  * POST — one response, recorded.
  */
 export async function POST(request) {
-  const { error: denied } = await requirePermission(request, 'manage_feedback');
+  const { denied } = await requirePermission(request, 'manage_feedback');
   if (denied) return denied;
 
   try {

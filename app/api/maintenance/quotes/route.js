@@ -28,7 +28,7 @@ function formatQuote(q) {
 }
 
 export async function GET(req) {
-  const { error: denied } = await requirePermission(req, 'manage_maintenance');
+  const { denied } = await requirePermission(req, 'manage_maintenance');
   if (denied) return denied;
 
   const { searchParams } = new URL(req.url);
@@ -44,7 +44,7 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
-  const { error: denied } = await requirePermission(req, 'manage_maintenance');
+  const { denied } = await requirePermission(req, 'manage_maintenance');
   if (denied) return denied;
 
   const { job_id, vendor_name, quote_type, cost, estimated_delivery, status, line_items, date, poc_id } = await req.json();
@@ -76,7 +76,7 @@ export async function POST(req) {
 }
 
 export async function PATCH(req) {
-  const { error: denied } = await requirePermission(req, 'manage_maintenance');
+  const { denied } = await requirePermission(req, 'manage_maintenance');
   if (denied) return denied;
 
   const { id, is_approved, status, line_items, date, cost, poc_id } = await req.json();

@@ -87,21 +87,73 @@ raise a quote may read the book it goes in.
 
 ## How an employee signs in, and what that makes them
 
-**Nobody has to make an account for an employee.** The login page sends a
-six-digit code to the email address, with `shouldCreateUser: true` — so
-Supabase makes the account on the spot the first time an employee asks for a
-code. A database trigger, `handle_new_user()`, then finds the employee by
-email and writes their `profiles` row: their name, their department, their
-role, and **the blanket and their own layer put together**.
+**The employee's own record decides who may sign in.** Not the accounts table,
+and not who happens to have signed in — those are consequences of it.
 
-So:
-
-- **An active employee with an email on the employee list becomes a user the
-  moment they ask for a login code.** Nothing else is needed.
+- **An employee is made a user when their profile is made and marked Active.**
+  The account is there before they arrive, so their access can be set before
+  they arrive too. It is made by `lib/employeeAccounts.js`, called from the
+  employee page, the bulk import, the recruitment handover and the exit
+  clearance.
+- **Only an Active employee with a registered email may ask for a login code.**
+  The login page asks `/api/auth/login-code` first; anybody else is told they
+  are **not a member of the organisation**. The account is never made from the
+  login page — so nobody can get in by typing an email address.
 - **An employee with no email on file cannot sign in at all** — the code goes
   by email. Their access can still be set in the matrix, waiting for them.
 - **The two super admins are not on the employee list.** They are the owner's
-  own accounts, and they may open everything.
+  own accounts, they may open everything, and the employee's rule never
+  touches them.
+
+### The code is sent by our own mailer
+
+**The free tier's sign-in mail carries a link and no code**, and the email
+templates cannot be changed on a free project — the platform refuses them.
+So the code is made on the server (`admin.generateLink`, the same mechanism
+the sign-in service uses) and **sent by the project's own SMTP**, the same
+Gmail account the nightly pull uses. It costs nothing extra.
+
+The page asks the server how many digits the code is, so it never guesses:
+this project issues **8-digit** codes (`mailer_otp_length`), and the old page
+said "6" and stopped the input at six — so an employee could never have typed
+their code.
+
+**If our mail cannot go out, the employee is not locked out.** The server says
+so and the browser asks the sign-in service for a link instead, which does not
+depend on our mail working. Being locked out is not an option.
+
+The code is verified by the ordinary `verifyOtp` with the public key, so it is
+not a shortcut round the gate — the code only exists for an address the gate
+has already said yes to.
+
+### The access is revoked the moment they are moved off Active
+
+The owner's words: *"the moment they are moved from active state, their access
+needs to be revoked."* So anything that is not Active revokes — and the rule
+lives in **two** places, which agree:
+
+1. **A trigger on `employees`** (`sync_employee_access_status()`) keeps
+   `profiles.access_status` in step with the record, however the row was
+   written — the employee page, the exit clearance, the bulk import, or a
+   script at three in the morning. It only acts when the **status** or the
+   **deletion** has changed, so an unrelated edit never undoes a deliberate
+   revocation.
+2. **The application** (`lib/employeeAccounts.js`) also makes the account,
+   writes the answer in force, and **ends the sessions**.
+
+**The one line to change** if an employee on notice should keep signing in:
+
+```js
+export const STATUSES_THAT_REVOKE = ['on-notice', 'exited'];   // lib/employeeAccounts.js
+```
+
+### A forced sign-out is a ban
+
+Supabase holds the sessions, so **a ban ends every session the person has, at
+once** — not just the next page they open. `admin.updateUserById(id,
+{ ban_duration })` does it; `'none'` lifts it. The server also refuses a
+revoked profile before any permission is checked, so an ex-employee cannot
+read anything even in the moment before the ban lands.
 
 ## The presets
 
@@ -124,16 +176,27 @@ means.
   offered. A group left with no links is not offered either.
 - **The routes** — `lib/access.js` gives every route one line:
   ```js
-  const { error: denied } = await requirePermission(req, 'view_bills');
+  const { denied } = await requirePermission(req, 'view_bills');
   if (denied) return denied;
   ```
   The answer is called **denied**, not `error`: a route already calls its own
   database error `error`, and two `const { error }` in one function is a syntax
   error rather than a mistake.
 
+  **The guard must be destructured as `{ denied }`.** Writing
+  `{ error: denied }` reads a property that is not there, so `denied` is
+  always `undefined` and **the guard never fires** — the route answers to
+  everybody. That mistake was in every route but one until 9 Dec 2026, when
+  the test *"a route refuses somebody who may not open it"* caught it.
+
   The guard reads **the bearer token or the session cookie**, because a page
   in the browser often sends no `Authorization` header at all and lets the
   cookie speak.
+
+  **A revoked profile is refused before anything else**, administrator or not:
+  an employee who has left must not read anything — not even the pages an
+  administrator would open. The refusal carries `signOut`, so the browser
+  knows to end the session.
 
 The routes that are **not** guarded on purpose: `/api/sync` and
 `/api/sync-petpooja` (the scheduler and the office computer call them with a
@@ -143,10 +206,19 @@ their own administrator check).
 
 ## The matrix
 
-The **Settings module → Users tab** holds the matrix: every feature down the
-side, **every active employee** across the top, and the blanket in the first
-column. An employee who has never signed in is a column too — what they may
-open can be set before they arrive.
+The **Settings module → Users tab** holds the matrix, in two parts:
+
+- **The main table: "Everyone" and the administrators.** The blanket is the
+  first column, and the administrators stand beside it. Their columns are
+  locked — an administrator may open everything whatever the matrix says, so
+  a tick that could be taken away but would not take effect would be a lie.
+- **Below it, the active employees**, as a list. Clicking one opens that
+  employee's own access beside the blanket they start from, with a role
+  preset to start them on. One person, one screen — and the main table is
+  never a wall of columns.
+
+An employee who has never signed in is on the list too — what they may open
+can be set before they arrive.
 
 The tick is the answer **in force**, not the tick that was set. A cell has
 three states, and clicking it moves through them:
@@ -160,12 +232,21 @@ three states, and clicking it moves through them:
 
 A tick is saved the moment it is clicked (`app/api/admin/user-access/route.js`),
 and the route answers with the new answer in force, so the matrix never asks
-twice.
+twice. **There is no Save button, and the page says so** — the owner asked
+whether the changes were saved, and the answer is in the page.
 
-The **Accounts** page beside it (`/settings/users`) adds an account, gives it
-a role preset and revokes it again. **A preset is the person's own layer**,
-so it goes to the same place the matrix writes and does not disturb the
-blanket.
+## The Administrators page
+
+`/settings/users` is the **Administrators** page, and it is about the accounts
+that are **not** made from an employee record. It adds an account, gives it a
+role preset, sets its department scope, and revokes it again.
+
+**Revoking an account signs the person out** — it is the same ban the
+employee rule uses, so "revoke access" and "signed out" are the same act.
+
+**The employee accounts are shown on that page but not managed from it.** Their
+standing comes from their employee record, and their access is set in the
+matrix. The page says so, and links into the matrix for each of them.
 
 The per-user toggles that used to be on the accounts page are **gone** — the
 matrix is the one place access is set, so there is one answer and not two.

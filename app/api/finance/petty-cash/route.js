@@ -26,7 +26,7 @@ const WRITABLE = [
 ];
 
 export async function GET(req) {
-  const { error: denied } = await requirePermission(req, 'enter_bills');
+  const { denied } = await requirePermission(req, 'enter_bills');
   if (denied) return denied;
 
   try {
@@ -50,7 +50,7 @@ export async function GET(req) {
 }
 
 export async function POST(request) {
-  const { error: denied } = await requirePermission(request, 'enter_bills');
+  const { denied } = await requirePermission(request, 'enter_bills');
   if (denied) return denied;
 
   try {

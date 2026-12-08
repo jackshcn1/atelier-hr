@@ -20,7 +20,7 @@ import {
 // it is not a way to read anything else in that Drive.
 
 export async function GET(request, { params }) {
-  const { error: denied } = await requirePermission(request, 'enter_bills');
+  const { denied } = await requirePermission(request, 'enter_bills');
   if (denied) return denied;
 
   try {

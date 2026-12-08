@@ -29,7 +29,7 @@ function daysBetween(start, end) {
 // A month that is still running is a month so far — the figures cover the
 // days that have happened, and say so.
 export async function GET(req) {
-  const { error: denied } = await requirePermission(req, 'view_pnl');
+  const { denied } = await requirePermission(req, 'view_pnl');
   if (denied) return denied;
 
   try {

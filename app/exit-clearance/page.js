@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { createClient } from '../../lib/supabaseClient';
 import { summariseExitClearance, calculateGratuity } from '../../lib/exitClearance';
 import { computeSalarySplit } from '../../lib/salarySplit';
+import { syncEmployeeAccess } from '../../lib/employeeAccess';
 
 const EXIT_TYPES = [
   { value: 'voluntary', label: 'Voluntary Resignation' },
@@ -227,6 +228,10 @@ function ExitClearanceInner() {
         })
         .eq('employee_id', id);
       if (empErr) throw empErr;
+
+      // **Their access is revoked the moment they leave** — and they are signed
+      // out where they stand, not at their next click.
+      await syncEmployeeAccess(id);
 
       // 2. Mark exit_records as 'cleared'
       await ensureRecord();
