@@ -52,10 +52,11 @@ export default function LoginPage() {
 
   // 1. Employee: Send Email OTP
   //
-  // **Only an Active employee with an email on file is sent a code.** The
-  // check is made against the employee record — the accounts table is a
-  // consequence of it — so somebody who has never signed in is still a member,
-  // and somebody who has left is not, however old their account is.
+  // **Only an employee who is still employed, with an email on file, is sent
+  // a code.** The check is made against the employee record — the accounts
+  // table is a consequence of it — so somebody who has never signed in is still
+  // a member, an employee serving notice is still a member, and somebody who
+  // has left is not, however old their account is.
   //
   // The code is made and sent by the server, which is the only way it can be
   // sent free of charge — and the server says how many digits it is, so this

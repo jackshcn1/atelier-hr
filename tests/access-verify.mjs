@@ -42,7 +42,19 @@ const { createClient } = await import('@supabase/supabase-js');
 
 // **The employee's own record decides who may sign in.** The library is read
 // here so the rule can be checked on its own, without a database.
-const { accessRevoked, STATUSES_THAT_REVOKE } = await import('../lib/employeeAccounts.js');
+const { accessRevoked } = await import('../lib/employeeAccounts.js');
+
+// **The rule itself, in one pure place** — so it can be checked without a
+// database, and so the database's own trigger can be held to the same list.
+const {
+  EMPLOYED_STATUSES,
+  LEFT_STATUSES,
+  carriesLeavingDate,
+  hasLeft,
+  isEmployed,
+  statusLabel,
+  statusShortLabel,
+} = await import('../lib/employmentStatus.js');
 
 const service = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
@@ -63,21 +75,31 @@ async function check(name, fn) {
 
 // ---- the rules -------------------------------------------------------------
 
-await check('only an Active employee may sign in', () => {
-  // Active — the door is open.
-  assert.equal(
-    accessRevoked({ status: 'active', deleted_at: null }),
-    false,
-    'an Active employee was refused',
-  );
-  // Moved off Active — the door is shut, whatever the reason.
-  for (const status of STATUSES_THAT_REVOKE) {
+await check('an employee who is still employed may sign in, and one who has left may not', () => {
+  // **Still employed — the door is open.** An employee serving notice is still
+  // employed here, so they keep everything a regular employee has.
+  for (const status of EMPLOYED_STATUSES) {
+    assert.equal(
+      accessRevoked({ status, deleted_at: null }),
+      false,
+      `an employee on ${status} was refused`,
+    );
+  }
+  // **Gone — the door is shut**, whatever word it is written in.
+  for (const status of LEFT_STATUSES) {
     assert.equal(
       accessRevoked({ status, deleted_at: null }),
       true,
-      `an employee on ${status} was let in`,
+      `an employee who has ${status} was let in`,
     );
   }
+  // **A status nobody has thought of yet shuts the door too** — the safe
+  // answer is the one that closes it.
+  assert.equal(
+    accessRevoked({ status: 'some-status-nobody-thought-of', deleted_at: null }),
+    true,
+    'an unknown status opened the door',
+  );
   // And a record that has been deleted is shut too.
   assert.equal(
     accessRevoked({ status: 'active', deleted_at: '2026-12-09' }),
@@ -86,6 +108,39 @@ await check('only an Active employee may sign in', () => {
   );
   // Nobody is no one.
   assert.equal(accessRevoked(null), true, 'somebody who does not exist was let in');
+  return true;
+});
+
+await check('every status has a name on the screen, and a leaving status carries a date', () => {
+  for (const status of [...EMPLOYED_STATUSES, ...LEFT_STATUSES]) {
+    assert.ok(statusLabel(status), `${status} has no name`);
+    assert.ok(statusShortLabel(status), `${status} has no short name`);
+  }
+  // Everybody who has gone records the day they went.
+  for (const status of LEFT_STATUSES) {
+    assert.equal(carriesLeavingDate(status), true, `${status} carries no leaving date`);
+  }
+  // Nobody still here carries one.
+  for (const status of EMPLOYED_STATUSES) {
+    assert.equal(carriesLeavingDate(status), false, `${status} carries a leaving date`);
+    assert.equal(hasLeft(status), false, `${status} was treated as gone`);
+    assert.equal(isEmployed(status), true, `${status} was treated as gone`);
+  }
+  return true;
+});
+
+await check('the database and the application agree on who is still employed', () => {
+  // The trigger in the database is the guarantee — so it must use the same
+  // list as the application, or the two would answer differently.
+  const sql = fs.readFileSync('supabase/migrations/20261212100000_employment_status_rule.sql', 'utf8');
+  const rule = sql.match(/NEW\.status in \(([^)]*)\)/);
+  assert.ok(rule, 'the trigger does not name the employed statuses');
+  const inDatabase = [...rule[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+  assert.deepEqual(
+    inDatabase.slice().sort(),
+    EMPLOYED_STATUSES.slice().sort(),
+    'the trigger and the application disagree on who is still employed',
+  );
   return true;
 });
 
@@ -279,15 +334,15 @@ try {
     return true;
   });
 
-  await check('every active employee is under Users, whether or not they have signed in', async () => {
+  await check('every employee still employed is under Users, whether or not they have signed in', async () => {
     const res = await fetch(`${APP}/api/admin/user-access`, { headers: authHeaders });
     assert.equal(res.status, 200, 'the people could not be read');
     const { people } = await res.json();
     assert.ok(Array.isArray(people), 'the route answered with no people');
 
     const { data: employees } = await service
-      .from('employees').select('employee_id, name, email').eq('status', 'active').is('deleted_at', null);
-    assert.ok(employees.length, 'there are no active employees to look for');
+      .from('employees').select('employee_id, name, email').in('status', EMPLOYED_STATUSES).is('deleted_at', null);
+    assert.ok(employees.length, 'there are no employees on the books to look for');
 
     for (const e of employees) {
       const person = people.find(p => String(p.subject) === String(e.employee_id));
@@ -303,7 +358,7 @@ try {
     return true;
   });
 
-  await check('only an Active employee with an email may ask for a login code', async () => {
+  await check('only an employee still employed, with an email, may ask for a login code', async () => {
     const ask = async (email) => {
       const res = await fetch(`${APP}/api/auth/membership`, {
         method: 'POST',
@@ -319,18 +374,18 @@ try {
     assert.equal(stranger.ok, false, 'a stranger was let in');
     assert.equal(stranger.code, 'not_member', 'a stranger was not told so');
 
-    // An Active employee with an email on file may.
+    // An employee who is still employed, with an email on file, may.
     const { data: employees } = await service
-      .from('employees').select('employee_id, name, email, status').eq('status', 'active').is('deleted_at', null);
+      .from('employees').select('employee_id, name, email, status').in('status', EMPLOYED_STATUSES).is('deleted_at', null);
     const withEmail = employees.find(e => e.email);
-    assert.ok(withEmail, 'there is no active employee with an email to try');
+    assert.ok(withEmail, 'there is no employee with an email to try');
     const member = await ask(withEmail.email);
     assert.equal(member.ok, true, `${withEmail.name} was not let in`);
     assert.equal(member.kind, 'employee', `${withEmail.name} was not answered as an employee`);
 
     // Somebody who has left is not.
     const { data: left } = await service
-      .from('employees').select('employee_id, name, email, status').neq('status', 'active').is('deleted_at', null);
+      .from('employees').select('employee_id, name, email, status').in('status', LEFT_STATUSES).is('deleted_at', null);
     const hasLeft = (left || []).find(e => e.email);
     if (hasLeft) {
       const gone = await ask(hasLeft.email);
@@ -340,7 +395,7 @@ try {
     return true;
   });
 
-  await check('an active employee is never turned away at the door', async () => {
+  await check('an employee still employed is never turned away at the door', async () => {
     const ask = async (email) => {
       const res = await fetch(`${APP}/api/auth/login-code`, {
         method: 'POST',
@@ -356,13 +411,13 @@ try {
     assert.equal(stranger.ok, false, 'a stranger was let in');
     assert.equal(stranger.code, 'not_member', 'a stranger was not told so');
 
-    // An Active employee is never turned away: the code goes out, or — if our
+    // An employee still employed is never turned away: the code goes out, or — if our
     // mail is down — a sign-in link goes out instead. Either way there is a
     // way in.
     const { data: employees } = await service
-      .from('employees').select('employee_id, name, email').eq('status', 'active').is('deleted_at', null);
+      .from('employees').select('employee_id, name, email').in('status', EMPLOYED_STATUSES).is('deleted_at', null);
     const withEmail = employees.find(e => e.email);
-    assert.ok(withEmail, 'there is no active employee with an email to try');
+    assert.ok(withEmail, 'there is no employee with an email to try');
 
     const member = await ask(withEmail.email);
     if (member.ok) {
@@ -375,35 +430,88 @@ try {
     return true;
   });
 
-  await check('moving an employee off Active revokes their access at once', async () => {
+  await check('an employee who has left has their access revoked at once', async () => {
     const { data: employees } = await service
-      .from('employees').select('employee_id, name, status').eq('status', 'active').is('deleted_at', null);
+      .from('employees').select('employee_id, name, status').in('status', EMPLOYED_STATUSES).is('deleted_at', null);
     const { data: profilesWithEmployee } = await service
       .from('profiles').select('id, employee_id, access_status').not('employee_id', 'is', null);
 
     const employee = employees.find(e =>
       profilesWithEmployee.some(p => String(p.employee_id) === String(e.employee_id)),
     );
-    assert.ok(employee, 'there is no active employee with an account to try');
+    assert.ok(employee, 'there is no employee with an account to try');
 
     const profile = profilesWithEmployee.find(p => String(p.employee_id) === String(employee.employee_id));
     const statusBefore = profile.access_status;
 
     try {
       // **Straight into the table** — the way any code path would write it.
-      // "Serving Notice Period", not "Exited": an exited record must carry a
-      // leaving date, and this check is about the status, not the date.
-      await service.from('employees').update({ status: 'on-notice' }).eq('employee_id', employee.employee_id);
+      // "Left the Company", with the leaving date the record carries.
+      await service.from('employees')
+        .update({ status: 'left', date_of_leaving: new Date().toISOString().slice(0, 10) })
+        .eq('employee_id', employee.employee_id);
 
       const { data: after } = await service
         .from('profiles').select('access_status').eq('id', profile.id).maybeSingle();
       assert.equal(after.access_status, 'revoked', `${employee.name} was not revoked`);
 
       // And back again.
-      await service.from('employees').update({ status: 'active' }).eq('employee_id', employee.employee_id);
+      await service.from('employees')
+        .update({ status: 'active', date_of_leaving: null })
+        .eq('employee_id', employee.employee_id);
       const { data: back } = await service
         .from('profiles').select('access_status').eq('id', profile.id).maybeSingle();
       assert.equal(back.access_status, 'active', `${employee.name} was not let back in`);
+    } finally {
+      // Put the books back as they were found.
+      await service.from('employees')
+        .update({ status: employee.status, date_of_leaving: null })
+        .eq('employee_id', employee.employee_id);
+      await service.from('profiles').update({ access_status: statusBefore }).eq('id', profile.id);
+    }
+    return true;
+  });
+
+  await check('an employee on notice keeps their access, and stays under Users', async () => {
+    const { data: employees } = await service
+      .from('employees').select('employee_id, name, email, status').in('status', EMPLOYED_STATUSES).is('deleted_at', null);
+    const { data: profilesWithEmployee } = await service
+      .from('profiles').select('id, employee_id, access_status').not('employee_id', 'is', null);
+
+    const employee = employees.find(e =>
+      profilesWithEmployee.some(p => String(p.employee_id) === String(e.employee_id)),
+    );
+    assert.ok(employee, 'there is no employee with an account to try');
+
+    const profile = profilesWithEmployee.find(p => String(p.employee_id) === String(employee.employee_id));
+    const statusBefore = profile.access_status;
+
+    try {
+      // **Serving notice is not leaving.** The access stays open.
+      await service.from('employees').update({ status: 'on-notice' }).eq('employee_id', employee.employee_id);
+
+      const { data: after } = await service
+        .from('profiles').select('access_status').eq('id', profile.id).maybeSingle();
+      assert.equal(after.access_status, 'active', `${employee.name} lost their access while serving notice`);
+
+      // And they are still on the books — the matrix lists everybody who is
+      // still employed here, an employee on notice included.
+      const { people } = await (await fetch(`${APP}/api/admin/user-access`, { headers: authHeaders })).json();
+      const person = people.find(p => String(p.subject) === String(employee.employee_id));
+      assert.ok(person, `${employee.name} is not under Users`);
+
+      // **And they may still ask for a login code** — they are still here, so
+      // they are still a member of the organisation.
+      if (employee.email) {
+        const ask = await fetch(`${APP}/api/auth/membership`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: employee.email }),
+        });
+        const membership = await ask.json();
+        assert.equal(membership.ok, true, `${employee.name} was told they are not a member`);
+        assert.equal(membership.kind, 'employee', `${employee.name} was not answered as an employee`);
+      }
     } finally {
       // Put the books back as they were found.
       await service.from('employees').update({ status: employee.status }).eq('employee_id', employee.employee_id);
@@ -595,9 +703,10 @@ try {
         `${a.name} is shown as an administrator but is not one`,
       );
     }
-    // And every active employee is in the list below.
+    // And every employee still employed here is in the list below — an
+    // employee on notice included, because they are still here.
     const { data: active } = await service
-      .from('employees').select('employee_id').eq('status', 'active').is('deleted_at', null);
+      .from('employees').select('employee_id').in('status', EMPLOYED_STATUSES).is('deleted_at', null);
     for (const e of active) {
       assert.ok(
         people.some(p => String(p.subject) === String(e.employee_id)),

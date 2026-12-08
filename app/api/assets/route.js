@@ -18,6 +18,7 @@
  *   DELETE ?asset_number=...         take an asset off the register
  */
 import { requirePermission } from '../../../lib/access.js';
+import { EMPLOYED_STATUSES } from '../../../lib/employmentStatus';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { assetNumbers, warrantyTill, holderFor, WITH_EMPLOYEE } from '../../../lib/assets.js';
@@ -112,7 +113,7 @@ export async function GET(req) {
     supabase.from('asset_types').select('*').order('name'),
     supabase.from('asset_locations').select('*').order('name'),
     supabase.from('maintenance_jobs').select('id, asset_serial, status, priority, service_type, requested_at, requested_by, completion_type'),
-    supabase.from('employees').select('employee_id, name, designation').eq('status', 'active').order('name'),
+    supabase.from('employees').select('employee_id, name, designation').in('status', EMPLOYED_STATUSES).order('name'),
     supabase.from('vendors').select('id, name').order('name'),
   ]);
 

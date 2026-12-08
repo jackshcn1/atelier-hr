@@ -28,6 +28,7 @@ import { requirePermission } from '../../../../lib/access.js';
 import { getSupabase } from '../../../../lib/supabaseServer.js';
 import { PERMISSIONS, mergeAccess } from '../../../../lib/permissions.js';
 import { banUser, unbanUser } from '../../../../lib/employeeAccounts.js';
+import { EMPLOYED_STATUSES, hasLeft } from '../../../../lib/employmentStatus.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,13 +70,13 @@ async function materialise() {
   return writes.length;
 }
 
-/** The people: every active employee, and the accounts that are not one. */
+/** The people: every employee still employed here, and the accounts that are not one. */
 async function readPeople() {
   const [employees, allEmployees, profiles, ownRows] = await Promise.all([
     getSupabase()
       .from('employees')
       .select('employee_id, name, email, phone, designation, department, status')
-      .eq('status', 'active')
+      .in('status', EMPLOYED_STATUSES)
       .is('deleted_at', null),
     getSupabase()
       .from('employees')
@@ -96,7 +97,8 @@ async function readPeople() {
     p?.is_super_admin || p?.role === 'admin' || p?.role === 'super_admin',
   );
 
-  // Every active employee is here, whether or not they have ever signed in.
+  // Every employee still employed here is here, whether or not they have ever
+  // signed in — an employee on notice included, because they are still here.
   for (const e of employees.data || []) {
     const subject = e.employee_id;
     taken.add(String(subject));
@@ -125,8 +127,8 @@ async function readPeople() {
     });
   }
 
-  // And the accounts that are not an active employee — the super admins, and
-  // anyone whose own row is on the books but who has left.
+  // And the accounts that are not an employee still employed here — the super
+  // admins, and anyone whose own row is on the books but who has left.
   const leftById = new Map((allEmployees.data || []).map(e => [String(e.employee_id), e]));
   for (const p of profiles.data || []) {
     if (p.employee_id && taken.has(String(p.employee_id))) continue;
@@ -134,7 +136,7 @@ async function readPeople() {
     // Is this account somebody who has left? Then it is shown as such, and
     // not as an administrator.
     const emp = p.employee_id ? leftById.get(String(p.employee_id)) : null;
-    const isPast = Boolean(emp && emp.status !== 'active');
+    const isPast = Boolean(emp && hasLeft(emp.status));
 
     people.push({
       subject: String(p.id),

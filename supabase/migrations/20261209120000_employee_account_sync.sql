@@ -1,20 +1,32 @@
 -- The employee's own record decides who may sign in.
 --
 -- The owner asked for this: **an employee is made a user when their profile is
--- made and marked Active**, and **the moment they are moved off Active their
--- access is revoked** — not when somebody remembers to do it.
+-- made and marked as still employed**, and **the moment their status says
+-- they have left — Exited, Left, Terminated — their access is revoked** — not
+-- when somebody remembers to do it.
+--
+-- **An employee serving notice is still employed here**, so they keep their
+-- access. The rule is a shortlist of the statuses that mean "still employed":
+--
+--     still employed  ->  'active', 'on-notice'
+--     gone            ->  everything else
+--
+-- This file was applied before the owner changed that rule, so it is kept
+-- here corrected — a fresh install runs the same rule as production. The live
+-- change is in `20261212100000_employment_status_rule.sql`, which adds
+-- 'left' and 'terminated' to the status column as well.
 --
 -- The rule lives here, on the table that holds the truth, so it holds
--- however the row was written: the employee page, the exit-clearance page,
--- the bulk import, the recruitment handover, or a script at three in the
+-- however the row was written: the employee page, the exit-clearance page, the
+-- bulk import, the recruitment handover, or a script at three in the
 -- morning. The application calls the same rule as well — this one is the
 -- guarantee, that one is the convenience.
 --
 -- What this migration does:
 --
 --   1. A trigger on `employees` that keeps `profiles.access_status` in step
---      with the employee's status. Off Active means revoked, and the row is
---      closed the same way the moment it happens.
+--      with the employee's status. A leaving status means revoked, and the row
+--      is closed the same way the moment it happens.
 --   2. The sign-up trigger learns about the employee's status, so an account
 --      made for somebody who has already left is closed on the spot.
 
@@ -36,9 +48,9 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  -- Off Active — or deleted — means the access is revoked. On Active means it
-  -- is open again, for an employee who comes back.
-  IF NEW.status = 'active' AND NEW.deleted_at IS NULL THEN
+  -- Still employed — 'active' or 'on-notice' — and not deleted means the
+  -- access is open, for an employee who comes back. Anything else has left.
+  IF NEW.status in ('active', 'on-notice') AND NEW.deleted_at IS NULL THEN
     UPDATE public.profiles p
     SET access_status = 'active', updated_at = now()
     WHERE (p.employee_id = NEW.employee_id
@@ -62,14 +74,14 @@ after insert or update on public.employees
 for each row execute function public.sync_employee_access_status();
 
 comment on function public.sync_employee_access_status() is
-  'Keeps profiles.access_status in step with the employee record: off Active means revoked.';
+  'Keeps profiles.access_status in step with the employee record: still employed (active, on-notice) means open, anything else means revoked.';
 
 -- ---------------------------------------------------------------------------
 -- The sign-up trigger.
 --
--- An account is made for an Active employee, so the trigger writes their
--- profile from the employee record — and if the employee has already been
--- moved off Active, the account is closed as it is made.
+-- An account is made for an employee who is still employed, so the trigger
+-- writes their profile from the employee record — and if the employee has
+-- already left, the account is closed as it is made.
 -- ---------------------------------------------------------------------------
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -110,7 +122,7 @@ BEGIN
     VALUES (
       new.id, matching_emp.employee_id, new.email, matching_emp.name,
       matching_emp.department, 'employee', 'own_department',
-      case when emp_status = 'active' then 'active' else 'revoked' end,
+      case when emp_status in ('active', 'on-notice') then 'active' else 'revoked' end,
       blanket || own
     )
     ON CONFLICT (id) DO UPDATE
@@ -118,7 +130,7 @@ BEGIN
         employee_id = matching_emp.employee_id,
         display_name = matching_emp.name,
         department = matching_emp.department,
-        access_status = case when emp_status = 'active' then 'active' else 'revoked' end,
+        access_status = case when emp_status in ('active', 'on-notice') then 'active' else 'revoked' end,
         permissions = blanket || own;
   ELSE
     INSERT INTO public.profiles (

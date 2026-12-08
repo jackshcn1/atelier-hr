@@ -5,6 +5,7 @@ import { createClient } from '../../lib/supabaseClient';
 import { summariseExitClearance, calculateGratuity } from '../../lib/exitClearance';
 import { computeSalarySplit } from '../../lib/salarySplit';
 import { syncEmployeeAccess } from '../../lib/employeeAccess';
+import { hasLeft } from '../../lib/employmentStatus';
 
 const EXIT_TYPES = [
   { value: 'voluntary', label: 'Voluntary Resignation' },
@@ -273,7 +274,7 @@ function ExitClearanceInner() {
   if (!employee) return <div className="py-24 text-center text-sm text-ink-muted">Employee not found.</div>;
 
   const summary = summariseExitClearance({ exitRecord: record, employee, deposits, assets });
-  const isExited = employee.status === 'exited';
+  const isExited = hasLeft(employee.status);
 
   return (
     <div className="max-w-4xl mx-auto p-4 sm:p-6 pb-20">

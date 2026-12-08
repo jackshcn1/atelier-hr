@@ -3,6 +3,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { createClient } from '../../lib/supabaseClient';
 import { computeSalarySplit } from '../../lib/salarySplit';
 import { syncEmployeeAccess } from '../../lib/employeeAccess';
+import { isEmployed, statusShortLabel } from '../../lib/employmentStatus';
 
 const initialEmptyForm = {
   // 1. Role & Job Basics
@@ -672,7 +673,9 @@ export default function EmployeesPage() {
           {[
             { id: 'active', label: '✓ Active', activeColor: '#059669', activeBg: '#ecfdf5', activeBorder: '#a7f3d0' },
             { id: 'on-notice', label: '⏳ On Notice', activeColor: '#d97706', activeBg: '#fffbeb', activeBorder: '#fde68a' },
-            { id: 'exited', label: '🚪 Exited', activeColor: '#dc2626', activeBg: '#fef2f2', activeBorder: '#fecaca' }
+            { id: 'exited', label: '🚪 Exited', activeColor: '#dc2626', activeBg: '#fef2f2', activeBorder: '#fecaca' },
+            { id: 'left', label: '🚪 Left', activeColor: '#dc2626', activeBg: '#fef2f2', activeBorder: '#fecaca' },
+            { id: 'terminated', label: '🚪 Terminated', activeColor: '#dc2626', activeBg: '#fef2f2', activeBorder: '#fecaca' }
           ].map(st => {
             const isSelected = selectedStatuses.includes(st.id);
             return (
@@ -881,7 +884,7 @@ export default function EmployeesPage() {
                   style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, background: 'white', boxSizing: 'border-box' }}
                 >
                   <option value="">None (Top of hierarchy / Direct Admin)</option>
-                  {allEmployees.filter(m => m.status !== 'exited').map(m => (
+                  {allEmployees.filter(m => isEmployed(m.status)).map(m => (
                     <option key={m.employee_id} value={m.employee_id}>
                       {m.name} ({m.designation || 'Staff'}{m.department ? ` • ${m.department}` : ''})
                     </option>
@@ -1929,7 +1932,7 @@ export default function EmployeesPage() {
                   <td className="table-cell">
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <span className={emp.status === 'active' ? 'pill-good' : emp.status === 'on-notice' ? 'pill-warn' : 'pill-bad'} style={{ padding: '2px 8px', borderRadius: 12, fontSize: 11, fontWeight: 700 }}>
-                        {emp.status === 'active' ? '✓ Active' : emp.status === 'on-notice' ? '⏳ On Notice' : '🚪 Exited'}
+                        {emp.status === 'active' ? '✓ ' : emp.status === 'on-notice' ? '⏳ ' : '🚪 '}{statusShortLabel(emp.status)}
                       </span>
                       {emp.onboarding_status && (
                         <span className={emp.onboarding_status === 'Active' ? 'pill-good' : 'pill-quiet'} style={{ padding: '1px 6px', borderRadius: 10, fontSize: 10, fontWeight: 600 }}>

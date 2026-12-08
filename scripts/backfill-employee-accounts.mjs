@@ -9,8 +9,9 @@
  *
  * It reads the employees, and for each one:
  *
- *   - Active with an email on file → the account is made if it is not there
- *   - Moved off Active → the access is revoked and the sessions are ended
+ *   - Still employed with an email on file → the account is made if it is
+ *     not there (an employee on notice included — they are still here)
+ *   - Has left → the access is revoked and the sessions are ended
  *
  * It prints what it did and never prints a secret.
  */
@@ -30,7 +31,7 @@ const { syncAllEmployeeAccounts } = await import('../lib/employeeAccounts.js');
 const result = await syncAllEmployeeAccounts();
 
 console.log(`✓ ${result.made} employee accounts are in place`);
-console.log(`✓ ${result.revoked} employees are off Active and their access is revoked`);
+console.log(`✓ ${result.revoked} employees have left and their access is revoked`);
 if (result.failed) {
   console.log(`✗ ${result.failed} could not be put right:`);
   for (const row of result.details.filter(d => !d.ok)) {

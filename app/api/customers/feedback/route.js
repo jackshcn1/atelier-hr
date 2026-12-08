@@ -55,6 +55,7 @@ import {
   googleSheetsConfigured,
 } from '../../../../lib/googleSheetsService.js';
 import { todayInIST } from '../../../../lib/financePeriod.js';
+import { EMPLOYED_STATUSES } from '../../../../lib/employmentStatus.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -130,7 +131,7 @@ export async function GET(request) {
       .from('employees')
       .select('name, department, designation, status')
       .is('deleted_at', null)
-      .eq('status', 'active');
+      .in('status', EMPLOYED_STATUSES);
     if (error) throw new Error(error.message);
 
     // The floor first — the service department is who usually gets asked —

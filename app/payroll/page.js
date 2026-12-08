@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 import { createClient } from '../../lib/supabaseClient';
 import { parseHours, daysInPeriod, calculateEmployeePayroll } from '../../lib/payroll';
 import { computeEmployeeVariablePayout } from '../../lib/variablePayCalculator';
+import { EMPLOYED_STATUSES } from '../../lib/employmentStatus';
 
 function getDefaultPayrollCycle() {
   const today = new Date();
@@ -85,7 +86,7 @@ export default function PayrollPage() {
   }
 
   async function loadEmployees() {
-    const { data } = await supabase.from('employees').select('employee_id, name, designation, department, current_fixed_salary, current_variable_salary').eq('status', 'active').is('deleted_at', null);
+    const { data } = await supabase.from('employees').select('employee_id, name, designation, department, current_fixed_salary, current_variable_salary').in('status', EMPLOYED_STATUSES).is('deleted_at', null);
     if (data) setAllEmployeesList(data);
   }
 
@@ -245,7 +246,7 @@ export default function PayrollPage() {
       byCode[code].push({ status: r['Status'], hours: parseHours(String(r['Total Working Hours'])) });
     });
 
-    const { data: employees } = await supabase.from('employees').select('*').eq('status', 'active').is('deleted_at', null);
+    const { data: employees } = await supabase.from('employees').select('*').in('status', EMPLOYED_STATUSES).is('deleted_at', null);
 
     // Fetch prior ad-hoc processed payouts for this period range to automatically deduct
     const { data: adhocRuns } = await supabase.from('payroll_runs').select('id, period_start, period_end, notes').eq('run_type', 'adhoc');
