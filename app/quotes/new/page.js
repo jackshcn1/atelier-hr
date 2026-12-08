@@ -12,19 +12,25 @@ import QuoteForm from '../../components/QuoteForm.js';
 
 export default function NewQuotePage() {
   const [nextNumber, setNextNumber] = useState('');
+  const [settings, setSettings] = useState(null);
 
   // The number the next quote will carry — a preview, not a promise. The
-  // number itself is taken by the database when the quote is saved.
+  // number itself is taken by the database when the quote is saved. And the
+  // terms a new quote starts with, which the owner can change in the settings.
   useEffect(() => {
     (async () => {
       try {
         const supabase = createClient();
         const { data: { session } } = await supabase.auth.getSession();
-        const res = await fetch('/api/quotes', {
-          headers: session ? { 'Authorization': `Bearer ${session.access_token}` } : {}
-        });
+        const headers = session ? { 'Authorization': `Bearer ${session.access_token}` } : {};
+        const [res, settingsRes] = await Promise.all([
+          fetch('/api/quotes', { headers }),
+          fetch('/api/quote-settings', { headers }),
+        ]);
         const d = await res.json().catch(() => ({}));
         if (res.ok) setNextNumber(d.next?.number || '');
+        const s = await settingsRes.json().catch(() => ({}));
+        if (s?.settings) setSettings(s.settings);
       } catch {
         // A missing preview is not worth stopping for — the number appears
         // when the quote is saved.
@@ -57,7 +63,7 @@ export default function NewQuotePage() {
           ) : null}
         </div>
 
-        <QuoteForm />
+        <QuoteForm settings={settings} />
       </div>
     </main>
   );

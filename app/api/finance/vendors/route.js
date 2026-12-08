@@ -1,3 +1,4 @@
+import { requirePermission } from '../../../../lib/access.js';
 import { getSupabase, readAllRows } from '../../../../lib/supabaseServer.js';
 import { findDuplicateVendor, vendorNameKey } from '../../../../lib/vendorName.js';
 import { dueBySupplier } from '../../../../lib/debitNotes.js';
@@ -29,6 +30,9 @@ const empty = {
 };
 
 export async function GET(request) {
+  const { error: denied } = await requirePermission(request, 'view_suppliers');
+  if (denied) return denied;
+
   try {
     const supabase = getSupabase();
     const params = new URL(request.url).searchParams;
@@ -118,6 +122,9 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
+  const { error: denied } = await requirePermission(request, 'view_suppliers');
+  if (denied) return denied;
+
   try {
     const supabase = getSupabase();
     const body = await request.json();
@@ -170,6 +177,9 @@ export async function POST(request) {
 }
 
 export async function PATCH(request) {
+  const { error: denied } = await requirePermission(request, 'view_suppliers');
+  if (denied) return denied;
+
   try {
     const supabase = getSupabase();
     const body = await request.json();
@@ -223,6 +233,9 @@ export async function PATCH(request) {
 }
 
 export async function DELETE(request) {
+  const { error: denied } = await requirePermission(request, 'view_suppliers');
+  if (denied) return denied;
+
   try {
     const supabase = getSupabase();
     const params = new URL(request.url).searchParams;

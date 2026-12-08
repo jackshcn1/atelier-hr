@@ -1,124 +1,8 @@
 'use client';
 import { useState, useEffect, useMemo, Suspense } from 'react';
+import Link from 'next/link';
 import { createClient } from '../../../lib/supabaseClient';
-
-const PERMISSION_DEFINITIONS = [
-  {
-    category: 'Employees & Personal Data',
-    items: [
-      { key: 'view_employees', label: 'View Employee Profiles', desc: 'See employee list, DOJ, designation, and basic profile' },
-      { key: 'edit_employees', label: 'Edit Employee Details', desc: 'Update phone, address, emergency contact, personal info' },
-      { key: 'view_sensitive_info', label: 'View Sensitive Info (Bank & ID Proofs)', desc: 'Access bank details, ID proof numbers, ID photo scans', highSecurity: true },
-      { key: 'view_salary', label: 'View Salaries & Salary History', desc: 'See current fixed/variable salaries and salary change logs', highSecurity: true },
-      { key: 'edit_salary', label: 'Edit / Record Salary Changes', desc: 'Add new salary revisions and calculate split updates' }
-    ]
-  },
-  {
-    category: 'Team & Department Management',
-    items: [
-      { key: 'manage_track_record', label: 'Manage Track Record (Notes/Warnings)', desc: 'Add and view performance notes, warnings, and merits' },
-      { key: 'manage_training', label: 'Manage Training Tracker', desc: 'Assign courses and mark training modules completed' },
-      { key: 'manage_documents', label: 'Manage Employee Documents', desc: 'Upload contracts, view uploaded employee documents' }
-    ]
-  },
-  {
-    category: 'Payroll & Bank Payouts',
-    items: [
-      { key: 'view_payroll', label: 'View Payroll Calculations', desc: 'Access monthly attendance calculation table' },
-      { key: 'finalize_payroll', label: 'Finalize Payroll & Adjustments', desc: 'Edit variable %, bonuses, deductions, and save payroll' },
-      { key: 'process_payments', label: 'Process Bank Payments', desc: 'Access Salary Processing page to copy bank narration & log UTRs' },
-      { key: 'view_all_payslips', label: 'View All Company Payslips', desc: 'Access company-wide Payslips Directory (vs own payslips only)' }
-    ]
-  },
-  {
-    category: 'Sales & Quotes',
-    items: [
-      { key: 'manage_quotes', label: 'Manage Proforma Quotes', desc: 'Raise, print and send proforma quotes for B2B sales' }
-    ]
-  },
-  {
-    category: 'Administration & Security',
-    items: [
-      { key: 'manage_settings', label: 'Manage Settings & Policies', desc: 'Edit deposit amounts, onboarding guidelines, doc templates' },
-      { key: 'export_data', label: 'Export Data (CSV)', desc: 'Download bulk employee and salary spreadsheets' },
-      { key: 'manage_users', label: 'User & Access Management', desc: 'Add users, assign permissions, revoke/reactivate accounts', highSecurity: true },
-      { key: 'delete_employee', label: 'Delete Employees (Admin only)', desc: 'Soft-delete or permanently remove employees', adminOnly: true },
-      { key: 'reactivate_user', label: 'Reactivate Inactive Accounts', desc: 'Restore login access for exited or revoked users', adminOnly: true },
-      { key: 'edit_locked_bank_details', label: 'Edit Locked Bank Details', desc: 'Override bank account numbers once locked', adminOnly: true }
-    ]
-  }
-];
-
-const PRESETS = {
-  employee: {
-    label: 'Regular Employee (Default)',
-    desc: 'View own payslips only (no management access)',
-    scope: 'own_department',
-    role: 'employee',
-    perms: {}
-  },
-  department_head: {
-    label: 'Department Head',
-    desc: 'Manage team notes, training & docs for own department; no salary/bank/payroll',
-    scope: 'own_department',
-    role: 'department_head',
-    perms: {
-      view_employees: true,
-      manage_track_record: true,
-      manage_training: true,
-      manage_documents: true,
-      manage_quotes: true
-    }
-  },
-  hr_manager: {
-    label: 'HR / Finance Manager',
-    desc: 'Manage all staff, payroll, bank processing & payslips (no super-admin rights)',
-    scope: 'all_departments',
-    role: 'hr_manager',
-    perms: {
-      view_employees: true,
-      edit_employees: true,
-      view_sensitive_info: true,
-      view_salary: true,
-      edit_salary: true,
-      manage_track_record: true,
-      manage_training: true,
-      manage_documents: true,
-      view_payroll: true,
-      finalize_payroll: true,
-      process_payments: true,
-      view_all_payslips: true,
-      export_data: true
-    }
-  },
-  super_admin: {
-    label: 'Super Admin',
-    desc: 'Full unrestricted access across all system modules',
-    scope: 'all_departments',
-    role: 'super_admin',
-    perms: {
-      view_employees: true,
-      edit_employees: true,
-      view_sensitive_info: true,
-      view_salary: true,
-      edit_salary: true,
-      manage_track_record: true,
-      manage_training: true,
-      manage_documents: true,
-      manage_quotes: true,
-      view_payroll: true,
-      finalize_payroll: true,
-      process_payments: true,
-      view_all_payslips: true,
-      manage_settings: true,
-      export_data: true,
-      manage_users: true,
-      delete_employee: true,
-      reactivate_user: true,
-      edit_locked_bank_details: true
-    }
-  }
-};
+import { PRESETS } from '../../../lib/permissions.js';
 
 function UserManagementContent() {
   const supabase = createClient();
@@ -237,23 +121,6 @@ function UserManagementContent() {
         perms: { ...preset.perms }
       }
     }));
-  }
-
-  // Toggle individual permission
-  function togglePermission(userId, permKey) {
-    setEditState(prev => {
-      const currentPerms = prev[userId]?.perms || {};
-      return {
-        ...prev,
-        [userId]: {
-          ...prev[userId],
-          perms: {
-            ...currentPerms,
-            [permKey]: !currentPerms[permKey]
-          }
-        }
-      };
-    });
   }
 
   function setScope(userId, scopeVal) {
@@ -858,52 +725,19 @@ function UserManagementContent() {
                           </div>
                         </div>
 
-                        {/* Custom Toggles */}
+                        {/* What they may open. */}
                         <div className="panel panel-body">
-                          <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted mb-4">
-                            Custom Permission Toggles
+                          <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted mb-3">
+                            What they may open
                           </h3>
-
-                          <div className="space-y-6">
-                            {PERMISSION_DEFINITIONS.map(cat => (
-                              <div key={cat.category}>
-                                <div className="text-2xs font-medium uppercase tracking-wide text-ink-muted mb-2">
-                                  {cat.category}
-                                </div>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                                  {cat.items.map(item => {
-                                    const isChecked = !!currentEdit.perms?.[item.key];
-                                    return (
-                                      <label
-                                        key={item.key}
-                                        className={`flex items-start gap-2.5 p-2.5 rounded-control border cursor-pointer transition-colors ${
-                                          isChecked
-                                            ? 'border-accent/40 bg-accent/5'
-                                            : 'border-rule bg-surface hover:bg-page'
-                                        }`}
-                                      >
-                                        <input
-                                          type="checkbox"
-                                          checked={isChecked}
-                                          onChange={() => togglePermission(profile.id, item.key)}
-                                          className="mt-0.5 rounded border-rule text-ink focus:ring-accent"
-                                        />
-                                        <div>
-                                          <div className="text-xs font-medium text-ink">
-                                            {item.label}
-                                            {item.highSecurity && (
-                                              <span className="text-bad ml-1.5 text-2xs font-normal">[High Security]</span>
-                                            )}
-                                          </div>
-                                          <div className="text-2xs text-ink-muted mt-0.5">{item.desc}</div>
-                                        </div>
-                                      </label>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
+                          <p className="text-sm text-ink-muted mb-4">
+                            Access is set in the matrix — every feature of the site,
+                            every person, one tick each. That is the one place it is
+                            set, so this page does not answer it a second time.
+                          </p>
+                          <Link href="/settings?tab=users" className="btn-secondary text-xs inline-flex items-center gap-2">
+                            Open the access matrix
+                          </Link>
                         </div>
 
                         {/* Save Actions */}

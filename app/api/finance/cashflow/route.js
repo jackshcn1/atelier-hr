@@ -1,3 +1,4 @@
+import { requirePermission } from '../../../../lib/access.js';
 import { getSupabase } from '../../../../lib/supabaseServer.js';
 import { financePeriod } from '../../../../lib/financePeriod.js';
 import { currentPosition } from '../../../../lib/financePosition.js';
@@ -6,6 +7,9 @@ import { currentPosition } from '../../../../lib/financePosition.js';
 // The transactions of the month are returned, and the totals the page shows
 // are the month's totals — not the totals of every transaction ever recorded.
 export async function GET(request) {
+  const { error: denied } = await requirePermission(request, 'view_cashflow');
+  if (denied) return denied;
+
   try {
     const supabase = getSupabase();
     const params = new URL(request.url).searchParams;
@@ -66,6 +70,9 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
+  const { error: denied } = await requirePermission(request, 'view_cashflow');
+  if (denied) return denied;
+
   try {
     const supabase = getSupabase();
     const body = await request.json();

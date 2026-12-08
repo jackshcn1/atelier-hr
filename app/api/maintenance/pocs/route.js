@@ -1,6 +1,10 @@
+import { requirePermission } from '../../../../lib/access.js';
 import { createClient } from '@supabase/supabase-js';
 
 export async function GET(req) {
+  const { error: denied } = await requirePermission(req, 'view_maintenance_pocs');
+  if (denied) return denied;
+
   const url = new URL(req.url);
   const search = url.searchParams.get('search') || '';
   const speciality = url.searchParams.get('speciality') || '';
@@ -27,6 +31,9 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
+  const { error: denied } = await requirePermission(req, 'view_maintenance_pocs');
+  if (denied) return denied;
+
   const { name, speciality, contact_primary, contact_alternate, reference, notes, star_rating, attachment_url } = await req.json();
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false }

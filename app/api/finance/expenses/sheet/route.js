@@ -1,3 +1,4 @@
+import { requirePermission } from '../../../../../lib/access.js';
 import { getSupabase } from '../../../../../lib/supabaseServer.js';
 import {
   appendGoogleSheetRowByHeading,
@@ -98,7 +99,10 @@ function entryId() {
   };
 }
 
-export async function GET() {
+export async function GET(req) {
+  const { error: denied } = await requirePermission(req, 'enter_bills');
+  if (denied) return denied;
+
   if (!googleSheetsConfigured()) {
     return Response.json({ success: true, data: { costTypes: { variable: [], fixed: [] }, configured: false } });
   }
@@ -170,6 +174,9 @@ function enteredOn(entry) {
 }
 
 export async function POST(request) {
+  const { error: denied } = await requirePermission(request, 'enter_bills');
+  if (denied) return denied;
+
   try {
     if (!googleSheetsConfigured()) {
       return Response.json(

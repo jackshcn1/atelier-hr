@@ -109,15 +109,20 @@ Navigation is grouped into module dropdown families + standalone links. Each mod
    - **The sheet is the owner's own proforma, letterhead and all**: the **Atelier by Ambrosia logo** at the top left, a **golden rule** trailing down the left from the logo's monogram, and the **gold band** at the foot with the contact details and our name on it. **It is always one full A4 sheet** — 210 × 297 mm — however small or big the quote is: the logo and the rule at the head, the band pinned to the foot, the table in between. **The space between the lines and the tax belongs to the template, not to the quote**, so the tax and the total always land in the same place on the sheet.
    - **The browser's headers and footers are off when printing** — `@page { size: A4; margin: 0 }` in the quote page's stylesheet, so Chrome greys the option out rather than printing the URL and the date into the customer's PDF. The rule sits at the **top level** of the stylesheet, not inside `@media print`, because that is where the print dialog looks for it — that is what makes **A4 the paper it offers by default**. **The whole quote prints on one page**: the foot is pinned to the sheet, so the body's bottom padding is 20mm and nothing may add to the height of the sheet in print.
    - **The line items carry no border of their own** — the quote keeps its box (the head, the total and the outer frame are still ruled), and the lines, the tax rows, the discount and the round-off sit in the open area with the vertical rules carrying on down the page, the way a tally quote reads.
-   - **The golden rule is a border, not a background** — Chrome leaves backgrounds out of the print unless "Background graphics" is ticked, and a border always prints. It sits at 21.78mm, the middle of the logo's own vertical line.
+   - **The golden rule is a border, not a background** — Chrome leaves backgrounds out of the print unless "Background graphics" is ticked, and a border always prints. It is **as thick as the logo's own line**: the logo carries a vertical stroke through its monogram — eleven columns of the 1920 the file is wide, 0.506mm on the sheet — and the rule carries on down from it at 21.68mm, in 2px (0.529mm), the nearest whole-pixel width to it.
    - **The height of one line of the quote is measured, not guessed** (`LINE_MM`, 6.545mm): the gap between the lines and the tax is measured against it, so a wrong number makes the tax drift down the sheet with every line on the quote.
    - Only an administrator, or somebody holding the `manage_quotes` permission, may work with the quote book — it carries our prices and a customer's GST number. See `memory/quotes-module.md`.
 
 9. **Standalone Links**
    - Export (`/export`) — CSV data download
-   - Settings (`/settings`) — System configuration, departments, and user management (`/settings/users`)
+   - Settings (`/settings`) — **a module of its own**: a card on the home page, and the master settings page with a tab for each module — General, HR, Operations, Finance, Customers, Quotes, Users. The tab is in the address (`/settings?tab=quotes`)
    - Privacy Policy (`/privacy`) — **public**, outside the login gate: Google's OAuth consent screen asks for a privacy policy URL, and a policy behind a login is no policy
    - Terms of Service (`/terms`) — **public**, for the same reason
+
+### Access Control (who may open what)
+- **The catalogue is `lib/permissions.js`** — every feature of the site, grouped by the module it belongs to, with the role presets. The owner can set **each user's access to each feature** from the matrix on the Settings module's Users tab; the tick is the answer *in force*, and it is saved the moment it is clicked.
+- **The answer is `can(profile, key)`**, and it is asked in two places: the **navigation** (a link the person may not open is not offered) and the **routes** (`requirePermission(req, key)` from `lib/access.js`, which reads the bearer token *or* the session cookie).
+- **A super admin and an admin may open everything.** A key nobody was told about falls back to the feature's own default — open for the self-service pages, shut for everything else — so **nothing changes until somebody changes it**: the presets hold exactly the access everybody had before the matrix existed. See `memory/access-control.md`.
 
 ### Design System (Atelier Theme)
 - **Typography**: Newsreader (Editorial Serif) for titles/figures, Inter for UI text

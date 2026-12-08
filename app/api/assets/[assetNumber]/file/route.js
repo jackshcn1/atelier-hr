@@ -1,3 +1,4 @@
+import { requirePermission } from '../../../../../lib/access.js';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import {
@@ -19,6 +20,9 @@ import { ASSET_FILE_COLUMN } from '../../../../../lib/assetFiles.js';
 // not a way to read anything else in that Drive.
 
 export async function GET(req, { params }) {
+  const { error: denied } = await requirePermission(req, 'view_assets');
+  if (denied) return denied;
+
   const { assetNumber } = await params;
   const kind = (new URL(req.url).searchParams.get('kind') || 'photo').trim();
   const column = ASSET_FILE_COLUMN[kind];

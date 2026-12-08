@@ -42,11 +42,16 @@ const emptyLine = () => ({
   tax_rate: DEFAULT_TAX_RATE,
 });
 
-export default function QuoteForm({ mode = 'new', quoteId = null, initial = null, cancelHref = '/quotes' }) {
+export default function QuoteForm({ mode = 'new', quoteId = null, initial = null, cancelHref = '/quotes', settings = null }) {
   const router = useRouter();
   const supabase = createClient();
 
   const isEdit = mode === 'edit' && Boolean(quoteId);
+
+  // **The terms a new quote starts with** are the ones in the settings — the
+  // owner can change them, and the form picks them up. A revision keeps the
+  // terms its quote carries, whatever the settings say.
+  const startTerms = settings?.defaultTerms || DEFAULT_TERMS;
 
   const [companyName, setCompanyName] = useState(initial?.company_name || '');
   const [address, setAddress] = useState(initial?.company_address || '');
@@ -55,7 +60,7 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
   const [lines, setLines] = useState(
     initial?.lines?.length ? initial.lines.map(line => ({ ...emptyLine(), ...line })) : [emptyLine()],
   );
-  const [terms, setTerms] = useState(initial?.terms ?? DEFAULT_TERMS);
+  const [terms, setTerms] = useState(initial?.terms ?? startTerms);
   const [notes, setNotes] = useState(initial?.notes || '');
 
   // The date the quote itself carries — shown on a revision, so the owner can

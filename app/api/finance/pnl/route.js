@@ -1,3 +1,4 @@
+import { requirePermission } from '../../../../lib/access.js';
 import { getSupabase } from '../../../../lib/supabaseServer.js';
 import { financePeriod } from '../../../../lib/financePeriod.js';
 import { monthCosts } from '../../../../lib/financeCosts.js';
@@ -28,6 +29,9 @@ function daysBetween(start, end) {
 // A month that is still running is a month so far — the figures cover the
 // days that have happened, and say so.
 export async function GET(req) {
+  const { error: denied } = await requirePermission(req, 'view_pnl');
+  if (denied) return denied;
+
   try {
     const supabase = getSupabase();
     const params = new URL(req.url).searchParams;

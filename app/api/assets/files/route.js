@@ -1,3 +1,4 @@
+import { requirePermission } from '../../../../lib/access.js';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import {
@@ -64,6 +65,9 @@ function writeRefused(error) {
 }
 
 export async function POST(req) {
+  const { error: denied } = await requirePermission(req, 'view_assets');
+  if (denied) return denied;
+
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) {
     return NextResponse.json({ error: 'Sign in to attach a file to an asset.' }, { status: 401 });

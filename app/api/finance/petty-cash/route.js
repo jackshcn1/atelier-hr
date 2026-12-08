@@ -1,3 +1,4 @@
+import { requirePermission } from '../../../../lib/access.js';
 import { getSupabase } from '../../../../lib/supabaseServer.js';
 
 // The petty cash ledger — the cash float.
@@ -24,7 +25,10 @@ const WRITABLE = [
   'chellan_url',
 ];
 
-export async function GET() {
+export async function GET(req) {
+  const { error: denied } = await requirePermission(req, 'enter_bills');
+  if (denied) return denied;
+
   try {
     const supabase = getSupabase();
     const { data, error } = await supabase
@@ -46,6 +50,9 @@ export async function GET() {
 }
 
 export async function POST(request) {
+  const { error: denied } = await requirePermission(request, 'enter_bills');
+  if (denied) return denied;
+
   try {
     const supabase = getSupabase();
     const body = await request.json();

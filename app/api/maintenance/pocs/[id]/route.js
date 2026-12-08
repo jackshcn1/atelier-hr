@@ -1,7 +1,11 @@
+import { requirePermission } from '../../../../../lib/access.js';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 
 export async function PATCH(req, { params }) {
+  const { error: denied } = await requirePermission(req, 'view_maintenance_pocs');
+  if (denied) return denied;
+
   const { id } = await params;
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
   const updates = await req.json();
@@ -11,6 +15,9 @@ export async function PATCH(req, { params }) {
 }
 
 export async function DELETE(req, { params }) {
+  const { error: denied } = await requirePermission(req, 'view_maintenance_pocs');
+  if (denied) return denied;
+
   const { id } = await params;
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
   const { error } = await supabase.from('maintenance_pocs').delete().eq('id', id);

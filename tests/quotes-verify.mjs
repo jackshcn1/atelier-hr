@@ -1435,6 +1435,68 @@ try {
       return true;
     });
 
+    await check('the golden rule is as thick as the logo’s own line', async () => {
+      // The logo carries a vertical stroke through its monogram, and the rule
+      // carries on down from it — so the two must be the same thickness. The
+      // logo's stroke is **measured off the image**, not off a number: the
+      // stroke is the only mark in the logo that runs the full height of it,
+      // so the columns that carry gold on nearly every row are it.
+      await page.goto(`${APP}/quotes/${testQuoteId}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('text=Proforma Invoice', { timeout: 30000 });
+      const marks = await page.evaluate(async () => {
+        const MM = 96 / 25.4;
+        const rule = document.querySelector('.quote-rule');
+        const logo = document.querySelector('.quote-logo');
+        if (!rule || !logo) return null;
+        const ruleMm = parseFloat(getComputedStyle(rule).borderLeftWidth) / MM;
+
+        const img = new Image();
+        img.src = logo.getAttribute('src');
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width; canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const data = ctx.getImageData(0, 0, img.width, img.height).data;
+        const isGold = (x, y) => {
+          const i = (y * img.width + x) * 4;
+          return data[i] > 170 && data[i] < 255 && data[i + 1] > 80 && data[i + 1] < 190
+            && data[i + 2] > 40 && data[i + 2] < 150;
+        };
+        const rows = [];
+        for (let y = 0; y < img.height; y += 4) rows.push(y);
+        const counts = [];
+        for (let x = 0; x < Math.floor(img.width / 4); x++) {
+          let n = 0;
+          for (const y of rows) if (isGold(x, y)) n++;
+          counts.push({ x, n });
+        }
+        const max = Math.max(...counts.map(c => c.n));
+        const strokeColumns = counts.filter(c => c.n >= max * 0.8).map(c => c.x);
+        const runs = [];
+        let run = strokeColumns.length ? [strokeColumns[0]] : null;
+        for (let i = 1; i < strokeColumns.length; i++) {
+          if (strokeColumns[i] === strokeColumns[i - 1] + 1) run.push(strokeColumns[i]);
+          else { runs.push(run); run = [strokeColumns[i]]; }
+        }
+        if (run) runs.push(run);
+        const widest = runs.reduce((a, b) => (b.length > a.length ? b : a), []);
+        const logoWidthMm = logo.getBoundingClientRect().width / MM;
+        return {
+          ruleMm,
+          strokeMm: (widest.length / img.width) * logoWidthMm,
+          strokeColumns: widest.length,
+        };
+      });
+      assert.ok(marks, 'the rule or the logo is not on the page');
+      assert.ok(marks.strokeColumns > 0, 'the logo carries no vertical line to match');
+      assert.ok(
+        Math.abs(marks.ruleMm - marks.strokeMm) / marks.strokeMm < 0.15,
+        `the rule is ${marks.ruleMm.toFixed(3)}mm wide and the logo's own line is ${marks.strokeMm.toFixed(3)}mm`,
+      );
+      return true;
+    });
+
     await check('the quote book page lists the quotes', async () => {
       await page.goto(`${APP}/quotes`, { waitUntil: 'networkidle' });
       await page.waitForSelector('#period', { timeout: 30000 });

@@ -31,8 +31,9 @@
  * Every number is printed the way the sheet printed it: rupees, to the paisa.
  */
 import {
-  BANK, CONTACT, SELLER, addressLines, money, quoteRows, quoteTotals,
+  addressLines, money, quoteRows, quoteTotals,
 } from '../../lib/quotes.js';
+import { DEFAULT_QUOTE_SETTINGS } from '../../lib/quoteSettings.js';
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -98,8 +99,13 @@ const PinIcon = () => (
   </svg>
 );
 
-export default function QuoteDocument({ quote, lines }) {
+export default function QuoteDocument({ quote, lines, settings }) {
   if (!quote) return null;
+
+  // **Our own details** — the billing address, the bank, the contact details
+  // on the band — come from the settings, and fall back to what the owner's
+  // own proforma carried if the settings have not been read.
+  const ours = { ...DEFAULT_QUOTE_SETTINGS, ...(settings || {}) };
 
   const { rows, showDiscountColumn, showTaxColumn } = quoteRows(lines);
   const { taxRows } = quoteTotals(lines);
@@ -177,11 +183,11 @@ export default function QuoteDocument({ quote, lines }) {
             <tr>
               <td className="quote-cell" colSpan={2}>
                 <p className="quote-spacer">&nbsp;</p>
-                <p className="quote-name">{SELLER.name}</p>
-                {SELLER.address.map((line, i) => (
+                <p className="quote-name">{ours.sellerName}</p>
+                {ours.address.map((line, i) => (
                   <p key={i} className="quote-line">{line}</p>
                 ))}
-                <p className="quote-line quote-gstin">GSTIN: {SELLER.gstin}</p>
+                <p className="quote-line quote-gstin">GSTIN: {ours.gstin}</p>
               </td>
               <td className="quote-cell" colSpan={2}>
                 <p className="quote-muted">Buyer (Bill to)</p>
@@ -350,15 +356,15 @@ export default function QuoteDocument({ quote, lines }) {
                 <p className="quote-strong quote-block">Company Bank Details</p>
                 <p className="quote-line">
                   <span className="quote-bank-label">Bank Name:</span>
-                  <span className="quote-strong">{BANK.name}</span>
+                  <span className="quote-strong">{ours.bankName}</span>
                 </p>
                 <p className="quote-line">
                   <span className="quote-bank-label">Account No.</span>
-                  <span className="quote-strong">{BANK.account}</span>
+                  <span className="quote-strong">{ours.bankAccount}</span>
                 </p>
                 <p className="quote-line">
                   <span className="quote-bank-label">Branch &amp; IFSC:</span>
-                  <span className="quote-strong">{BANK.ifsc}</span>
+                  <span className="quote-strong">{ours.bankIfsc}</span>
                 </p>
               </td>
             </tr>
@@ -380,13 +386,13 @@ export default function QuoteDocument({ quote, lines }) {
       <div className="quote-contact">
         <p className="quote-contact-row">
           <MailIcon />
-          <span>{CONTACT.email}</span>
+          <span>{ours.contactEmail}</span>
           <PhoneIcon />
-          <span>{CONTACT.phone}</span>
+          <span>{ours.contactPhone}</span>
         </p>
         <p className="quote-contact-row">
           <PinIcon />
-          <span>{CONTACT.address}</span>
+          <span>{ours.contactAddress}</span>
         </p>
       </div>
 
@@ -406,7 +412,7 @@ export default function QuoteDocument({ quote, lines }) {
           d="M0 11.17 L115.06 11.17 C118.43 11.17 124.83 5.39 124.83 0 L183.8 0 L183.8 22.11 L0 22.11 Z"
         />
       </svg>
-      <p className="quote-band-name">{SELLER.bandName}</p>
+      <p className="quote-band-name">{ours.bandName}</p>
 
       <style jsx global>{`
         /* ---------------------------------------------------------------
@@ -444,19 +450,21 @@ export default function QuoteDocument({ quote, lines }) {
            backgrounds out of the print unless "Background graphics" is
            ticked, and a border always prints.
 
-           The line sits at 21.78mm, which is the middle of the logo's own
-           vertical line — the logo carries one, and the rule carries on
-           down from it. The browser paints a border in whole pixels, so
-           0.5mm comes out as 1px (0.26mm); the reference's own line is
-           0.35mm, and 1px is the nearer of the two widths we can ask for. */
+           **The line is as thick as the logo's own line.** The logo carries a
+           vertical stroke through its monogram — eleven columns of the 1920
+           the file is wide, which is 0.506mm on the sheet — and the rule
+           carries on down from it. The browser paints a border in whole
+           pixels, so 0.506mm cannot be asked for exactly; **2px** (0.529mm) is
+           the width that matches it, and the rule starts at 21.68mm, which is
+           where the logo's stroke starts, so the two join without a step. */
         .quote-rule {
           position: absolute;
-          left: 21.78mm;
+          left: 21.68mm;
           top: 19.1mm;
           bottom: 57mm;
-          width: 0.5mm;
+          width: 2px;
           box-sizing: border-box;
-          border-left: 0.5mm solid #ec8a61;
+          border-left: 2px solid #ec8a61;
         }
 
         /* The title, at the top right, above the frame. */

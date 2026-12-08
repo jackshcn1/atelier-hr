@@ -1,3 +1,4 @@
+import { requirePermission } from '../../../../../../lib/access.js';
 import { getSupabase } from '../../../../../../lib/supabaseServer.js';
 import {
   downloadFromDrive,
@@ -19,6 +20,9 @@ import {
 // it is not a way to read anything else in that Drive.
 
 export async function GET(request, { params }) {
+  const { error: denied } = await requirePermission(request, 'enter_bills');
+  if (denied) return denied;
+
   try {
     const id = params?.id;
     if (!id) {

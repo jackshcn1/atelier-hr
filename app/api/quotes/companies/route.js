@@ -9,6 +9,7 @@
  * What it answers
  *   GET ?q=guide     the companies that match, up to ten of them
  */
+import { requirePermission } from '../../../../lib/access.js';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 
@@ -31,6 +32,9 @@ function clientFor(req) {
  * Read the companies on record.
  */
 export async function GET(req) {
+  const { error: denied } = await requirePermission(req, 'view_quotes');
+  if (denied) return denied;
+
   const { token, supabase } = clientFor(req);
   if (!token) {
     return NextResponse.json({ error: 'Sign in to read the quote book.' }, { status: 401 });

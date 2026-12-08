@@ -10,6 +10,7 @@
  *           the book with its status showing
  *   DELETE  take the quote off the book (the number it carried is not reused)
  */
+import { requirePermission } from '../../../../lib/access.js';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { quoteShape, QUOTE_STATUSES } from '../../../../lib/quotes.js';
@@ -83,6 +84,9 @@ async function readQuote(supabase, id) {
  * Read one quote.
  */
 export async function GET(req, { params }) {
+  const { error: denied } = await requirePermission(req, 'view_quotes');
+  if (denied) return denied;
+
   const { token, supabase } = clientFor(req);
   if (!token) {
     return NextResponse.json({ error: 'Sign in to read the quote book.' }, { status: 401 });
@@ -112,6 +116,9 @@ export async function GET(req, { params }) {
  * quote is cancelled too.
  */
 export async function PATCH(req, { params }) {
+  const { error: denied } = await requirePermission(req, 'manage_quotes');
+  if (denied) return denied;
+
   const { token, supabase } = clientFor(req);
   if (!token) {
     return NextResponse.json({ error: 'Sign in to change the quote book.' }, { status: 401 });
@@ -168,6 +175,9 @@ export async function PATCH(req, { params }) {
  * document must never be on another one.
  */
 export async function DELETE(req, { params }) {
+  const { error: denied } = await requirePermission(req, 'manage_quotes');
+  if (denied) return denied;
+
   const { token, supabase } = clientFor(req);
   if (!token) {
     return NextResponse.json({ error: 'Sign in to change the quote book.' }, { status: 401 });

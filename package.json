@@ -34,7 +34,8 @@
     "test:maintenance-list": "node tests/maintenance-list-verify.mjs",
     "test:calendar": "node tests/calendar-verify.mjs",
     "test:assets-form": "node tests/assets-form-verify.mjs",
-    "test:quotes": "node tests/quotes-verify.mjs"
+    "test:quotes": "node tests/quotes-verify.mjs",
+    "test:access": "node tests/access-verify.mjs"
   },
   "dependencies": {
     "@sparticuz/chromium": "^153.0.0",

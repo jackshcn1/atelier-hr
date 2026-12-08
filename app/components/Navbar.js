@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { createClient } from '../../lib/supabaseClient';
+import { can } from '../../lib/permissions.js';
 
 const ADMIN_NAV = [
   {
@@ -58,8 +59,8 @@ const ADMIN_NAV = [
 ];
 
 const ADMIN_STANDALONE = [
-  { href: '/export', label: 'Export/Import' },
-  { href: '/settings', label: 'Settings' },
+  { href: '/export', label: 'Export/Import', perm: 'export_data' },
+  { href: '/settings', label: 'Settings', perm: 'manage_settings' },
 ];
 
 const EMPLOYEE_NAV = [
@@ -121,8 +122,8 @@ export default function Navbar() {
   const router = useRouter();
 
   const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [canQuote, setCanQuote] = useState(false);
   const [loading, setLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null);
@@ -138,7 +139,7 @@ export default function Navbar() {
         checkUserRole(session.user);
       } else {
         setIsAdmin(false);
-        setCanQuote(false);
+        setProfile(null);
       }
     });
 
@@ -190,15 +191,10 @@ export default function Navbar() {
       profile?.permissions?.manage_settings ||
       profile?.permissions?.view_payroll;
 
-    // The quote book carries our prices and a customer's GST number, so it is
-    // offered only to the people allowed to work with it.
-    const mayQuote = profile?.is_super_admin ||
-      profile?.role === 'admin' ||
-      profile?.role === 'super_admin' ||
-      profile?.permissions?.manage_quotes;
-
+    // **The profile itself** — the menu asks it what the person may open, so
+    // it has to be here, not just the answer to "is this an administrator".
+    setProfile(profile || null);
     setIsAdmin(!!isManagement);
-    setCanQuote(!!mayQuote);
   }
 
   async function handleLogout() {
@@ -221,85 +217,178 @@ export default function Navbar() {
                         pathname.startsWith('/quotes') ? 'quotes' :
                         pathname.startsWith('/finance') ? 'finance' : 'hrms';
 
-  // Define module-specific navigations
+  // Define module-specific navigations.
+  //
+  // **Every link carries the permission it needs.** The menu is not a lock —
+  // the route checks too — but a person who may not open a page should not
+  // be offered it either, and the two answers come from the same catalogue.
   const MODULE_NAV = {
     hrms: {
       admin: [
-        { label: 'Employees', links: [{ href: '/recruitment', label: 'Recruitment' }, { href: '/employees', label: 'Employees' }, { href: '/orgchart', label: 'Org Chart' }] },
-        { label: 'Operations', links: [{ href: '/checklists', label: 'Checklists' }, { href: '/tasks', label: 'Tasks' }] },
-        { label: 'Payroll', links: [{ href: '/payroll', label: 'Payroll' }, { href: '/payroll/processing', label: 'Salary Processing' }, { href: '/my-variable-pay', label: 'My Variable Pay' }, { href: '/payroll/variable-pay/attainment', label: 'Attainment' }, { href: '/payslips', label: 'Payslips' }] },
-        { label: 'Documents', links: [{ href: '/documents?category=sop', label: 'SOPs and Workflows' }, { href: '/documents?category=training', label: 'Training Material' }, { href: '/documents?category=targets', label: 'Variable Pay Targets' }, { href: '/documents?category=policy', label: 'Company Policies' }, { href: '/documents?category=onboarding_documentation', label: 'Onboarding Terms & Clauses' }] },
+        { label: 'Employees', links: [
+          { href: '/recruitment', label: 'Recruitment', perm: 'view_recruitment' },
+          { href: '/employees', label: 'Employees', perm: 'view_employees' },
+          { href: '/orgchart', label: 'Org Chart', perm: 'view_orgchart' },
+        ] },
+        { label: 'Operations', links: [
+          { href: '/checklists', label: 'Checklists', perm: 'view_checklists' },
+          { href: '/tasks', label: 'Tasks', perm: 'view_tasks' },
+        ] },
+        { label: 'Payroll', links: [
+          { href: '/payroll', label: 'Payroll', perm: 'view_payroll' },
+          { href: '/payroll/processing', label: 'Salary Processing', perm: 'process_payments' },
+          { href: '/my-variable-pay', label: 'My Variable Pay', perm: 'view_own_variable_pay' },
+          { href: '/payroll/variable-pay/attainment', label: 'Attainment', perm: 'view_attainment' },
+          { href: '/payslips', label: 'Payslips', perm: 'view_all_payslips' },
+        ] },
+        { label: 'Documents', links: [
+          { href: '/documents?category=sop', label: 'SOPs and Workflows', perm: 'view_documents' },
+          { href: '/documents?category=training', label: 'Training Material', perm: 'view_documents' },
+          { href: '/documents?category=targets', label: 'Variable Pay Targets', perm: 'view_documents' },
+          { href: '/documents?category=policy', label: 'Company Policies', perm: 'view_documents' },
+          { href: '/documents?category=onboarding_documentation', label: 'Onboarding Terms & Clauses', perm: 'view_documents' },
+        ] },
       ],
       employee: [
-        { label: 'Operations', links: [{ href: '/checklists', label: 'Checklists' }, { href: '/tasks', label: 'Tasks' }] },
-        { label: 'Payroll', links: [{ href: '/my-variable-pay', label: 'My Variable Pay' }, { href: '/my-payslips', label: 'My Payslips' }] },
-        { label: 'Documents', links: [{ href: '/documents?category=sop', label: 'SOPs and Workflows' }, { href: '/documents?category=training', label: 'Training Material' }, { href: '/documents?category=targets', label: 'Variable Pay Targets' }, { href: '/documents?category=policy', label: 'Company Policies' }] },
+        { label: 'Operations', links: [
+          { href: '/checklists', label: 'Checklists', perm: 'view_checklists' },
+          { href: '/tasks', label: 'Tasks', perm: 'view_tasks' },
+        ] },
+        { label: 'Payroll', links: [
+          { href: '/my-variable-pay', label: 'My Variable Pay', perm: 'view_own_variable_pay' },
+          { href: '/my-payslips', label: 'My Payslips', perm: 'view_own_payslips' },
+        ] },
+        { label: 'Documents', links: [
+          { href: '/documents?category=sop', label: 'SOPs and Workflows', perm: 'view_documents' },
+          { href: '/documents?category=training', label: 'Training Material', perm: 'view_documents' },
+          { href: '/documents?category=targets', label: 'Variable Pay Targets', perm: 'view_documents' },
+          { href: '/documents?category=policy', label: 'Company Policies', perm: 'view_documents' },
+        ] },
       ]
     },
     operations: {
       admin: [
-        { label: 'Operations', links: [{ href: '/operations', label: 'Overview' }, { href: '/operations/assets', label: 'Assets' }, { href: '/operations/maintenance', label: 'Maintenance' }, { href: '/operations/maintenance-pocs', label: 'Maintenance POCs' }, { href: '/operations/compliance', label: 'Compliance' }] },
-        { label: 'Settings', links: [{ href: '/settings/assets-config', label: 'Asset Config' }, { href: '/operations/vendors', label: 'Vendors' }] },
+        { label: 'Operations', links: [
+          { href: '/operations', label: 'Overview', perm: 'view_operations' },
+          { href: '/operations/assets', label: 'Assets', perm: 'view_assets' },
+          { href: '/operations/maintenance', label: 'Maintenance', perm: 'view_maintenance' },
+          { href: '/operations/maintenance-pocs', label: 'Maintenance POCs', perm: 'view_maintenance_pocs' },
+          { href: '/operations/compliance', label: 'Compliance', perm: 'view_compliance' },
+        ] },
+        { label: 'Settings', links: [
+          { href: '/settings/assets-config', label: 'Asset Config', perm: 'manage_settings' },
+          { href: '/operations/vendors', label: 'Vendors', perm: 'manage_operation_vendors' },
+        ] },
       ],
       employee: [
-        { label: 'Operations', links: [{ href: '/operations', label: 'Overview' }, { href: '/operations/assets', label: 'Assets' }, { href: '/operations/maintenance', label: 'Maintenance' }, { href: '/operations/maintenance-pocs', label: 'Maintenance POCs' }, { href: '/operations/compliance', label: 'Compliance' }] },
-        { label: 'Settings', links: [{ href: '/settings/assets-config', label: 'Asset Config' }] },
+        { label: 'Operations', links: [
+          { href: '/operations', label: 'Overview', perm: 'view_operations' },
+          { href: '/operations/assets', label: 'Assets', perm: 'view_assets' },
+          { href: '/operations/maintenance', label: 'Maintenance', perm: 'view_maintenance' },
+          { href: '/operations/maintenance-pocs', label: 'Maintenance POCs', perm: 'view_maintenance_pocs' },
+          { href: '/operations/compliance', label: 'Compliance', perm: 'view_compliance' },
+        ] },
+        { label: 'Settings', links: [
+          { href: '/settings/assets-config', label: 'Asset Config', perm: 'manage_settings' },
+        ] },
       ]
     },
     calendar: {
       admin: [
-        { label: 'Calendar', links: [{ href: '/calendar', label: 'Coming Up' }] },
+        { label: 'Calendar', links: [{ href: '/calendar', label: 'Coming Up', perm: 'view_calendar' }] },
       ],
       employee: [
-        { label: 'Calendar', links: [{ href: '/calendar', label: 'Coming Up' }] },
+        { label: 'Calendar', links: [{ href: '/calendar', label: 'Coming Up', perm: 'view_calendar' }] },
       ]
     },
     sales: {
       admin: [
-        { label: 'Sales', links: [{ href: '/sales/analytics', label: 'Sales Analytics' }, { href: '/sales/ceo', label: 'CEO Dashboard' }] },
+        { label: 'Sales', links: [
+          { href: '/sales/analytics', label: 'Sales Analytics', perm: 'view_sales' },
+          { href: '/sales/ceo', label: 'CEO Dashboard', perm: 'view_ceo_dashboard' },
+        ] },
       ],
       employee: [
-        { label: 'Sales', links: [{ href: '/sales/analytics', label: 'Sales Analytics' }, { href: '/sales/ceo', label: 'CEO Dashboard' }] },
+        { label: 'Sales', links: [
+          { href: '/sales/analytics', label: 'Sales Analytics', perm: 'view_sales' },
+          { href: '/sales/ceo', label: 'CEO Dashboard', perm: 'view_ceo_dashboard' },
+        ] },
       ]
     },
     marketing: {
       admin: [
-        { label: 'Marketing', links: [{ href: '/marketing', label: 'Spends & ROI' }] },
+        { label: 'Marketing', links: [{ href: '/marketing', label: 'Spends & ROI', perm: 'view_marketing' }] },
       ],
       employee: [
-        { label: 'Marketing', links: [{ href: '/marketing', label: 'Spends & ROI' }] },
+        { label: 'Marketing', links: [{ href: '/marketing', label: 'Spends & ROI', perm: 'view_marketing' }] },
       ]
     },
     quotes: {
       admin: [
-        { label: 'Quotes', links: [{ href: '/quotes', label: 'All Quotes' }, { href: '/quotes/new', label: 'New Quote' }] },
+        { label: 'Quotes', links: [
+          { href: '/quotes', label: 'All Quotes', perm: 'view_quotes' },
+          { href: '/quotes/new', label: 'New Quote', perm: 'manage_quotes' },
+        ] },
       ],
       employee: [
-        { label: 'Quotes', links: [{ href: '/quotes', label: 'All Quotes' }, { href: '/quotes/new', label: 'New Quote' }] },
+        { label: 'Quotes', links: [
+          { href: '/quotes', label: 'All Quotes', perm: 'view_quotes' },
+          { href: '/quotes/new', label: 'New Quote', perm: 'manage_quotes' },
+        ] },
       ]
     },
     finance: {
       admin: [
-        { label: 'Finance', links: [{ href: '/finance', label: 'Overview' }, { href: '/finance/invoice-entry', label: 'Invoice Entry' }, { href: '/finance/costs', label: 'Costs & Expenses' }, { href: '/finance/bills', label: 'Bills' }, { href: '/finance/vendors', label: 'Suppliers' }, { href: '/finance/cashflow', label: 'Cashflow' }, { href: '/finance/pnl', label: 'P&L Statement' }] },
+        { label: 'Finance', links: [
+          { href: '/finance', label: 'Overview', perm: 'view_finance' },
+          { href: '/finance/invoice-entry', label: 'Invoice Entry', perm: 'enter_bills' },
+          { href: '/finance/costs', label: 'Costs & Expenses', perm: 'view_finance' },
+          { href: '/finance/bills', label: 'Bills', perm: 'view_bills' },
+          { href: '/finance/vendors', label: 'Suppliers', perm: 'view_suppliers' },
+          { href: '/finance/cashflow', label: 'Cashflow', perm: 'view_cashflow' },
+          { href: '/finance/pnl', label: 'P&L Statement', perm: 'view_pnl' },
+        ] },
       ],
       employee: [
-        { label: 'Finance', links: [{ href: '/finance', label: 'Overview' }] },
+        { label: 'Finance', links: [{ href: '/finance', label: 'Overview', perm: 'view_finance' }] },
       ]
     },
     customers: {
       admin: [
-        { label: 'Customers', links: [{ href: '/customers/overview', label: 'Overview' }, { href: '/customers/list', label: 'All Customers' }, { href: '/customers/reviews', label: 'Reviews' }, { href: '/customers/feedback', label: 'Feedback' }, { href: '/customers/feedback/new', label: 'Record Feedback' }] },
+        { label: 'Customers', links: [
+          { href: '/customers/overview', label: 'Overview', perm: 'view_customers' },
+          { href: '/customers/list', label: 'All Customers', perm: 'view_customers' },
+          { href: '/customers/reviews', label: 'Reviews', perm: 'view_reviews' },
+          { href: '/customers/feedback', label: 'Feedback', perm: 'manage_feedback' },
+          { href: '/customers/feedback/new', label: 'Record Feedback', perm: 'record_feedback' },
+        ] },
       ],
       employee: [
-        { label: 'Customers', links: [{ href: '/customers/overview', label: 'Overview' }, { href: '/customers/list', label: 'All Customers' }, { href: '/customers/reviews', label: 'Reviews' }, { href: '/customers/feedback', label: 'Feedback' }, { href: '/customers/feedback/new', label: 'Record Feedback' }] },
+        { label: 'Customers', links: [
+          { href: '/customers/overview', label: 'Overview', perm: 'view_customers' },
+          { href: '/customers/list', label: 'All Customers', perm: 'view_customers' },
+          { href: '/customers/reviews', label: 'Reviews', perm: 'view_reviews' },
+          { href: '/customers/feedback', label: 'Feedback', perm: 'manage_feedback' },
+          { href: '/customers/feedback/new', label: 'Record Feedback', perm: 'record_feedback' },
+        ] },
       ]
     }
   };
 
-  const groups = isLandingPage ? [] : (isAdmin ? MODULE_NAV[currentModule].admin : MODULE_NAV[currentModule].employee);
-  // The quote book is offered only to the people allowed to work with it.
-  const navGroups = canQuote ? groups : groups.filter(group => group.label !== 'Quotes');
-  const standaloneLinks = isLandingPage ? [] : (isAdmin ? (currentModule === 'hrms' ? ADMIN_STANDALONE : []) : []);
+  const groups = isLandingPage
+    ? []
+    : (isAdmin ? MODULE_NAV[currentModule].admin : MODULE_NAV[currentModule].employee);
+
+  // **The menu shows what the person may open.** A link whose feature they
+  // may not open is not offered, and a group left with no links is not
+  // offered either — so the menu and the access agree.
+  const navGroups = groups
+    .map(group => ({ ...group, links: group.links.filter(link => can(profile, link.perm)) }))
+    .filter(group => group.links.length > 0);
+  const standaloneLinks = isLandingPage
+    ? []
+    : (isAdmin ? (currentModule === 'hrms' ? ADMIN_STANDALONE : []) : [])
+      .filter(link => can(profile, link.perm));
 
   const linkClass = (href) => [
     'px-3 py-1.5 rounded-control text-sm transition-colors whitespace-nowrap',

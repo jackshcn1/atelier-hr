@@ -1,3 +1,4 @@
+import { requirePermission } from '../../../../../lib/access.js';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { currentActor } from '../../../../../lib/actor.js';
@@ -96,6 +97,9 @@ async function wholeJob(adminSupabase, id, fallback) {
 }
 
 export async function GET(req, { params }) {
+  const { error: denied } = await requirePermission(req, 'view_maintenance');
+  if (denied) return denied;
+
   const { id } = await params;
 
   // Use service role to bypass RLS for audit logs
@@ -123,6 +127,9 @@ const FIELD_WORDS = {
 };
 
 export async function PATCH(req, { params }) {
+  const { error: denied } = await requirePermission(req, 'view_maintenance');
+  if (denied) return denied;
+
   const { id } = await params;
   const authHeader = req.headers.get('Authorization') || '';
   const token = authHeader.replace(/^Bearer\s+/i, '').trim();

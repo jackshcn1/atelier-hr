@@ -1,3 +1,4 @@
+import { requirePermission } from '../../../../../lib/access.js';
 import { getSupabase, readAllRows } from '../../../../../lib/supabaseServer.js';
 import { normalizePaymentStatus, PAID } from '../../../../../lib/expenseHelpers.js';
 import { vendorNameKey } from '../../../../../lib/vendorName.js';
@@ -25,6 +26,9 @@ import { supplierDue } from '../../../../../lib/debitNotes.js';
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
 
 export async function GET(request, { params }) {
+  const { error: denied } = await requirePermission(request, 'view_suppliers');
+  if (denied) return denied;
+
   try {
     const supabase = getSupabase();
     const { id } = await params;

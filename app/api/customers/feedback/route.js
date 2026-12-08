@@ -28,6 +28,7 @@
  * table and the manager may write the response down.
  */
 
+import { requirePermission } from '../../../../lib/access.js';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getSupabase } from '../../../../lib/supabaseServer.js';
@@ -112,6 +113,9 @@ async function readSheet() {
  * anything.
  */
 export async function GET(request) {
+  const { error: denied } = await requirePermission(request, 'manage_feedback');
+  if (denied) return denied;
+
   try {
     const staff = await signedInStaff(request);
     if (!staff) {
@@ -180,6 +184,9 @@ export async function GET(request) {
  * POST — one response, recorded.
  */
 export async function POST(request) {
+  const { error: denied } = await requirePermission(request, 'manage_feedback');
+  if (denied) return denied;
+
   try {
     const staff = await signedInStaff(request);
     if (!staff) {
