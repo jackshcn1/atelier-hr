@@ -883,6 +883,12 @@ try {
       const body = await page.locator('.quote-page').innerText();
       assert.ok(body.includes(MARKER), 'the change did not reach the sheet');
       assert.ok(body.includes('+91-9000000000'), 'the new contact number did not reach the sheet');
+
+      // The quote itself is a tool, so the way back is the toolbox — this page
+      // is reached through a raised quote, which is the only way to see it.
+      const back = page.locator('a:has-text("← Tools")').first();
+      assert.ok(await back.count(), 'the quote has no way back to the toolbox');
+      assert.equal(await back.getAttribute('href'), '/tools', 'the quote goes back to the wrong place');
     } finally {
       // Put it back, whatever happened.
       await fetch(`${APP}/api/quote-settings`, {
@@ -922,6 +928,7 @@ try {
       '/finance/invoice-entry',
       '/customers/feedback/new',
       '/quotes',
+      '/quotes/new',
       '/checklists',
       '/tasks',
     ];
