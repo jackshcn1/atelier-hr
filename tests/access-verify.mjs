@@ -21,7 +21,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 
-import { can, MODULES, PERMISSIONS, PRESETS } from '../lib/permissions.js';
+import { can, MODULES, PERMISSIONS, PRESETS, DEFAULT_BLANKET, mergeAccess } from '../lib/permissions.js';
 
 const env = Object.fromEntries(
   fs.readFileSync('.env.local', 'utf8')
@@ -65,12 +65,68 @@ await check('the catalogue holds every feature of the site', () => {
   const keys = Object.keys(PERMISSIONS);
   assert.ok(keys.length > 40, `the catalogue holds only ${keys.length} features`);
   for (const module of MODULES) {
-    assert.ok(module.items.length > 0, `${module.label} holds nothing`);
-    for (const item of module.items) {
-      assert.ok(PERMISSIONS[item.key], `${item.key} is not in the catalogue`);
-      assert.ok(item.label && item.desc, `${item.key} has nothing to read`);
+    assert.ok(module.features.length > 0, `${module.label} holds nothing`);
+    for (const feature of module.features) {
+      assert.ok(feature.label && feature.desc, `${feature.key} has nothing to read`);
+      // A feature has a read half, a write half, or both — and the two are
+      // two different permissions, never the same key.
+      assert.ok(feature.read || feature.write, `${feature.key} can neither be read nor written`);
+      if (feature.read) {
+        assert.equal(PERMISSIONS[feature.read]?.level, 'read', `${feature.read} is not the read half`);
+      }
+      if (feature.write) {
+        assert.equal(PERMISSIONS[feature.write]?.level, 'write', `${feature.write} is not the write half`);
+      }
+      if (feature.read && feature.write) {
+        assert.notEqual(feature.read, feature.write, `${feature.key} uses one key for both halves`);
+      }
     }
   }
+  return true;
+});
+
+await check('read and write are two permissions, and can be told apart', () => {
+  // Somebody who may look at the bills may not mark one paid.
+  const reader = { role: 'employee', permissions: { view_bills: true } };
+  assert.equal(can(reader, 'view_bills'), true, 'the bills were refused');
+  assert.equal(can(reader, 'manage_bills'), false, 'marking a bill paid came with reading it');
+  // And the other way round is refused too, unless the power carries it.
+  const writer = { role: 'employee', permissions: { manage_bills: true } };
+  assert.equal(can(writer, 'manage_bills'), true);
+  assert.equal(can(writer, 'view_bills'), false, 'writing the bills did not carry reading them');
+  return true;
+});
+
+await check('the blanket is what everybody gets, and it says what it means', () => {
+  // Every key is written down, so nothing is left to a default.
+  for (const key of Object.keys(PERMISSIONS)) {
+    assert.equal(typeof DEFAULT_BLANKET[key], 'boolean', `${key} is not in the blanket`);
+  }
+  // The blanket hands over what an employee could open yesterday: the pages
+  // that were open to everybody, plus the pages the Employee preset opened.
+  const openToAll = Object.keys(PERMISSIONS).filter(k => PERMISSIONS[k].open);
+  for (const key of openToAll) {
+    assert.equal(DEFAULT_BLANKET[key], true, `the blanket took away ${key}`);
+  }
+  for (const key of Object.keys(PRESETS.employee.perms)) {
+    assert.equal(DEFAULT_BLANKET[key], true, `the blanket took away ${key}`);
+  }
+  return true;
+});
+
+await check('a person’s own layer wins over the blanket, both ways', () => {
+  const blanket = { view_bills: true, manage_bills: false };
+  // Their own layer adds what the blanket does not give.
+  const more = mergeAccess(blanket, { manage_bills: true });
+  assert.equal(more.manage_bills, true, 'their own grant was ignored');
+  assert.equal(more.view_bills, true, 'the blanket was lost');
+  // And it takes away what the blanket gives.
+  const less = mergeAccess(blanket, { view_bills: false });
+  assert.equal(less.view_bills, false, 'their own refusal was ignored');
+  // Saying nothing leaves the blanket's answer alone.
+  const same = mergeAccess(blanket, {});
+  assert.equal(same.view_bills, true);
+  assert.equal(same.manage_bills, false);
   return true;
 });
 
@@ -190,6 +246,120 @@ try {
     assert.ok(settings.bankName, 'the bank is not there');
     assert.ok(settings.defaultTerms, 'the default terms are not there');
     assert.ok(settings.contactEmail, 'the contact details are not there');
+    return true;
+  });
+
+  await check('every active employee is under Users, whether or not they have signed in', async () => {
+    const res = await fetch(`${APP}/api/admin/user-access`, { headers: authHeaders });
+    assert.equal(res.status, 200, 'the people could not be read');
+    const { people } = await res.json();
+    assert.ok(Array.isArray(people), 'the route answered with no people');
+
+    const { data: employees } = await service
+      .from('employees').select('employee_id, name, email').eq('status', 'active').is('deleted_at', null);
+    assert.ok(employees.length, 'there are no active employees to look for');
+
+    for (const e of employees) {
+      const person = people.find(p => String(p.subject) === String(e.employee_id));
+      assert.ok(person, `${e.name} is not under Users`);
+      assert.equal(person.kind, 'employee', `${e.name} is not marked as an employee`);
+      assert.equal(person.name, e.name, `${e.name} is called something else`);
+    }
+    // And the accounts that are not an employee are there as well.
+    const { data: accounts } = await service.from('profiles').select('id').is('employee_id', null);
+    for (const a of accounts) {
+      assert.ok(people.some(p => p.subject === a.id), `the account ${a.id} is not under Users`);
+    }
+    return true;
+  });
+
+  await check('the blanket reaches everybody, and one person may have more', async () => {
+    const before = await fetch(`${APP}/api/admin/user-access`, { headers: authHeaders });
+    const { blanket, people } = await before.json();
+
+    // Pick an employee who has never signed in, so nothing about their own
+    // layer can get in the way.
+    const person = people.find(p => p.kind === 'employee' && !p.opensEverything);
+    assert.ok(person, 'there is no employee to try it on');
+
+    // The blanket's answer is the answer in force for them.
+    const on = Object.keys(blanket).find(k => blanket[k] === true);
+    assert.ok(on, 'the blanket grants nothing');
+    assert.equal(person.access[on], true, 'the blanket did not reach the employee');
+
+    // Give this one employee something the blanket does not give.
+    const off = Object.keys(blanket).find(k => blanket[k] === false && !PERMISSIONS[k].adminOnly);
+    assert.ok(off, 'there is nothing closed to try');
+
+    try {
+      const put = await fetch(`${APP}/api/admin/user-access`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({ scope: 'user', subject: person.subject, key: off, allowed: true }),
+      });
+      assert.equal(put.status, 200, 'the extra access was refused');
+
+      const after = await fetch(`${APP}/api/admin/user-access`, { headers: authHeaders });
+      const fresh = await after.json();
+      const again = fresh.people.find(p => String(p.subject) === String(person.subject));
+      assert.equal(again.access[off], true, 'the extra access did not reach the employee');
+      assert.equal(again.own[off], true, 'the extra access was not written down');
+
+      // The blanket did not move for anybody else.
+      const other = fresh.people.find(p => p.subject !== person.subject && p.kind === 'employee');
+      if (other) {
+        assert.equal(other.access[off], false, 'the extra access reached somebody else');
+      }
+
+      // And it is put back.
+      const back = await fetch(`${APP}/api/admin/user-access`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({ scope: 'user', subject: person.subject, key: off, allowed: null }),
+      });
+      assert.equal(back.status, 200, 'the access could not be put back');
+      const restored = await (await fetch(`${APP}/api/admin/user-access`, { headers: authHeaders })).json();
+      const undone = restored.people.find(p => String(p.subject) === String(person.subject));
+      assert.equal(undone.access[off], false, 'the extra access was not taken away');
+      assert.equal(undone.own[off], undefined, 'the extra access was not put back');
+    } finally {
+      // Whatever happened, put it back.
+      await fetch(`${APP}/api/admin/user-access`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({ scope: 'user', subject: person.subject, key: off, allowed: null }),
+      });
+    }
+    return true;
+  });
+
+  await check('the blanket itself can be changed and put back', async () => {
+    const { blanket } = await (await fetch(`${APP}/api/admin/user-access`, { headers: authHeaders })).json();
+    const key = Object.keys(blanket).find(k => blanket[k] === true && !PERMISSIONS[k].adminOnly);
+    assert.ok(key, 'there is nothing open to try');
+
+    try {
+      const put = await fetch(`${APP}/api/admin/user-access`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({ scope: 'blanket', key, allowed: false }),
+      });
+      assert.equal(put.status, 200, 'the blanket was refused');
+
+      const after = await (await fetch(`${APP}/api/admin/user-access`, { headers: authHeaders })).json();
+      assert.equal(after.blanket[key], false, 'the blanket did not change');
+      const person = after.people.find(p => p.kind === 'employee' && !p.opensEverything);
+      assert.equal(person.access[key], false, 'the blanket did not reach the employee');
+    } finally {
+      await fetch(`${APP}/api/admin/user-access`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({ scope: 'blanket', key, allowed: blanket[key] }),
+      });
+    }
+
+    const back = await (await fetch(`${APP}/api/admin/user-access`, { headers: authHeaders })).json();
+    assert.equal(back.blanket[key], blanket[key], 'the blanket was not put back');
     return true;
   });
 

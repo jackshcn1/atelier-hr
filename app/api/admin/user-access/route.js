@@ -1,25 +1,164 @@
 /**
- * app/api/admin/user-access/route.js — what each person may open.
+ * app/api/admin/user-access/route.js — who may open what.
  *
- * The matrix on the settings page sets one person's access to one feature at
- * a time, and this is where it lands. It is a **whole-catalogue** answer: the
- * feature is named by its key, and the answer is written into the person's
- * `permissions` as a plain true or false.
+ * The matrix on the settings page sets access one cell at a time, and this is
+ * where it lands. There are **three levels**, and this route is the only
+ * place that knows about them:
  *
- *   GET     the people and what each of them may open
- *   POST    set one person's access to one feature
+ *   the blanket      what every employee gets — `access_settings`
+ *   the person's own what one employee has on top of it — `employee_access`
+ *   the answer       the two of them put together, written into
+ *                    `profiles.permissions` so the routes and the database's
+ *                    own checks read one answer
  *
- * It needs the permission to change what others may open. The powers that
- * cannot be given away — deleting an employee, overriding a locked bank
- * number — are not in the matrix at all: they are a super admin's alone.
+ * The person's own layer wins over the blanket, both ways: it can add access
+ * and it can take it away. A key nobody has been told about falls back to
+ * the feature's own default.
+ *
+ *   GET     the blanket, and every person — with their own layer and the
+ *           answer in force
+ *   POST    set the blanket for one feature, or set one person's own layer
+ *
+ * The powers that cannot be given away — deleting an employee, overriding a
+ * locked bank number — are not settable here at all.
  */
 
 import { NextResponse } from 'next/server';
 import { requirePermission } from '../../../../lib/access.js';
 import { getSupabase } from '../../../../lib/supabaseServer.js';
-import { PERMISSIONS, can } from '../../../../lib/permissions.js';
+import { PERMISSIONS, mergeAccess } from '../../../../lib/permissions.js';
 
 export const dynamic = 'force-dynamic';
+
+/** The blanket, from the one row that holds it. */
+async function readBlanket() {
+  const { data } = await getSupabase().from('access_settings').select('blanket').eq('id', 1).maybeSingle();
+  return data?.blanket || {};
+}
+
+/**
+ * Write the answer in force into every profile that has one.
+ *
+ * The two layers are the truth; `profiles.permissions` is the answer the
+ * routes read and the database's own checks read, so it is kept in step. An
+ * administrator is left alone — they may open everything whatever the matrix
+ * says, so their row is not the blanket's business.
+ *
+ * @returns {Promise<number>} how many profiles were written
+ */
+async function materialise() {
+  const blanket = await readBlanket();
+  const { data: own } = await getSupabase().from('employee_access').select('subject, permissions');
+  const ownBy = new Map((own || []).map(r => [r.subject, r.permissions || {}]));
+
+  const { data: profiles } = await getSupabase()
+    .from('profiles')
+    .select('id, employee_id, is_super_admin, role');
+
+  const writes = [];
+  for (const p of profiles || []) {
+    if (p.is_super_admin || p.role === 'super_admin' || p.role === 'admin') continue;
+    const subject = p.employee_id ? p.employee_id : p.id;
+    const effective = mergeAccess(blanket, ownBy.get(subject));
+    writes.push(
+      getSupabase().from('profiles').update({ permissions: effective }).eq('id', p.id),
+    );
+  }
+  await Promise.all(writes);
+  return writes.length;
+}
+
+/** The people: every active employee, and the accounts that are not one. */
+async function readPeople() {
+  const [employees, profiles, ownRows] = await Promise.all([
+    getSupabase()
+      .from('employees')
+      .select('employee_id, name, email, phone, designation, department, status')
+      .eq('status', 'active')
+      .is('deleted_at', null),
+    getSupabase()
+      .from('profiles')
+      .select('id, email, display_name, role, is_super_admin, employee_id, access_status, permissions, department'),
+    getSupabase().from('employee_access').select('subject, permissions'),
+  ]);
+
+  const own = ownRows.data || [];
+  const ownBy = new Map((own || []).map(r => [r.subject, r.permissions || {}]));
+  const people = [];
+  const taken = new Set();
+
+  // Every active employee is a column, whether or not they have ever signed in.
+  for (const e of employees.data || []) {
+    const subject = e.employee_id;
+    taken.add(String(subject));
+    // The account, if this employee has one.
+    const profile = (profiles.data || []).find(
+      p => (p.employee_id && String(p.employee_id) === String(subject))
+        || (p.email && e.email && p.email.toLowerCase() === e.email.toLowerCase()),
+    );
+    people.push({
+      subject: String(subject),
+      kind: 'employee',
+      name: e.name || e.email || `Employee ${subject}`,
+      email: e.email || null,
+      department: e.department || null,
+      designation: e.designation || null,
+      employeeId: subject,
+      profileId: profile?.id || null,
+      hasAccount: Boolean(profile),
+      isSuperAdmin: Boolean(profile?.is_super_admin),
+      opensEverything: Boolean(
+        profile?.is_super_admin || profile?.role === 'admin' || profile?.role === 'super_admin',
+      ),
+      accessStatus: profile?.access_status || 'active',
+      own: ownBy.get(String(subject)) || {},
+    });
+  }
+
+  // And the accounts that are not an active employee — the super admins, and
+  // anyone whose own row is on the books but who has left.
+  for (const p of profiles.data || []) {
+    if (p.employee_id && taken.has(String(p.employee_id))) continue;
+    const subject = p.id;
+    people.push({
+      subject: String(subject),
+      kind: 'account',
+      name: p.display_name || p.email || 'Account',
+      email: p.email || null,
+      department: p.department || null,
+      designation: null,
+      employeeId: p.employee_id || null,
+      profileId: p.id,
+      hasAccount: true,
+      isSuperAdmin: Boolean(p.is_super_admin),
+      opensEverything: Boolean(p.is_super_admin || p.role === 'admin' || p.role === 'super_admin'),
+      accessStatus: p.access_status || 'active',
+      own: ownBy.get(String(subject)) || {},
+    });
+  }
+
+  return people;
+}
+
+/**
+ * The blanket, and every person with the answer in force.
+ *
+ * The route answers with this after every change, so the matrix never has to
+ * ask twice — one request changes the answer and brings the new one back.
+ */
+async function readTheAnswer() {
+  const blanket = await readBlanket();
+  const people = await readPeople();
+  const answered = people.map((person) => {
+    const effective = mergeAccess(blanket, person.own);
+    const access = Object.keys(PERMISSIONS).reduce((all, key) => {
+      all[key] = person.opensEverything ? true : effective[key] === true;
+      return all;
+    }, {});
+    return { ...person, access };
+  });
+  return { blanket, people: answered };
+}
 
 /**
  * The people, and what each of them may open.
@@ -28,35 +167,11 @@ export async function GET(req) {
   const { error: denied } = await requirePermission(req, 'manage_user_access');
   if (denied) return denied;
 
-  const { data: profiles, error: readError } = await getSupabase()
-    .from('profiles')
-    .select('id, email, display_name, role, is_super_admin, department_scope, permissions, access_status')
-    .order('is_super_admin', { ascending: false })
-    .order('display_name', { ascending: true });
-  if (readError) {
-    return NextResponse.json({ error: readError.message }, { status: 500 });
-  }
-
-  const people = (profiles || []).map(p => ({
-    id: p.id,
-    name: p.display_name || p.email,
-    email: p.email,
-    role: p.role,
-    isSuperAdmin: p.is_super_admin,
-    accessStatus: p.access_status || 'active',
-    // What each feature reads as for this person — the answer the catalogue
-    // gives, so the matrix shows what is in force and not what was ticked.
-    access: Object.keys(PERMISSIONS).reduce((all, key) => {
-      all[key] = can(p, key);
-      return all;
-    }, {}),
-  }));
-
-  return NextResponse.json({ people });
+  return NextResponse.json(await readTheAnswer());
 }
 
 /**
- * Set one person's access to one feature.
+ * Set the blanket, or set one person's own layer.
  */
 export async function POST(req) {
   const { error: denied } = await requirePermission(req, 'manage_user_access');
@@ -69,12 +184,12 @@ export async function POST(req) {
     return NextResponse.json({ error: 'The request could not be read.' }, { status: 400 });
   }
 
-  const userId = String(body?.userId || '');
+  const scope = String(body?.scope || '');
   const key = String(body?.key || '');
-  const allowed = body?.allowed === true;
+  const allowed = body?.allowed === true ? true : body?.allowed === false ? false : null;
 
-  if (!userId || !key) {
-    return NextResponse.json({ error: 'Who, and what?' }, { status: 400 });
+  if (!key) {
+    return NextResponse.json({ error: 'Which feature?' }, { status: 400 });
   }
   const known = PERMISSIONS[key];
   if (!known) {
@@ -87,32 +202,112 @@ export async function POST(req) {
     );
   }
 
-  const { data: target, error: readError } = await getSupabase()
-    .from('profiles')
-    .select('id, is_super_admin, role, permissions')
-    .eq('id', userId)
-    .maybeSingle();
-  if (readError) {
-    return NextResponse.json({ error: readError.message }, { status: 500 });
+  // ---- the blanket ---------------------------------------------------------
+  if (scope === 'blanket') {
+    if (allowed === null) {
+      return NextResponse.json({ error: 'The blanket says yes or no.' }, { status: 400 });
+    }
+    const current = await readBlanket();
+    const blanket = { ...current, [key]: allowed };
+    await getSupabase()
+      .from('access_settings')
+      .update({ blanket, updated_at: new Date().toISOString() })
+      .eq('id', 1);
+    await materialise();
+    const answer = await readTheAnswer();
+    return NextResponse.json({ ok: true, scope, key, allowed, ...answer });
   }
-  if (!target) {
-    return NextResponse.json({ error: 'There is no such account.' }, { status: 404 });
+
+  // ---- one person, the whole of their layer at once -------------------------
+  // This is what the Accounts page's role presets use: the preset **is** the
+  // person's own layer, so it replaces what was there.
+  if (scope === 'user-bulk') {
+    const subject = String(body?.subject || '');
+    const given = body?.permissions;
+    if (!subject || !given || typeof given !== 'object') {
+      return NextResponse.json({ error: 'Who, and what?' }, { status: 400 });
+    }
+    const people = await readPeople();
+    const person = people.find(p => String(p.subject) === subject);
+    if (!person) {
+      return NextResponse.json({ error: 'There is no such person.' }, { status: 404 });
+    }
+    if (person.opensEverything) {
+      return NextResponse.json(
+        { error: 'An administrator may open everything, so there is nothing to change.' },
+        { status: 400 },
+      );
+    }
+    // The powers that cannot be given away are not in a preset either.
+    const own = {};
+    for (const [k, v] of Object.entries(given)) {
+      if (!PERMISSIONS[k] || PERMISSIONS[k].adminOnly) continue;
+      own[k] = v === true;
+    }
+    if (Object.keys(own).length === 0) {
+      await getSupabase().from('employee_access').delete().eq('subject', subject);
+    } else {
+      await getSupabase().from('employee_access').upsert({
+        subject,
+        kind: person.kind,
+        permissions: own,
+        updated_at: new Date().toISOString(),
+      });
+    }
+    await materialise();
+    const answer = await readTheAnswer();
+    return NextResponse.json({ ok: true, scope, subject, ...answer });
   }
-  if (target.is_super_admin || target.role === 'super_admin' || target.role === 'admin') {
+
+  // ---- one person ----------------------------------------------------------
+  if (scope !== 'user') {
+    return NextResponse.json({ error: 'The blanket, or one person?' }, { status: 400 });
+  }
+
+  const subject = String(body?.subject || '');
+  if (!subject) {
+    return NextResponse.json({ error: 'Who?' }, { status: 400 });
+  }
+
+  const people = await readPeople();
+  const person = people.find(p => String(p.subject) === subject);
+  if (!person) {
+    return NextResponse.json({ error: 'There is no such person.' }, { status: 404 });
+  }
+  if (person.opensEverything) {
     return NextResponse.json(
       { error: 'An administrator may open everything, so there is nothing to change.' },
       { status: 400 },
     );
   }
 
-  const permissions = { ...(target.permissions || {}), [key]: allowed };
-  const { error: writeError } = await getSupabase()
-    .from('profiles')
-    .update({ permissions, updated_at: new Date().toISOString() })
-    .eq('id', userId);
-  if (writeError) {
-    return NextResponse.json({ error: writeError.message }, { status: 500 });
+  const { data: row } = await getSupabase()
+    .from('employee_access')
+    .select('permissions')
+    .eq('subject', subject)
+    .maybeSingle();
+
+  const own = { ...(row?.permissions || {}) };
+  if (allowed === null) {
+    delete own[key];                     // back to the blanket
+  } else {
+    own[key] = allowed;
   }
 
-  return NextResponse.json({ ok: true, key, allowed });
+  // Nothing of their own left? Then there is no row to keep — the blanket is
+  // the whole of their answer, and an empty row would only be clutter.
+  if (Object.keys(own).length === 0) {
+    await getSupabase().from('employee_access').delete().eq('subject', subject);
+  } else {
+    await getSupabase().from('employee_access').upsert({
+      subject,
+      kind: person.kind,
+      permissions: own,
+      updated_at: new Date().toISOString(),
+    });
+  }
+  await materialise();
+  const answer = await readTheAnswer();
+
+  return NextResponse.json({ ok: true, scope, subject, key, allowed, ...answer });
 }

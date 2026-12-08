@@ -5,34 +5,71 @@ a set of them. The owner asked for **each user's access to each of the
 different features available across the complete ERP site** to be
 controllable, and this is how it is done.
 
+## The three levels
+
+Access is three things, and each lives in exactly one place:
+
+| | what it is | where it lives |
+|---|---|---|
+| **the blanket** | what **every** employee gets | `access_settings.blanket` — one row |
+| **the person's own** | what **one** employee has on top of it | `employee_access.permissions` |
+| **the answer in force** | the two of them put together | `profiles.permissions` |
+
+**The person's own layer wins over the blanket, in both directions.** It can
+add access and it can take access away. A key nobody has been told about at
+either level falls back to the feature's own default.
+
+`mergeAccess(blanket, own)` in `lib/permissions.js` is the one rule for
+putting the two together. The route that writes it into the database and the
+test that checks it both call that function, so there is one answer and not
+two.
+
+**The answer in force is written into `profiles.permissions`**, because that is
+what the routes read (`lib/access.js`) and what the database's own row-level
+checks read (`has_permission()` and `is_admin()`). The two layers are the
+truth; `profiles.permissions` is kept in step with them.
+
 ## The catalogue
 
 `lib/permissions.js` holds the whole list, grouped by the module each feature
 belongs to:
 
-    Employees & Personal Data   view_employees, edit_employees, view_salary …
-    Payroll & Bank Payouts      view_payroll, finalize_payroll …
-    Operations                  view_assets, manage_maintenance …
-    Finance                     view_finance, enter_bills, view_bills …
-    Customers                   view_customers, view_reviews …
-    Quotes                      view_quotes, manage_quotes …
-    Calendar                    view_calendar …
-    Sales & Marketing           view_sales, view_marketing …
-    Documents                   view_documents …
-    Administration & Security   manage_settings, manage_users …
+    Employees & Personal Data   Employee profiles, Sensitive info, Salaries …
+    Payroll & Bank Payouts      Payroll calculations, Bank payments …
+    Operations                  Assets, Maintenance, Compliance …
+    Finance                     Finance overview, Bills, Suppliers …
+    Customers                   Customer list, Reviews, Feedback …
+    Quotes                      The quote book, Quote settings …
+    Calendar                    The calendar …
+    Sales & Marketing           Sales analytics, Marketing spends …
+    Documents                   Documents, Job descriptions …
+    Administration & Security   Settings, User management …
 
-Each entry carries its label, what it is for, and two flags:
+### Read and write are two permissions
 
-- `open: true` — the feature is open to everybody until somebody is told
+A feature is a capability, and it has a **read** half and a **write** half —
+"see the bills" is not "mark a bill paid". A feature carries a read key, a
+write key, or both:
+
+    { key: 'bills', label: 'Bills', read: 'view_bills', write: 'manage_bills' }
+
+**The permission keys have not changed** — `view_bills` and `manage_bills` are
+still the words the database knows. What changed is that the matrix shows
+them as the two halves of one feature, so the owner can turn on "see it" and
+"change it" separately. The matrix draws **R** and **W** side by side.
+
+Two flags travel with a feature:
+
+- `open` — the levels that are open to everybody until somebody is told
   otherwise. The self-service pages are: my own payslips, my own variable
   pay, the documents, the checklists, the tasks, the calendar, and the
   operations pages the employee navigation always showed.
-- `adminOnly: true` — the power is a super admin's alone and cannot be given
-  away: deleting an employee, overriding a locked bank number.
+- `adminOnly` — the power is a super admin's alone and cannot be given away:
+  deleting an employee, overriding a locked bank number.
 
 ## The answer
 
-`can(profile, key)` is the one place the question is answered:
+`can(profile, key)` is the one place the question is asked:
 
 1. A **super admin** or an **admin** may open everything.
 2. A key that is **not in the catalogue** is allowed — a feature nobody has
@@ -48,6 +85,24 @@ A key may also **carry** another (`implies`): `manage_quotes` carries
 `view_quotes`, and `manage_quote_settings` carries it too — somebody who may
 raise a quote may read the book it goes in.
 
+## How an employee signs in, and what that makes them
+
+**Nobody has to make an account for an employee.** The login page sends a
+six-digit code to the email address, with `shouldCreateUser: true` — so
+Supabase makes the account on the spot the first time an employee asks for a
+code. A database trigger, `handle_new_user()`, then finds the employee by
+email and writes their `profiles` row: their name, their department, their
+role, and **the blanket and their own layer put together**.
+
+So:
+
+- **An active employee with an email on the employee list becomes a user the
+  moment they ask for a login code.** Nothing else is needed.
+- **An employee with no email on file cannot sign in at all** — the code goes
+  by email. Their access can still be set in the matrix, waiting for them.
+- **The two super admins are not on the employee list.** They are the owner's
+  own accounts, and they may open everything.
+
 ## The presets
 
 `PRESETS` in the same file is what the four roles start with. **They are the
@@ -56,9 +111,11 @@ showed the finance overview, the customers and the sales figures to everybody,
 and those are still in the employee preset. Nothing changes until somebody
 changes it, and the matrix is there to change it.
 
-The presets are also written into the database by the migration
-`supabase/migrations/20261208200000_add_quote_settings_and_access.sql`, which
-fills the new keys into the accounts that already exist.
+The **blanket** is seeded the same way: it hands over exactly what an
+employee could open yesterday — the pages that were open to everybody, plus
+the pages the Employee preset opened. Every key is written down, the ones
+that are off as well as the ones that are on, so the blanket says what it
+means.
 
 ## Where the answer is asked
 
@@ -87,18 +144,30 @@ their own administrator check).
 ## The matrix
 
 The **Settings module → Users tab** holds the matrix: every feature down the
-side, every person across the top, a tick each. The tick is the answer **in
-force**, not the tick that was set — so an open tick means open, whether it
-was granted or is open to everybody. A tick is saved the moment it is
-clicked (`app/api/admin/user-access/route.js`).
+side, **every active employee** across the top, and the blanket in the first
+column. An employee who has never signed in is a column too — what they may
+open can be set before they arrive.
 
-**An administrator's column is locked.** A super admin and an admin may open
-everything whatever the matrix says, so there is nothing to set for them —
-the matrix shows their ticks and refuses to let them be taken away, and the
-route refuses the change as well. A tick that could be unticked but would not
-take effect would be a lie.
+The tick is the answer **in force**, not the tick that was set. A cell has
+three states, and clicking it moves through them:
 
-The per-user toggles that used to be on the users page are **gone** — the
+| the cell | what it means |
+|---|---|
+| hollow and grey | follows everyone, and nobody gets it |
+| pale accent | follows everyone, and everybody does get it |
+| solid accent | set for this person |
+| red | taken away from this person |
+
+A tick is saved the moment it is clicked (`app/api/admin/user-access/route.js`),
+and the route answers with the new answer in force, so the matrix never asks
+twice.
+
+The **Accounts** page beside it (`/settings/users`) adds an account, gives it
+a role preset and revokes it again. **A preset is the person's own layer**,
+so it goes to the same place the matrix writes and does not disturb the
+blanket.
+
+The per-user toggles that used to be on the accounts page are **gone** — the
 matrix is the one place access is set, so there is one answer and not two.
 
 ## The Settings module
