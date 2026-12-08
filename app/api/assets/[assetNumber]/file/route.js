@@ -20,7 +20,7 @@ import { ASSET_FILE_COLUMN } from '../../../../../lib/assetFiles.js';
 // not a way to read anything else in that Drive.
 
 export async function GET(req, { params }) {
-  const { error: denied } = await requirePermission(req, 'view_assets');
+  const { denied } = await requirePermission(req, 'view_assets');
   if (denied) return denied;
 
   const { assetNumber } = await params;

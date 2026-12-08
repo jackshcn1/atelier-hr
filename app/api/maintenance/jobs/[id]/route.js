@@ -97,7 +97,7 @@ async function wholeJob(adminSupabase, id, fallback) {
 }
 
 export async function GET(req, { params }) {
-  const { error: denied } = await requirePermission(req, 'view_maintenance');
+  const { denied } = await requirePermission(req, 'view_maintenance');
   if (denied) return denied;
 
   const { id } = await params;
@@ -127,7 +127,7 @@ const FIELD_WORDS = {
 };
 
 export async function PATCH(req, { params }) {
-  const { error: denied } = await requirePermission(req, 'view_maintenance');
+  const { denied } = await requirePermission(req, 'view_maintenance');
   if (denied) return denied;
 
   const { id } = await params;

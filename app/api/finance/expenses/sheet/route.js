@@ -100,7 +100,7 @@ function entryId() {
 }
 
 export async function GET(req) {
-  const { error: denied } = await requirePermission(req, 'enter_bills');
+  const { denied } = await requirePermission(req, 'enter_bills');
   if (denied) return denied;
 
   if (!googleSheetsConfigured()) {
@@ -174,7 +174,7 @@ function enteredOn(entry) {
 }
 
 export async function POST(request) {
-  const { error: denied } = await requirePermission(request, 'enter_bills');
+  const { denied } = await requirePermission(request, 'enter_bills');
   if (denied) return denied;
 
   try {

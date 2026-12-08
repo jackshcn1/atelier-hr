@@ -40,6 +40,10 @@ Object.assign(process.env, env);
 
 const { createClient } = await import('@supabase/supabase-js');
 
+// **The employee's own record decides who may sign in.** The library is read
+// here so the rule can be checked on its own, without a database.
+const { accessRevoked, STATUSES_THAT_REVOKE } = await import('../lib/employeeAccounts.js');
+
 const service = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
@@ -58,6 +62,32 @@ async function check(name, fn) {
 }
 
 // ---- the rules -------------------------------------------------------------
+
+await check('only an Active employee may sign in', () => {
+  // Active — the door is open.
+  assert.equal(
+    accessRevoked({ status: 'active', deleted_at: null }),
+    false,
+    'an Active employee was refused',
+  );
+  // Moved off Active — the door is shut, whatever the reason.
+  for (const status of STATUSES_THAT_REVOKE) {
+    assert.equal(
+      accessRevoked({ status, deleted_at: null }),
+      true,
+      `an employee on ${status} was let in`,
+    );
+  }
+  // And a record that has been deleted is shut too.
+  assert.equal(
+    accessRevoked({ status: 'active', deleted_at: '2026-12-09' }),
+    true,
+    'a deleted employee was let in',
+  );
+  // Nobody is no one.
+  assert.equal(accessRevoked(null), true, 'somebody who does not exist was let in');
+  return true;
+});
 
 await check('the catalogue holds every feature of the site', () => {
   // Every module of the navigation has a catalogue entry, and every key in
@@ -269,6 +299,188 @@ try {
     const { data: accounts } = await service.from('profiles').select('id').is('employee_id', null);
     for (const a of accounts) {
       assert.ok(people.some(p => p.subject === a.id), `the account ${a.id} is not under Users`);
+    }
+    return true;
+  });
+
+  await check('only an Active employee with an email may ask for a login code', async () => {
+    const ask = async (email) => {
+      const res = await fetch(`${APP}/api/auth/membership`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      assert.equal(res.status, 200, 'the membership check did not answer');
+      return res.json();
+    };
+
+    // A stranger is not a member of the organisation.
+    const stranger = await ask('nobody.at.all@example.com');
+    assert.equal(stranger.ok, false, 'a stranger was let in');
+    assert.equal(stranger.code, 'not_member', 'a stranger was not told so');
+
+    // An Active employee with an email on file may.
+    const { data: employees } = await service
+      .from('employees').select('employee_id, name, email, status').eq('status', 'active').is('deleted_at', null);
+    const withEmail = employees.find(e => e.email);
+    assert.ok(withEmail, 'there is no active employee with an email to try');
+    const member = await ask(withEmail.email);
+    assert.equal(member.ok, true, `${withEmail.name} was not let in`);
+    assert.equal(member.kind, 'employee', `${withEmail.name} was not answered as an employee`);
+
+    // Somebody who has left is not.
+    const { data: left } = await service
+      .from('employees').select('employee_id, name, email, status').neq('status', 'active').is('deleted_at', null);
+    const hasLeft = (left || []).find(e => e.email);
+    if (hasLeft) {
+      const gone = await ask(hasLeft.email);
+      assert.equal(gone.ok, false, `${hasLeft.name} was let in, and they have left`);
+      assert.equal(gone.code, 'revoked', `${hasLeft.name} was not told their access is revoked`);
+    }
+    return true;
+  });
+
+  await check('an active employee is never turned away at the door', async () => {
+    const ask = async (email) => {
+      const res = await fetch(`${APP}/api/auth/login-code`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      assert.equal(res.status, 200, 'the door did not answer');
+      return res.json();
+    };
+
+    // A stranger is turned away, and no code is made for them.
+    const stranger = await ask('nobody.at.all@example.com');
+    assert.equal(stranger.ok, false, 'a stranger was let in');
+    assert.equal(stranger.code, 'not_member', 'a stranger was not told so');
+
+    // An Active employee is never turned away: the code goes out, or — if our
+    // mail is down — a sign-in link goes out instead. Either way there is a
+    // way in.
+    const { data: employees } = await service
+      .from('employees').select('employee_id, name, email').eq('status', 'active').is('deleted_at', null);
+    const withEmail = employees.find(e => e.email);
+    assert.ok(withEmail, 'there is no active employee with an email to try');
+
+    const member = await ask(withEmail.email);
+    if (member.ok) {
+      // The code went out. It is as many digits as the server says.
+      assert.ok(member.digits >= 6, 'the code was not long enough to type');
+    } else {
+      // Our mail could not go out, so the sign-in service sent a link.
+      assert.equal(member.fallback, 'link', `${withEmail.name} was turned away with no way in`);
+    }
+    return true;
+  });
+
+  await check('moving an employee off Active revokes their access at once', async () => {
+    const { data: employees } = await service
+      .from('employees').select('employee_id, name, status').eq('status', 'active').is('deleted_at', null);
+    const { data: profilesWithEmployee } = await service
+      .from('profiles').select('id, employee_id, access_status').not('employee_id', 'is', null);
+
+    const employee = employees.find(e =>
+      profilesWithEmployee.some(p => String(p.employee_id) === String(e.employee_id)),
+    );
+    assert.ok(employee, 'there is no active employee with an account to try');
+
+    const profile = profilesWithEmployee.find(p => String(p.employee_id) === String(employee.employee_id));
+    const statusBefore = profile.access_status;
+
+    try {
+      // **Straight into the table** — the way any code path would write it.
+      // "Serving Notice Period", not "Exited": an exited record must carry a
+      // leaving date, and this check is about the status, not the date.
+      await service.from('employees').update({ status: 'on-notice' }).eq('employee_id', employee.employee_id);
+
+      const { data: after } = await service
+        .from('profiles').select('access_status').eq('id', profile.id).maybeSingle();
+      assert.equal(after.access_status, 'revoked', `${employee.name} was not revoked`);
+
+      // And back again.
+      await service.from('employees').update({ status: 'active' }).eq('employee_id', employee.employee_id);
+      const { data: back } = await service
+        .from('profiles').select('access_status').eq('id', profile.id).maybeSingle();
+      assert.equal(back.access_status, 'active', `${employee.name} was not let back in`);
+    } finally {
+      // Put the books back as they were found.
+      await service.from('employees').update({ status: employee.status }).eq('employee_id', employee.employee_id);
+      await service.from('profiles').update({ access_status: statusBefore }).eq('id', profile.id);
+    }
+    return true;
+  });
+
+  await check('a route refuses somebody who may not open it', async () => {
+    // An employee's own session — the person with the least access on the books.
+    const { data: empProfiles } = await service
+      .from('profiles').select('id, email, employee_id').not('employee_id', 'is', null).limit(1);
+    assert.ok(empProfiles?.length, 'there is no employee account to sign in as');
+    const empEmail = empProfiles[0].email;
+    assert.ok(empEmail, 'the employee account has no email');
+
+    const { data: empLink } = await admin.auth.admin.generateLink({ type: 'magiclink', email: empEmail });
+    const { data: empMinted } = await admin.auth.verifyOtp({ token_hash: empLink.properties.hashed_token, type: 'magiclink' });
+    const empRaw = 'base64-' + Buffer.from(JSON.stringify(empMinted.session)).toString('base64url');
+    const empCookie = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token=${empRaw}`;
+    const empHeaders = { Authorization: `Bearer ${empMinted.session.access_token}`, Cookie: empCookie };
+
+    // The access matrix is an administrator's work. An employee may not have it.
+    const res = await fetch(`${APP}/api/admin/user-access`, { headers: empHeaders });
+    assert.equal(res.status, 403, `the route answered an employee: ${res.status}`);
+    const body = await res.json().catch(() => ({}));
+    assert.ok(body.error, 'the refusal said nothing');
+
+    // And the pages they may open still open.
+    const ok = await fetch(`${APP}/api/calendar`, { headers: empHeaders });
+    assert.equal(ok.status, 200, `a page the employee may open was refused: ${ok.status}`);
+    return true;
+  });
+
+  await check('a revoked account is refused, even for an administrator', async () => {
+    const { data: mine } = await service
+      .from('profiles').select('id, access_status').eq('id', profiles[0].id).maybeSingle();
+    const statusBefore = mine.access_status;
+
+    try {
+      await service.from('profiles').update({ access_status: 'revoked' }).eq('id', profiles[0].id);
+
+      const res = await fetch(`${APP}/api/admin/user-access`, { headers: authHeaders });
+      assert.equal(res.status, 401, `a revoked account was answered: ${res.status}`);
+      const body = await res.json().catch(() => ({}));
+      assert.equal(body.signOut, true, 'the refusal did not ask for the session to end');
+    } finally {
+      await service.from('profiles').update({ access_status: statusBefore }).eq('id', profiles[0].id);
+    }
+    return true;
+  });
+
+  await check('the matrix shows Everyone and the administrators, and the employees below', async () => {
+    const res = await fetch(`${APP}/api/admin/user-access`, { headers: authHeaders });
+    assert.equal(res.status, 200, 'the people could not be read');
+    const { people } = await res.json();
+
+    const admins = people.filter(p => p.group === 'admin');
+    const employees = people.filter(p => p.group === 'employee');
+    assert.ok(admins.length, 'there are no administrators to show at the top');
+    assert.ok(employees.length, 'there are no employees to show below');
+
+    // An administrator may open everything, so their column is locked.
+    for (const a of admins) {
+      assert.ok(
+        a.opensEverything || !a.employeeId,
+        `${a.name} is shown as an administrator but is not one`,
+      );
+    }
+    // And every active employee is in the list below.
+    const { data: active } = await service
+      .from('employees').select('employee_id').eq('status', 'active').is('deleted_at', null);
+    for (const e of active) {
+      assert.ok(
+        people.some(p => String(p.subject) === String(e.employee_id)),
+        `the employee ${e.employee_id} is nowhere to be found`,
+      );
     }
     return true;
   });

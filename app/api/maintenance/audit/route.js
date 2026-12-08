@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 import { currentActor } from '../../../../lib/actor.js';
 
 export async function POST(req) {
-  const { error: denied } = await requirePermission(req, 'manage_maintenance');
+  const { denied } = await requirePermission(req, 'manage_maintenance');
   if (denied) return denied;
 
   try {

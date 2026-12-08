@@ -28,7 +28,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 export async function POST(request) {
-  const { error: denied } = await requirePermission(request, 'manage_customer_google');
+  const { denied } = await requirePermission(request, 'manage_customer_google');
   if (denied) return denied;
 
   // Who is asking? The button is on the Reviews page, and only an

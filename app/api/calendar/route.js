@@ -26,7 +26,7 @@ import {
  */
 
 export async function GET(req) {
-  const { error: denied } = await requirePermission(req, 'view_calendar');
+  const { denied } = await requirePermission(req, 'view_calendar');
   if (denied) return denied;
 
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();

@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 
 export async function PATCH(req, { params }) {
-  const { error: denied } = await requirePermission(req, 'view_maintenance_pocs');
+  const { denied } = await requirePermission(req, 'view_maintenance_pocs');
   if (denied) return denied;
 
   const { id } = await params;
@@ -15,7 +15,7 @@ export async function PATCH(req, { params }) {
 }
 
 export async function DELETE(req, { params }) {
-  const { error: denied } = await requirePermission(req, 'view_maintenance_pocs');
+  const { denied } = await requirePermission(req, 'view_maintenance_pocs');
   if (denied) return denied;
 
   const { id } = await params;

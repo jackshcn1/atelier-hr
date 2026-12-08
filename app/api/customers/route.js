@@ -66,7 +66,7 @@ const AT_RISK_MIN_ORDERS = 3;
 const AT_RISK_DAYS = 45;
 
 export async function GET(request) {
-  const { error: denied } = await requirePermission(request, 'view_customers');
+  const { denied } = await requirePermission(request, 'view_customers');
   if (denied) return denied;
 
   try {

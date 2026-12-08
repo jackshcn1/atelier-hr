@@ -59,7 +59,7 @@ function writeRefused(error) {
  * Read the quote book.
  */
 export async function GET(req) {
-  const { error: denied } = await requirePermission(req, 'view_quotes');
+  const { denied } = await requirePermission(req, 'view_quotes');
   if (denied) return denied;
 
   const { token, supabase } = clientFor(req);
@@ -131,7 +131,7 @@ export async function GET(req) {
  * the number is handed back, but only if it is still the last one out.
  */
 export async function POST(req) {
-  const { error: denied } = await requirePermission(req, 'manage_quotes');
+  const { denied } = await requirePermission(req, 'manage_quotes');
   if (denied) return denied;
 
   const { token, supabase } = clientFor(req);

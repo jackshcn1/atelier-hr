@@ -328,13 +328,17 @@ export default function SettingsPage() {
             <h2 className="panel-title mb-1">Who may open what</h2>
             <p className="text-sm text-ink-muted mb-5">
               Every feature of the site, and every person. A tick is saved the
-              moment it is clicked.
+              moment it is clicked — there is no Save button to forget.
             </p>
             <AccessMatrix />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <SettingLink href="/settings/users" label="Accounts" desc="Add an account, give it a preset, and revoke it again" />
+            <SettingLink
+              href="/settings/users"
+              label="Administrators"
+              desc="Add an administrator account, give it a preset, and revoke it again"
+            />
           </div>
         </div>
       ) : null}

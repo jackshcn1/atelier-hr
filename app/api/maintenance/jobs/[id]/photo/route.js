@@ -50,7 +50,7 @@ function userClient(token) {
 }
 
 export async function POST(req, { params }) {
-  const { error: denied } = await requirePermission(req, 'view_maintenance');
+  const { denied } = await requirePermission(req, 'view_maintenance');
   if (denied) return denied;
 
   const { id } = await params;
@@ -170,7 +170,7 @@ export async function POST(req, { params }) {
 
 /** The photograph itself, served to whoever is signed in. */
 export async function GET(req, { params }) {
-  const { error: denied } = await requirePermission(req, 'view_maintenance');
+  const { denied } = await requirePermission(req, 'view_maintenance');
   if (denied) return denied;
 
   const { id } = await params;

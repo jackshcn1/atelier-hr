@@ -1,9 +1,37 @@
 'use client';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { createClient } from '../lib/supabaseClient';
+import { can } from '../lib/permissions.js';
 
 export default function Home() {
   const router = useRouter();
+  const supabase = createClient();
+
+  // **The person's own access**, so the module list is honest: a module they
+  // may not open is not offered. The profile is read once, on arrival.
+  const [profile, setProfile] = useState(null);
+  const [profileLoaded, setProfileLoaded] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          const { data } = await supabase
+            .from('profiles')
+            .select('display_name, role, is_super_admin, permissions, access_status')
+            .eq('id', user.id)
+            .maybeSingle();
+          setProfile(data || null);
+        }
+      } finally {
+        setProfileLoaded(true);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const modules = [
     {
@@ -12,6 +40,7 @@ export default function Home() {
       description: 'Employees, onboarding, payroll, checklists, tasks, and documents',
       href: '/employees',
       accent: '#7c5c3b',
+      perms: ['view_employees'],
     },
     {
       title: 'Operations',
@@ -19,6 +48,7 @@ export default function Home() {
       description: 'Asset inventory with employee linking, work orders, maintenance POCs, compliance licenses',
       href: '/operations',
       accent: '#8b6f4e',
+      perms: ['view_operations'],
     },
     {
       title: 'Sales',
@@ -26,6 +56,7 @@ export default function Home() {
       description: 'Daily sales data, performance metrics, and executive insights',
       href: '/sales',
       accent: '#6b4423',
+      perms: ['view_sales'],
     },
     {
       title: 'Marketing',
@@ -33,6 +64,7 @@ export default function Home() {
       description: 'Track manual advertising spend by job listing and aggregate ROI',
       href: '/marketing',
       accent: '#5e7d5e',
+      perms: ['view_marketing'],
     },
     {
       title: 'Finance',
@@ -40,6 +72,7 @@ export default function Home() {
       description: 'Track operational costs, cashflow, and profit and loss statements',
       href: '/finance',
       accent: '#4a6b82',
+      perms: ['view_finance'],
     },
     {
       title: 'Customers',
@@ -47,6 +80,7 @@ export default function Home() {
       description: 'Who our customers are, what they are worth, what they say, and what they want improved',
       href: '/customers',
       accent: '#8a5a3c',
+      perms: ['view_customers'],
     },
     {
       title: 'Calendar',
@@ -54,6 +88,7 @@ export default function Home() {
       description: 'Routine service dates, compliance renewals and warranty expiries — with the job scheduled from here',
       href: '/calendar',
       accent: '#6b6b8a',
+      perms: ['view_calendar'],
     },
     {
       title: 'Quotes',
@@ -61,6 +96,7 @@ export default function Home() {
       description: 'Proforma quotes for corporate sales — numbered, printed to PDF, and ready to send',
       href: '/quotes',
       accent: '#4a6b5c',
+      perms: ['view_quotes'],
     },
     {
       title: 'Settings',
@@ -68,8 +104,17 @@ export default function Home() {
       description: 'The settings of every module in one place, and the access each person has to each feature',
       href: '/settings',
       accent: '#5a5a6b',
+      perms: ['manage_settings', 'manage_user_access', 'manage_users'],
     },
   ];
+
+  // **A module the person may not open is not offered.** Until the profile
+  // has arrived the list is complete, so nothing flickers away on arrival.
+  const shown = profileLoaded
+    ? modules.filter(m => m.perms.some(p => can(profile, p)))
+    : modules;
+
+  const name = profile?.display_name?.split(' ')[0] || '';
 
   return (
     <main className="min-h-screen bg-[#f6f4f2] text-[#1e1812] font-sans">
@@ -80,13 +125,13 @@ export default function Home() {
             Atelier HR
           </h1>
           <p className="page-purpose text-[#6b635c] text-base lg:text-lg max-w-md mx-auto">
-            Unified platform for Human Resources, Operations, and Sales
+            {name ? `Welcome back, ${name}. ` : ''}Unified platform for Human Resources, Operations, and Sales
           </p>
         </div>
 
         {/* Module Selector Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
-          {modules.map((mod) => (
+          {shown.map((mod) => (
             <Link
               key={mod.title}
               href={mod.href}

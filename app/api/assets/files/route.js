@@ -65,7 +65,7 @@ function writeRefused(error) {
 }
 
 export async function POST(req) {
-  const { error: denied } = await requirePermission(req, 'view_assets');
+  const { denied } = await requirePermission(req, 'view_assets');
   if (denied) return denied;
 
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();

@@ -45,7 +45,7 @@ function fileName(name, extension) {
 }
 
 export async function POST(request) {
-  const { error: denied } = await requirePermission(request, 'enter_bills');
+  const { denied } = await requirePermission(request, 'enter_bills');
   if (denied) return denied;
 
   try {

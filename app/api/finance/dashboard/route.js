@@ -24,7 +24,7 @@ import { forecastHistory, buildForecast } from '../../../../lib/financeForecast.
 // The forecast — what this month was expected to look like — comes from
 // lib/financeForecast.js, which works it out from the months on record.
 export async function GET(req) {
-  const { error: denied } = await requirePermission(req, 'view_finance');
+  const { denied } = await requirePermission(req, 'view_finance');
   if (denied) return denied;
 
   try {

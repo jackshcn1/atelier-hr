@@ -3,6 +3,7 @@ import { useState } from 'react';
 import * as XLSX from 'xlsx';
 import { createClient } from '../../../lib/supabaseClient';
 import { computeSalarySplit } from '../../../lib/salarySplit';
+import { syncEmployeeAccess } from '../../../lib/employeeAccess';
 
 // Fields that live on the main employees table and are safe for anyone
 // who can add/edit employees (admin or the relevant department head).
@@ -309,6 +310,10 @@ export default function BulkImport() {
       if (!mgr) continue;
       await supabase.from('employees').update({ reporting_manager_id: mgr }).eq('employee_id', String(r.employee_id).trim());
     }
+
+    // **The accounts.** Everybody in the file who is Active is made a user, so
+    // their access can be set before they arrive.
+    await syncEmployeeAccess(importable.map(r => String(r.employee_id).trim()));
 
     setResult({ created, updated, failed, failedRows, skipped: validated.length - importable.length });
     setImporting(false);

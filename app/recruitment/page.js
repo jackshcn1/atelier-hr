@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../lib/supabaseClient';
+import { syncEmployeeAccess } from '../../lib/employeeAccess';
 
 const SOURCES = ['Indeed', 'OLX', 'LinkedIn', 'Instagram', 'Newspaper', 'Walk-in', 'Internal referral', 'Other'];
 const PLATFORMS = ['Indeed', 'OLX', 'Instagram', 'Newspaper', 'Other'];
@@ -458,6 +459,10 @@ function RecruitmentContent() {
           effective_from: today,
           reason: 'Initial Hire from Recruitment'
         }]);
+
+        // The new employee is made a user straight away — their access can be
+        // set before they arrive.
+        await syncEmployeeAccess(createdEmp.employee_id);
 
         setMessage(`✓ ${candidate.first_name} accepted! Employee record ${createdEmp.employee_id} initialized.`);
         router.push(`/employees/${createdEmp.employee_id}`);
