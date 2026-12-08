@@ -273,10 +273,10 @@ export default function RecordFeedbackPage() {
     <main className="min-h-screen bg-page text-ink">
       <div className="max-w-shell mx-auto px-6 py-16 lg:py-24 max-w-3xl">
         <div className="flex items-center gap-3 mb-6">
-          <Link href="/customers/feedback" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
-            ← Back to Feedback
+          <Link href="/tools" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
+            ← Tools
           </Link>
-          <span className="text-ink-muted text-sm">Customers / Record Feedback</span>
+          <span className="text-ink-muted text-sm">Tools / Record Feedback</span>
         </div>
 
         <div className="page-head mb-10">

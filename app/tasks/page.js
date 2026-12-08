@@ -538,6 +538,12 @@ function TasksAndChecklistsContent() {
 
   return (
     <div style={{ maxWidth: 960, margin: '0 auto', paddingBottom: 40 }}>
+      {/* **The way back to the toolbox**, where every tool an employee uses is
+          listed. The tool still lives in Operations; this is the front door. */}
+      <a href="/tools" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5" style={{ marginBottom: 12 }}>
+        ← Tools
+      </a>
+
       {/* Top Main Navigation / Bifurcation Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
         <div>

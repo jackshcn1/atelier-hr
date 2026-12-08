@@ -390,8 +390,18 @@ export default function Navbar() {
   // **The menu shows what the person may open.** A link whose feature they
   // may not open is not offered, and a group left with no links is not
   // offered either — so the menu and the access agree.
+  //
+  // A link may need **one** power, or **any of several** — the toolbox itself
+  // needs any one of the tools' powers to be worth offering.
   const navGroups = groups
-    .map(group => ({ ...group, links: group.links.filter(link => can(profile, link.perm)) }))
+    .map(group => ({
+      ...group,
+      links: group.links.filter(link => (
+        link.perms
+          ? link.perms.some(perm => can(profile, perm))
+          : can(profile, link.perm)
+      )),
+    }))
     .filter(group => group.links.length > 0);
   const standaloneLinks = isLandingPage
     ? []
