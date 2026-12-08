@@ -17,6 +17,7 @@
  *   PATCH                            change an asset, and write what changed
  *   DELETE ?asset_number=...         take an asset off the register
  */
+import { requirePermission } from '../../../lib/access.js';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { assetNumbers, warrantyTill, holderFor, WITH_EMPLOYEE } from '../../../lib/assets.js';
@@ -94,6 +95,9 @@ function writeRefused(error) {
  * Read the register.
  */
 export async function GET(req) {
+  const { error: denied } = await requirePermission(req, 'view_assets');
+  if (denied) return denied;
+
   const { token, supabase } = clientFor(req);
   if (!token) {
     return NextResponse.json({ error: 'Sign in to read the asset register.' }, { status: 401 });
@@ -213,6 +217,9 @@ export async function GET(req) {
  * assets, not one row saying twelve.
  */
 export async function POST(req) {
+  const { error: denied } = await requirePermission(req, 'view_assets');
+  if (denied) return denied;
+
   const { token, supabase } = clientFor(req);
   if (!token) {
     return NextResponse.json({ error: 'Sign in to add to the asset register.' }, { status: 401 });
@@ -342,6 +349,9 @@ export async function POST(req) {
  * the record says who moved what, and when.
  */
 export async function PATCH(req) {
+  const { error: denied } = await requirePermission(req, 'view_assets');
+  if (denied) return denied;
+
   const { token, supabase } = clientFor(req);
   if (!token) {
     return NextResponse.json({ error: 'Sign in to change the asset register.' }, { status: 401 });
@@ -472,6 +482,9 @@ export async function PATCH(req) {
  * here is still a record.
  */
 export async function DELETE(req) {
+  const { error: denied } = await requirePermission(req, 'view_assets');
+  if (denied) return denied;
+
   const { token, supabase } = clientFor(req);
   if (!token) {
     return NextResponse.json({ error: 'Sign in to change the asset register.' }, { status: 401 });

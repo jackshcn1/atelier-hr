@@ -1,8 +1,12 @@
+import { requirePermission } from '../../../../lib/access.js';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { currentActor } from '../../../../lib/actor.js';
 
 export async function POST(req) {
+  const { error: denied } = await requirePermission(req, 'manage_maintenance');
+  if (denied) return denied;
+
   try {
     const authHeader = req.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '');

@@ -8,6 +8,7 @@ import {
 } from '../../lib/quotes.js';
 import { todayInIST } from '../../lib/financePeriod.js';
 import MonthPicker from '../components/MonthPicker.js';
+import QuoteSettingsForm from '../components/QuoteSettingsForm.js';
 
 // The quote book.
 //
@@ -36,6 +37,8 @@ export default function QuotesPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState({});
+  // Whether the quote settings are open right here on the quotes page.
+  const [showSettings, setShowSettings] = useState(false);
 
   // **The period being looked at.** The month is the plain one, and the quick
   // options are the ones an owner actually asks for.
@@ -129,6 +132,39 @@ export default function QuotesPage() {
         {error ? (
           <div className="note mb-8 text-bad">{error}</div>
         ) : null}
+
+        {/* The settings every quote carries — ours to change, from here. */}
+        <div className="panel mb-10">
+          <div className="panel-body flex flex-wrap items-center justify-between gap-4">
+            <div className="max-w-prose">
+              <h2 className="panel-title">Quote settings</h2>
+              <p className="text-sm text-ink-muted mt-1.5">
+                What every proforma prints about us — the billing address, the bank
+                details, the default terms and conditions, and the email and number
+                on the footer.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowSettings(s => !s)}
+                className="btn-secondary text-xs"
+                aria-expanded={showSettings}
+              >
+                {showSettings ? 'Close' : 'Change these'}
+              </button>
+              <Link href="/settings?tab=quotes" className="btn-quiet text-xs">
+                Open in Settings
+              </Link>
+            </div>
+          </div>
+
+          {showSettings ? (
+            <div className="panel-body border-t border-rule pt-6">
+              <QuoteSettingsForm />
+            </div>
+          ) : null}
+        </div>
 
         {loading ? (
           <div className="note">Reading the quote book…</div>

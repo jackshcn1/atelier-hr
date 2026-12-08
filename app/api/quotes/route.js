@@ -16,14 +16,17 @@
  * Taking a quote off the book is in `/api/quotes/[id]` — it is an act on one
  * quote, so it lives with the one quote.
  */
+import { requirePermission } from '../../../lib/access.js';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { currentActor } from '../../../lib/actor.js';
 import {
-  cleanLines, companyKey, DEFAULT_TAX_RATE, DEFAULT_TERMS, invoiceDiscount, lineAmounts,
+  cleanLines, companyKey, DEFAULT_TAX_RATE, invoiceDiscount, lineAmounts,
   LINE_TAX_RATES, monthTag, quoteDiscount, quoteNumber, quoteScopeKey,
   quoteShape, quoteTotals, hasDiscount, groupVersions,
 } from '../../../lib/quotes.js';
+import { readQuoteSettings } from '../../../lib/quoteSettings.js';
+import { getSupabase } from '../../../lib/supabaseServer.js';
 
 /** The counter the serials come from: one run of numbers that never restarts. */
 const SCOPE = 'all';
@@ -56,6 +59,9 @@ function writeRefused(error) {
  * Read the quote book.
  */
 export async function GET(req) {
+  const { error: denied } = await requirePermission(req, 'view_quotes');
+  if (denied) return denied;
+
   const { token, supabase } = clientFor(req);
   if (!token) {
     return NextResponse.json({ error: 'Sign in to read the quote book.' }, { status: 401 });
@@ -125,6 +131,9 @@ export async function GET(req) {
  * the number is handed back, but only if it is still the last one out.
  */
 export async function POST(req) {
+  const { error: denied } = await requirePermission(req, 'manage_quotes');
+  if (denied) return denied;
+
   const { token, supabase } = clientFor(req);
   if (!token) {
     return NextResponse.json({ error: 'Sign in to raise a quote.' }, { status: 401 });
@@ -164,6 +173,11 @@ export async function POST(req) {
       { status: 400 },
     );
   }
+
+  // **The terms a quote with none of its own starts with** are the ones in
+  // the settings — the owner can change them, and every new quote picks them
+  // up. A quote that carries its own terms keeps them.
+  const { defaultTerms } = await readQuoteSettings(getSupabase());
 
   // Take the number.
   const { data: serial, error: serialErr } = await supabase.rpc('next_quote_serial', { p_scope_key: SCOPE });
@@ -248,8 +262,8 @@ export async function POST(req) {
       total: totals.total,
       has_discount: discounted,
       // A quote with no terms of its own carries the standard ones — the
-      // terms the owner already put on his own sheet.
-      terms: body?.terms === undefined ? DEFAULT_TERMS : String(body.terms || ''),
+      // terms in the settings, which the owner can change.
+      terms: body?.terms === undefined ? defaultTerms : String(body.terms || ''),
       notes: body?.notes ? String(body.notes) : null,
       created_by: performedBy,
       created_at: new Date().toISOString(),

@@ -30,6 +30,7 @@ function prettyDate(iso) {
 export default function QuotePage() {
   const { id } = useParams();
   const [data, setData] = useState(null);
+  const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
@@ -40,11 +41,17 @@ export default function QuotePage() {
     try {
       const supabase = createClient();
       const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch(`/api/quotes/${id}`, {
-        headers: session ? { 'Authorization': `Bearer ${session.access_token}` } : {}
-      });
+      const headers = session ? { 'Authorization': `Bearer ${session.access_token}` } : {};
+      // The quote and our own details, together — the document prints the
+      // billing address, the bank and the contact details from the settings.
+      const [res, settingsRes] = await Promise.all([
+        fetch(`/api/quotes/${id}`, { headers }),
+        fetch('/api/quote-settings', { headers }),
+      ]);
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || 'That quote could not be read.');
+      const s = await settingsRes.json().catch(() => ({}));
+      setSettings(s?.settings || null);
       setData(d);
       setError('');
     } catch (err) {
@@ -235,7 +242,7 @@ export default function QuotePage() {
               </div>
             ) : null}
             <div className="quote-sheet">
-              <QuoteDocument quote={quote} lines={lines} />
+              <QuoteDocument quote={quote} lines={lines} settings={settings} />
             </div>
           </>
         ) : null}

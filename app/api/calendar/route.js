@@ -1,3 +1,4 @@
+import { requirePermission } from '../../../lib/access.js';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import {
@@ -25,6 +26,9 @@ import {
  */
 
 export async function GET(req) {
+  const { error: denied } = await requirePermission(req, 'view_calendar');
+  if (denied) return denied;
+
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) {
     return NextResponse.json({ error: 'Sign in to see the calendar.' }, { status: 401 });

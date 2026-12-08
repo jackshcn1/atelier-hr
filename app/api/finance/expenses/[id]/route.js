@@ -1,3 +1,4 @@
+import { requirePermission } from '../../../../../lib/access.js';
 import { getSupabase } from '../../../../../lib/supabaseServer.js';
 import { cleanExpensePatch } from '../../../../../lib/expenseHelpers.js';
 
@@ -7,6 +8,9 @@ import { cleanExpensePatch } from '../../../../../lib/expenseHelpers.js';
 // before, so every Approve and Reject button on that page failed with a
 // 404 — the bill was never marked.
 export async function GET(request, { params }) {
+  const { error: denied } = await requirePermission(request, 'enter_bills');
+  if (denied) return denied;
+
   try {
     const supabase = getSupabase();
     const { data, error } = await supabase
@@ -25,6 +29,9 @@ export async function GET(request, { params }) {
 }
 
 export async function PATCH(request, { params }) {
+  const { error: denied } = await requirePermission(request, 'enter_bills');
+  if (denied) return denied;
+
   try {
     const supabase = getSupabase();
     const body = await request.json();
@@ -54,6 +61,9 @@ export async function PATCH(request, { params }) {
 }
 
 export async function DELETE(request, { params }) {
+  const { error: denied } = await requirePermission(request, 'enter_bills');
+  if (denied) return denied;
+
   try {
     const supabase = getSupabase();
     const { error } = await supabase.from('expenses').delete().eq('id', params.id);

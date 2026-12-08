@@ -1,3 +1,4 @@
+import { requirePermission } from '../../../../lib/access.js';
 import { getSupabase } from '../../../../lib/supabaseServer.js';
 import { financePeriod, lastMonthKeys, elapsedFraction } from '../../../../lib/financePeriod.js';
 import { monthCosts } from '../../../../lib/financeCosts.js';
@@ -23,6 +24,9 @@ import { forecastHistory, buildForecast } from '../../../../lib/financeForecast.
 // The forecast — what this month was expected to look like — comes from
 // lib/financeForecast.js, which works it out from the months on record.
 export async function GET(req) {
+  const { error: denied } = await requirePermission(req, 'view_finance');
+  if (denied) return denied;
+
   try {
     const supabase = getSupabase();
     const params = new URL(req.url).searchParams;

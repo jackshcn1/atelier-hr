@@ -289,6 +289,25 @@ contact details and our name.
 - **The rule stops 57 mm above the foot**, the way the owner's sheet has it —
   it trails down the page, but it does not run into the band.
 
+### Our own details
+
+The billing address, the bank details, the default terms and the contact
+details on the letterhead are **ours, and ours to change**.
+
+- They live in **one row of one table** — `quote_settings` — and the document,
+  the form and the route that raises a quote all read them from there. The
+  values in `lib/quotes.js` are what the owner's own proforma carried, and
+  they are the **fallback**: if the row is missing or a field is empty, the
+  document prints what it printed before, so a broken table can never leave a
+  customer with a blank sheet.
+- **The address is a list of lines**, so the seller block on the sheet breaks
+  the way it is written.
+- **A quote with no terms of its own carries the terms in the settings**, and
+  a revision keeps the terms its quote carries, whatever the settings say.
+- The route is `app/api/quote-settings/route.js` — reading needs the quote
+  book, changing needs `manage_quote_settings`.
+- The migration is `supabase/migrations/20261208200000_add_quote_settings_and_access.sql`.
+
 ### Printing
 
 - **A4 is the default paper.** The `@page { size: A4; margin: 0 }` rule sits at

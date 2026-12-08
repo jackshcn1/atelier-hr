@@ -1,3 +1,4 @@
+import { requirePermission } from '../../../../../../lib/access.js';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import {
@@ -49,6 +50,9 @@ function userClient(token) {
 }
 
 export async function POST(req, { params }) {
+  const { error: denied } = await requirePermission(req, 'view_maintenance');
+  if (denied) return denied;
+
   const { id } = await params;
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) {
@@ -166,6 +170,9 @@ export async function POST(req, { params }) {
 
 /** The photograph itself, served to whoever is signed in. */
 export async function GET(req, { params }) {
+  const { error: denied } = await requirePermission(req, 'view_maintenance');
+  if (denied) return denied;
+
   const { id } = await params;
 
   try {

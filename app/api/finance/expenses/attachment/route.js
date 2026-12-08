@@ -1,3 +1,4 @@
+import { requirePermission } from '../../../../../lib/access.js';
 import { uploadInvoiceToDrive, isDeadConnection, clearConnection } from '../../../../../lib/googleUserDrive.js';
 import { INVOICE_FOLDER_ID } from '../../../../../lib/googleDrive.js';
 
@@ -44,6 +45,9 @@ function fileName(name, extension) {
 }
 
 export async function POST(request) {
+  const { error: denied } = await requirePermission(request, 'enter_bills');
+  if (denied) return denied;
+
   try {
     const form = await request.formData();
     const file = form.get('file');

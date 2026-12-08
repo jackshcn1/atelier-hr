@@ -19,6 +19,7 @@
  * days after the first quote, so the date is typed on the form — and with no
  * date sent, it is today.
  */
+import { requirePermission } from '../../../../../lib/access.js';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { currentActor } from '../../../../../lib/actor.js';
@@ -58,6 +59,9 @@ function isDuplicateNumber(error) {
 }
 
 export async function POST(req, { params }) {
+  const { error: denied } = await requirePermission(req, 'manage_quotes');
+  if (denied) return denied;
+
   const { token, supabase } = clientFor(req);
   if (!token) {
     return NextResponse.json({ error: 'Sign in to revise a quote.' }, { status: 401 });

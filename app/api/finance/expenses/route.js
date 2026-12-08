@@ -1,3 +1,4 @@
+import { requirePermission } from '../../../../lib/access.js';
 import { getSupabase, readAllRows } from '../../../../lib/supabaseServer.js';
 import { financePeriod } from '../../../../lib/financePeriod.js';
 import { cleanExpensePatch, normalizePaymentStatus, PAID } from '../../../../lib/expenseHelpers.js';
@@ -24,6 +25,9 @@ import { dueBySupplier, supplierDue } from '../../../../lib/debitNotes.js';
 // not have can never break the update, and a request that says "mark this
 // bill paid" does not quietly reset anything else.
 export async function GET(request) {
+  const { error: denied } = await requirePermission(request, 'enter_bills');
+  if (denied) return denied;
+
   try {
     const supabase = getSupabase();
     const params = new URL(request.url).searchParams;
@@ -183,6 +187,9 @@ function billTotals(rows) {
  * paid; it cannot create one.
  */
 export async function POST(request) {
+  const { error: denied } = await requirePermission(request, 'enter_bills');
+  if (denied) return denied;
+
   return Response.json(
     {
       success: false,
@@ -195,6 +202,9 @@ export async function POST(request) {
 }
 
 export async function PATCH(request) {
+  const { error: denied } = await requirePermission(request, 'enter_bills');
+  if (denied) return denied;
+
   try {
     const supabase = getSupabase();
     const body = await request.json();

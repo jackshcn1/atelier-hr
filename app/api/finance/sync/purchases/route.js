@@ -33,6 +33,7 @@
  * found.
  */
 
+import { requirePermission } from '../../../../../lib/access.js';
 import { currentProfile, isAdmin } from '../../../../../lib/sessionUser.js';
 import { restoreEngineSettings, snapshotEngineSettings } from '../../../../../lib/syncEngineSettings.js';
 import { POST as SYNC_POST } from '../../../sync/route.js';
@@ -42,6 +43,9 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 export async function POST(request) {
+  const { error: denied } = await requirePermission(request, 'manage_bills');
+  if (denied) return denied;
+
   // Who is asking? The button is on the Bills page, and only an administrator
   // can force a run — it opens a browser on Petpooja and writes to the books.
   //

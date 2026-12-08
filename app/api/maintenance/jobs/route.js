@@ -1,8 +1,12 @@
+import { requirePermission } from '../../../../lib/access.js';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { currentActor } from '../../../../lib/actor.js';
 
 export async function GET(request) {
+  const { error: denied } = await requirePermission(request, 'view_maintenance');
+  if (denied) return denied;
+
   const authHeader = request.headers.get('Authorization') || '';
   const token = authHeader.replace(/^Bearer\s+/i, '');
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, token ? { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } } : undefined);
@@ -33,6 +37,9 @@ export async function GET(request) {
 }
 
 export async function POST(req) {
+  const { error: denied } = await requirePermission(req, 'view_maintenance');
+  if (denied) return denied;
+
   try {
     const authHeader = req.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '');

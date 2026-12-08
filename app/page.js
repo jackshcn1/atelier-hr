@@ -62,6 +62,13 @@ export default function Home() {
       href: '/quotes',
       accent: '#4a6b5c',
     },
+    {
+      title: 'Settings',
+      subtitle: 'Each Module & Who May Open What',
+      description: 'The settings of every module in one place, and the access each person has to each feature',
+      href: '/settings',
+      accent: '#5a5a6b',
+    },
   ];
 
   return (
