@@ -1,5 +1,0 @@
-# The packed bundle for AWS Lambda.
-#
-# It is built by `scripts/build-lambda-bundle.sh` and is never committed: it
-# is 100MB, and it is different every time the pull is.
-lambda-bundle.zip
