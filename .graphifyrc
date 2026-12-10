@@ -1,0 +1,12 @@
+# Project defaults for graphify.
+#
+# query_budget caps the output of every graph query, so a lookup can never blow
+# the context budget the way an unbounded keyword match can. 1500 tokens is
+# about two screens of graph context — enough for a call path, not enough to
+# flood a session.
+query_budget=1500
+query_depth=2
+
+# This project's rules live in documents (memory/*.md, CLAUDE.md). Rank those
+# on their own merits instead of soft-demoting every document below the code.
+query_demote_docs=false

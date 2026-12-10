@@ -1,0 +1,16 @@
+# graphify corpus excludes — gitignore syntax.
+#
+# None of these are project code. Left in, they flood every graph query: the
+# unslop skill's own scripts alone contributed 42 nodes to the graph, and the
+# agent skills under .agents/ contribute a whole corpus of documents that have
+# nothing to do with the restaurant.
+.skills/
+.agents/
+.claude/
+.next/
+node_modules/
+raw/
+graphify-out/
+
+# holds local access credentials — never read into the graph
+memory/maintenance-module-status.md

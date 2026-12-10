@@ -77,3 +77,9 @@ scripts/atelier-hr-drive-*.json
 scripts/google-oauth-client.json
 scripts/*oauth-client*.json
 scripts/client_secret_*.json
+
+# graphify — the code knowledge graph is a local build artifact, NEVER commit
+/graphify-out/
+
+# agent skills copied into the project — locally installed tools, not project code
+/.skills/
