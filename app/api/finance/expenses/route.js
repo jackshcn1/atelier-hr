@@ -226,6 +226,11 @@ export async function PATCH(request) {
 
     return Response.json({ success: true, data: data[0] });
   } catch (error) {
-    return Response.json({ success: false, error: error.message }, { status: 500 });
+    // **A refusal is not a fault.** The change asked for something the books
+    // will not hold — a bill without a date, say — and the answer says so.
+    return Response.json(
+      { success: false, error: error.message },
+      { status: error.status || 500 },
+    );
   }
 }

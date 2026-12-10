@@ -70,12 +70,15 @@ export default function InvoiceEntryPage() {
   const [uploading, setUploading] = useState(false);
   // Set when the upload failed because the Google account is not connected.
   const [connectUrl, setConnectUrl] = useState(null);
+  // The rows of the accountant's sheet that could not be read.
+  const [unreadable, setUnreadable] = useState([]);
 
   useEffect(() => {
     fetch('/api/finance/expenses/sheet')
       .then((r) => r.json())
       .then((d) => {
         if (d.success && d.data?.costTypes) setUsedVariable(d.data.costTypes.variable || []);
+        if (d.success && Array.isArray(d.data?.unreadable)) setUnreadable(d.data.unreadable);
       })
       .catch(() => {});
   }, []);
@@ -190,6 +193,25 @@ export default function InvoiceEntryPage() {
           </p>
         </div>
 
+        {unreadable.length > 0 && (
+          <div className="panel bg-amber-50 border border-amber-200 rounded-card p-5 mb-8 max-w-2xl mx-auto">
+            <p className="font-medium text-amber-900 mb-1">
+              {unreadable.length} row{unreadable.length === 1 ? '' : 's'} of the sheet could not be read
+            </p>
+            <p className="text-sm text-amber-800 mb-3">
+              A bill with no date does not reach the books, so it is named here rather than
+              left quietly missing. Every bill needs the date on the invoice.
+            </p>
+            <ul className="text-sm text-amber-800 space-y-1">
+              {unreadable.map((row) => (
+                <li key={row.line}>
+                  <span className="font-medium">Line {row.line}</span> — {row.reason}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm max-w-2xl mx-auto">
           <div className="panel-body p-8">
             <form onSubmit={handleSubmit} className="space-y-6">
@@ -299,6 +321,10 @@ export default function InvoiceEntryPage() {
                     required
                     className={inputClass}
                   />
+                  <p className="text-xs text-[#6b635c] mt-1.5">
+                    The date on the invoice itself. It is needed: a bill with no date belongs to
+                    no month, so it would not be counted against one.
+                  </p>
                 </div>
               </div>
 

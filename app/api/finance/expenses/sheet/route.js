@@ -125,6 +125,12 @@ export async function GET(req) {
       data: {
         configured: true,
         costTypes: { variable: [...variable].sort(), fixed: [...fixed].sort() },
+        // **The rows the sheet has that could not be read.** A bill with no
+        // date is one of them, and it does not reach the books — so the page
+        // says so, rather than leaving a bill quietly missing.
+        unreadable: parsed.ok
+          ? parsed.skipped.map((row) => ({ line: row.line, reason: row.reason }))
+          : [],
       },
     });
   } catch (error) {
