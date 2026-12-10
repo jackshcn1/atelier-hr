@@ -124,6 +124,33 @@ check('a patch does not reset the amount or the approval status', () => {
   assert.equal(row.status, 'approved');
 });
 
+check('a bill keeps its date — a change may correct it, never take it away', () => {
+  // A correction is allowed: another real date.
+  const corrected = cleanExpensePatch({ invoice_date: '2026-12-01' });
+  assert.equal(corrected.invoice_date, '2026-12-01');
+
+  // Taking the date away is not. A bill with no date belongs to no month, so
+  // every month would claim it as its own cost.
+  for (const bad of ['', '   ', null, undefined, 'not-a-date', '31/12/2026']) {
+    let refused = null;
+    try {
+      cleanExpensePatch({ invoice_date: bad });
+    } catch (error) {
+      refused = error;
+    }
+    assert.ok(refused, `the date was taken away by ${JSON.stringify(bad)}`);
+    assert.equal(refused.status, 400, 'the refusal is not a bad request');
+    assert.match(refused.message, /keeps its date/i);
+  }
+});
+
+check('the payment date may be empty — a bill that is not paid has none', () => {
+  const row = cleanExpensePatch({ payment_date: '' });
+  assert.equal(row.payment_date, null);
+  const paid = cleanExpensePatch({ payment_date: '2026-12-02' });
+  assert.equal(paid.payment_date, '2026-12-02');
+});
+
 check('the link to the invoice is only ever a link', () => {
   assert.equal(
     cleanAttachment('https://drive.google.com/file/d/abc/view'),

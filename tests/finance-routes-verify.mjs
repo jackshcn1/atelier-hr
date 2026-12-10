@@ -57,7 +57,7 @@ async function check(name, fn) {
 const { GET: dashboardGET } = await import('../app/api/finance/dashboard/route.js');
 const { GET: pnlGET, } = await import('../app/api/finance/pnl/route.js');
 const { GET: cashflowGET } = await import('../app/api/finance/cashflow/route.js');
-const { GET: expensesGET, POST: expensesPOST } = await import('../app/api/finance/expenses/route.js');
+const { GET: expensesGET, POST: expensesPOST, PATCH: expensesPATCH } = await import('../app/api/finance/expenses/route.js');
 const { GET: vendorsGET, POST: vendorsPOST } = await import('../app/api/finance/vendors/route.js');
 const { writeInvoiceSheet } = await import('../lib/invoiceSheet.js');
 const { monthCosts } = await import('../lib/financeCosts.js');
@@ -1860,6 +1860,76 @@ await check('a bill is marked unpaid again, and the payment is cleared', async (
     throw new Error('the sheet still has a paid-on date');
   }
   if (cell('Payment Mode')) throw new Error(`the sheet still has the mode "${cell('Payment Mode')}"`);
+});
+
+await check('a change cannot take a bill’s date away', async () => {
+  // **A bill keeps its date.** A bill with no date belongs to no month, so
+  // every month would claim it as its own cost and the months would stop
+  // adding up to the span. So the change is refused — and the bill is left
+  // exactly as it was.
+  const { data: made, error: madeError } = await sb
+    .from('expenses')
+    .insert({
+      category: 'Other',
+      cost_type: 'variable',
+      entry_type: 'actual',
+      status: 'approved',
+      debit_note: 0,
+      amount: 559,
+      vendor_name: 'Verify Bill Date',
+      invoice_number: 'DATE-CHECK-1',
+      invoice_date: '2026-11-17',
+      payment_status: 'unpaid',
+      source: 'manual',
+    })
+    .select()
+    .single();
+  if (madeError) throw madeError;
+
+  try {
+    const refused = await expensesPATCH(
+      asUser('/api/finance/expenses', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: made.id, invoice_date: '' }),
+      }),
+    );
+    if (refused.status !== 400) throw new Error(`it was answered with ${refused.status}, expected 400`);
+    const body = await refused.json();
+    if (!/keeps its date/i.test(body.error || '')) {
+      throw new Error(`the answer does not say why: ${body.error}`);
+    }
+
+    // The bill still has the date it had.
+    const { data: after } = await sb
+      .from('expenses')
+      .select('invoice_date')
+      .eq('id', made.id)
+      .maybeSingle();
+    if (String(after?.invoice_date || '').slice(0, 10) !== '2026-11-17') {
+      throw new Error(`its date is now ${after?.invoice_date}`);
+    }
+
+    // **A correction is allowed** — another real date.
+    const corrected = await expensesPATCH(
+      asUser('/api/finance/expenses', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: made.id, invoice_date: '2026-11-18' }),
+      }),
+    );
+    if (corrected.status !== 200) throw new Error(`a correction was refused with ${corrected.status}`);
+    const { data: fixed } = await sb
+      .from('expenses')
+      .select('invoice_date')
+      .eq('id', made.id)
+      .maybeSingle();
+    if (String(fixed?.invoice_date || '').slice(0, 10) !== '2026-11-18') {
+      throw new Error(`the correction did not take — its date is ${fixed?.invoice_date}`);
+    }
+  } finally {
+    await sb.from('expenses').delete().eq('id', made.id);
+  }
 });
 
 await check('the bills this test wrote are taken away again', async () => {
