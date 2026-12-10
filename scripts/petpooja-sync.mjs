@@ -2597,6 +2597,35 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
     async function fetchExecutiveSalesSummary(range) {
       const from = `${range.from}-01`; // the caller passes the month
       const to = range.to;
+
+      // **The page has to be on Petpooja before the report is read.**
+      //
+      // The read is a `fetch` made by the page, and a fetch can only be made
+      // from the site's own origin. When the session was **restored** rather
+      // than logged in — which is what happens on the serverless host, where
+      // every group after the first picks the session up instead of making
+      // one — the browser's page is still the blank one it starts on, and its
+      // origin is the string **"null"**. The read then fails with *"Failed to
+      // parse URL from null/reports/…"*, which is what the hosted run said on
+      // 10 December 2026.
+      //
+      // So the page is taken to Petpooja first, if it is not already there.
+      // The report's own page is the one that is used, so the page is the one
+      // the report belongs to.
+      if (!page.url().startsWith('https://billing.petpooja.com')) {
+        await page.goto('https://billing.petpooja.com/reports/executive_sales_summary/all', {
+          waitUntil: 'domcontentloaded',
+          timeout: 45000,
+        });
+        await page.waitForTimeout(2000);
+      }
+      // The origin is checked before the read, so a page that could not be
+      // reached says so in words instead of in a URL that cannot be parsed.
+      const origin = await page.evaluate(() => location.origin);
+      if (!origin || origin === 'null') {
+        return { ok: false, error: 'The report could not be read: the browser is not on Petpooja.' };
+      }
+
       try {
         const result = await page.evaluate(async ({ fromDate, toDate }) => {
           // **The page's own globals only.**
@@ -2607,7 +2636,12 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
           // scope's name in the browser — and on the server the bundler
           // renames it, so the whole read failed with "e is not defined".
           // `globalThis` is the page's own window and is always right.
-          const site = globalThis.site_url || location.origin + '/';
+          //
+          // The origin is checked too: a page that has not been navigated has
+          // an origin of the string "null", and a URL built on it cannot be
+          // parsed.
+          const origin = location.origin && location.origin !== 'null' ? location.origin + '/' : '';
+          const site = (globalThis.site_url && globalThis.site_url !== 'null') ? globalThis.site_url : (origin || 'https://billing.petpooja.com/');
           const restaurant = document.getElementById('selected_restaurant_id')?.value || '428501';
           const body = new URLSearchParams({
             'data[Order][startdate]': fromDate,

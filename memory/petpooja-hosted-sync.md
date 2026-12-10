@@ -606,6 +606,16 @@ serialised body asked for a name that does not exist. **It works unbundled
 may use the page's own globals and its own arguments, and nothing else —
 `globalThis` instead of an enclosing `window`.
 
+**Group 6 again — "Failed to parse URL from null/reports/…".** The bundler fix
+let the read get as far as the fetch, and then it failed on its own: the page
+had **no origin**. The report is read by a `fetch` the page makes, and a fetch
+can only be made from the site's own origin — but on the serverless host the
+session is **restored**, not logged in, so the browser's page is still the
+blank one it starts on and `location.origin` is the **string "null"**. On the
+laptop the page is on Petpooja because the pull logs in; on Vercel it is not,
+because the session was picked up. **A group that reads a report has to make
+sure the page is on Petpooja first**, and say so in words when it is not.
+
 **Group 5 — "The report came back without its headings."** Two separate
 faults. The report's data endpoint answers `fields` as an **object** keyed by
 the column's position (`{"0": "Invoice No.", ...}`), and it was read as a list,
