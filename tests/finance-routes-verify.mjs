@@ -53,17 +53,94 @@ const { vendorNameKey } = await import('../lib/vendorName.js');
 const { financePeriod } = await import('../lib/financePeriod.js');
 const { createClient } = await import('@supabase/supabase-js');
 
-const req = (url) => new Request(`https://atelier.test${url}`);
-const post = (url, body) =>
+// The database, for the checks that write a row and take it away again.
+const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+
+// The routes ask who is asking before they answer, so every request here has
+// to carry somebody signed in.
+//
+// The session is minted with the service key — no password, no email, no new
+// account — and it is minted on a **client of its own**. `verifyOtp` signs
+// the client in, so a client that did both would stop being the service key,
+// and every read that needs it would be refused.
+const admin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY,
+  { auth: { persistSession: false } },
+);
+const { data: profiles } = await sb
+  .from('profiles')
+  .select('id')
+  .eq('is_super_admin', true)
+  .limit(1);
+const { data: userPage } = await admin.auth.admin.listUsers({ perPage: 200 });
+const email =
+  (userPage?.users || []).find((u) => u.id === profiles?.[0]?.id)?.email ||
+  (userPage?.users || [])[0]?.email;
+if (!email) {
+  console.error('There is no account to sign in as.');
+  process.exit(2);
+}
+
+const { data: link } = await admin.auth.admin.generateLink({ type: 'magiclink', email });
+const signer = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  { auth: { persistSession: false } },
+);
+const { data: minted, error: mintError } = await signer.auth.verifyOtp({
+  token_hash: link.properties.hashed_token,
+  type: 'magiclink',
+});
+if (mintError || !minted?.session) {
+  console.error(`Could not sign in as ${email}: ${mintError?.message}`);
+  process.exit(2);
+}
+const AUTH = { Authorization: `Bearer ${minted.session.access_token}` };
+
+// A request that says who is asking.
+const asUser = (url, init = {}) =>
   new Request(`https://atelier.test${url}`, {
+    ...init,
+    headers: { ...AUTH, ...(init.headers || {}) },
+  });
+
+const req = (url) => asUser(url);
+const post = (url, body) =>
+  asUser(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
 const json = async (res) => ({ status: res.status, body: await res.json() });
 
-// The database, for the checks that write a row and take it away again.
-const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+// The books, before the checks begin.
+//
+// **What a dead run left behind is taken away first.** Every fixture below is
+// marked with a name of its own, and a run that is killed before it reaches
+// its clean-up leaves that row in the books — where it is not only a false
+// answer to the next run's checks, but a bill that does not exist in the
+// restaurant's books. A test that raises its own fixture has to be able to
+// pick it up again.
+const FIXTURE_MARKERS = [
+  ['category', 'verify-fixed-%'],
+  ['invoice_number', 'ROUTE-CHECK%'],
+  ['invoice_number', 'SPLIT-CHECK%'],
+  ['invoice_number', 'RULE-%'],
+  ['invoice_number', 'VERIFY-SHEET%'],
+  ['invoice_number', 'SITE-FORM-CHECK%'],
+  ['description', '%by the sheet test%'],
+  ['description', '%by the site form test%'],
+  ['description', '%Name variance check%'],
+  ['vendor_name', 'Verify %'],
+  ['vendor_name', 'Rule Check %'],
+  ['vendor_name', 'Typed In By Hand'],
+  ['vendor_name', 'Site Form Check'],
+];
+
+for (const [column, value] of FIXTURE_MARKERS) {
+  await sb.from('expenses').delete().ilike(column, value);
+}
 
 console.log('finance routes');
 
@@ -1273,7 +1350,7 @@ await check('a file that is not an invoice is turned away', async () => {
   body.append('name', 'note.txt');
 
   const res = await attachmentPOST(
-    new Request('https://atelier.test/api/finance/expenses/attachment', { method: 'POST', body }),
+    asUser('/api/finance/expenses/attachment', { method: 'POST', body }),
   );
   if (res.status !== 400) throw new Error(`the upload was answered with ${res.status}, expected 400`);
   const result = await res.json();
@@ -1299,7 +1376,7 @@ await check('the upload is refused until the Google account is connected', async
   body.append('name', 'test-invoice.pdf');
 
   const res = await attachmentPOST(
-    new Request('https://atelier.test/api/finance/expenses/attachment', { method: 'POST', body }),
+    asUser('/api/finance/expenses/attachment', { method: 'POST', body }),
   );
   if (res.status !== 503) throw new Error(`the upload was answered with ${res.status}, expected 503`);
 
@@ -1320,7 +1397,7 @@ const { GET: invoiceGET } = await import('../app/api/finance/expenses/invoice/[i
 
 await check('the invoice is served through the site', async () => {
   const res = await invoiceGET(
-    new Request('https://atelier.test/api/finance/expenses/invoice/00000000-0000-0000-0000-000000000000'),
+    asUser('/api/finance/expenses/invoice/00000000-0000-0000-0000-000000000000'),
     { params: { id: '00000000-0000-0000-0000-000000000000' } },
   );
   if (res.status !== 404) throw new Error(`a bill that is not there was answered with ${res.status}`);
@@ -1329,7 +1406,7 @@ await check('the invoice is served through the site', async () => {
 await check('a Drive file id on its own is not enough', async () => {
   const fileId = '1cPMD4yMDu28r_CIwr4HJTYdLt-jEqyUW';
   const res = await invoiceGET(
-    new Request(`https://atelier.test/api/finance/expenses/invoice/${fileId}`),
+    asUser(`/api/finance/expenses/invoice/${fileId}`),
     { params: { id: fileId } },
   );
   if (res.status !== 404) throw new Error(`a file id was answered with ${res.status}, expected 404`);
@@ -1364,7 +1441,7 @@ await check('the invoice of a bill is fetched through the connected account', as
 
   try {
     const invoice = await invoiceGET(
-      new Request(`https://atelier.test/api/finance/expenses/invoice/${bill.id}`),
+      asUser(`/api/finance/expenses/invoice/${bill.id}`),
       { params: { id: bill.id } },
     );
 
@@ -1398,10 +1475,61 @@ const SHEET_RANGE = 'A:AZ';
 
 const sheetEntryIds = [];
 
+// The sheet, before the checks begin.
+//
+// **The sheet is the record** — it is what the books follow — so a row left
+// behind by a run that was killed before its clean-up is worse than a stray
+// row in the books. The rows this test writes are marked, and the marked
+// ones are taken out first.
+//
+// A row is recognised by the entry id the form gave it, by the invoice
+// number it was written with, or by the description the test writes. All
+// three are markers the test owns, and nothing else in the sheet carries
+// them.
+const SHEET_MARKERS = [
+  'SITE-FORM-CHECK',
+  'VERIFY-SHEET',
+  'by the site form test',
+  'by the sheet test',
+  'Petty written by the sheet test',
+  'Name variance check',
+];
+
+async function sweepSheet() {
+  const client = googleSheetsClient();
+  const sheet = await client.spreadsheets.get({ spreadsheetId: SHEET_ID, fields: 'sheets.properties' });
+  const tab = (sheet.data.sheets || []).map((s) => s.properties).find((p) => p.title === SHEET_TAB);
+  if (!tab) return;
+
+  const rows = await fetchGoogleSheetsData({ spreadsheetId: SHEET_ID, sheetName: SHEET_TAB, range: SHEET_RANGE });
+  const marked = rows
+    .map((row, index) => [index, row])
+    .filter(([, row]) =>
+      (row || []).some((cell) => SHEET_MARKERS.some((marker) => String(cell || '').includes(marker)))
+    )
+    .map(([index]) => index);
+
+  // The rows are taken out from the bottom up, so that deleting one does not
+  // move the ones still to go.
+  for (const index of marked.reverse()) {
+    await client.spreadsheets.batchUpdate({
+      spreadsheetId: SHEET_ID,
+      requestBody: {
+        requests: [
+          { deleteDimension: { range: { sheetId: tab.sheetId, dimension: 'ROWS', startIndex: index, endIndex: index + 1 } } },
+        ],
+      },
+    });
+  }
+  if (marked.length) console.log(`  (swept ${marked.length} marked row(s) the sheet had been left with)`);
+}
+
+await sweepSheet();
+
 /** Write a row into the sheet through the site's own form. */
 function postToSheet(body) {
   return sheetPOST(
-    new Request('https://atelier.test/api/finance/expenses/sheet', {
+    asUser('/api/finance/expenses/sheet', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -1562,7 +1690,7 @@ await check('a bill is marked paid through the sheet, with the payment details',
   if (before[0].payment_status !== 'unpaid') throw new Error(`it started as ${before[0].payment_status}`);
 
   const paid = await paymentPOST(
-    new Request('https://atelier.test/api/finance/expenses/sheet/payment', {
+    asUser('/api/finance/expenses/sheet/payment', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1618,7 +1746,7 @@ await check('several bills are marked paid under one transfer', async () => {
   const secondId = body.data.bill?.id;
 
   const paid = await paymentPOST(
-    new Request('https://atelier.test/api/finance/expenses/sheet/payment', {
+    asUser('/api/finance/expenses/sheet/payment', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1667,7 +1795,7 @@ await check('a bill from Petpooja is not marked paid here', async () => {
 
   try {
     const res = await paymentPOST(
-      new Request('https://atelier.test/api/finance/expenses/sheet/payment', {
+      asUser('/api/finance/expenses/sheet/payment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1693,7 +1821,7 @@ await check('a bill from Petpooja is not marked paid here', async () => {
 
 await check('a bill is marked unpaid again, and the payment is cleared', async () => {
   const res = await paymentPOST(
-    new Request('https://atelier.test/api/finance/expenses/sheet/payment', {
+    asUser('/api/finance/expenses/sheet/payment', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids: [paymentBillId], action: 'unpaid' }),
