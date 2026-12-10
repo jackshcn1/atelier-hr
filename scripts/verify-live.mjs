@@ -13,8 +13,15 @@
 //   node scripts/verify-live.mjs --shot /tmp/operations.png
 //   node scripts/verify-live.mjs --email someone@example.com
 //   node scripts/verify-live.mjs --click Tools --expect "Petty Cash"
+//   node scripts/verify-live.mjs --shot /tmp/bills.png --viewport
 //
-// Flags: --url, --email, --expect (repeatable), --shot, --headed, --click.
+// Flags: --url, --email, --expect (repeatable), --shot, --headed, --click,
+//        --viewport.
+//
+// --viewport takes the shot of what is on the screen rather than the whole
+// page. Some pages are tens of thousands of pixels tall — the bills page
+// lists every bill on record — and a picture of the whole of one is a
+// picture nobody can read.
 //
 // Exit code 0 means: the page loaded signed in, and every --expect was found.
 // Nothing secret is printed: no token, no key.
@@ -36,10 +43,14 @@ const PROD = 'https://atelier-hr-inky.vercel.app';
 const target = flag('url', `${LOCAL}${flag('path', '') || ''}`);
 const expects = flagAll('expect');
 const shot = flag('shot');
+// A shot of the screen rather than of the whole page.
+const viewport = args.includes('--viewport');
+// How far down the page to scroll before the shot, in pixels.
+const scroll = Number(flag('scroll', 0)) || 0;
 const headed = args.includes('--headed');
 // **Open a menu first** — the navigation is a set of dropdowns, so the links
 // inside one are only on the page once it has been opened.
-const clickText = flag('click');
+const clickTexts = flagAll('click');
 
 // --- the environment -------------------------------------------------------
 function readEnv(file) {
@@ -154,17 +165,26 @@ try {
     console.log('\nPASS  loaded signed in (the login gate was passed)');
   }
 
-  if (clickText) {
-    const menu = page.locator(`nav button:has-text("${clickText}")`).first();
+  for (const clickText of clickTexts) {
+    // A menu in the navigation, or a button anywhere on the page.
+    //
+    // The second is how a view that is switched on the page itself is
+    // reached — the Bills page is laid out one way or another by a button
+    // in its own filter row, and there is no menu for that.
+    const inMenu = page.locator(`nav button:has-text("${clickText}")`).first();
+    const onPage = page.locator(`button:has-text("${clickText}")`).first();
+    const inMenuCount = await inMenu.count();
+    const menu = inMenuCount ? inMenu : onPage;
     const count = await menu.count();
+
     if (!count) {
-      console.log(`\nFAIL  no menu called "${clickText}" on the page`);
+      console.log(`\nFAIL  no menu or button called "${clickText}" on the page`);
       failed = true;
     } else {
       await menu.click();
-      await page.waitForTimeout(400);
+      await page.waitForTimeout(600);
       body = await page.content();
-      console.log(`\nopened  : the "${clickText}" menu`);
+      console.log(`\nopened  : the "${clickText}" ${inMenuCount ? 'menu' : 'button'}`);
     }
   }
 
@@ -175,8 +195,14 @@ try {
   }
 
   if (shot) {
-    await page.screenshot({ path: shot, fullPage: true });
-    console.log(`\nscreenshot   : ${shot}`);
+    // A page can be tens of thousands of pixels tall, so the shot can be
+    // taken further down it than the top.
+    if (scroll) {
+      await page.evaluate((y) => window.scrollTo(0, y), scroll);
+      await page.waitForTimeout(400);
+    }
+    await page.screenshot({ path: shot, ...(viewport ? {} : { fullPage: true }) });
+    console.log(`\nscreenshot   : ${shot}${viewport ? ' (what is on the screen)' : ' (the whole page)'}`);
   }
 } finally {
   await browser.close();

@@ -19,6 +19,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { sourceText } from '../../../../lib/expenseHelpers.js';
 
 const money = (value) => `₹${Number(value || 0).toLocaleString('en-IN')}`;
 
@@ -28,14 +29,6 @@ const dateText = (value) => {
   if (Number.isNaN(parsed.getTime())) return String(value);
   return parsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 };
-
-/** Where a bill came from, in words a person reads. */
-function sourceText(source) {
-  if (source === 'sheet') return 'The accountant’s sheet';
-  if (source === 'petpooja') return 'Petpooja';
-  if (source === 'manual') return 'Typed in by hand';
-  return 'An earlier import';
-}
 
 export default function SupplierDetailPage({ params }) {
   const id = params?.id;

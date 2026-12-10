@@ -2,9 +2,15 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { normalizePaymentStatus } from '../../../lib/expenseHelpers.js';
+import { normalizePaymentStatus, sourceText } from '../../../lib/expenseHelpers.js';
 import { monthLabel, todayInIST } from '../../../lib/financePeriod.js';
-import { billsInPeriod, periodNote } from '../../../lib/financeBills.js';
+import {
+  billsInPeriod,
+  billMatchesFilter,
+  billsInEntryOrder,
+  entryStamp,
+  periodNote,
+} from '../../../lib/financeBills.js';
 import { dueBySupplier } from '../../../lib/debitNotes.js';
 
 // The link to the invoice itself. Only a Drive link is followed — anything
@@ -18,6 +24,19 @@ const FILTERS = [
   { value: 'all', label: 'All bills' },
 ];
 
+// How the list is laid out.
+//
+// **By supplier** — who we owe, and how much, supplier by supplier. This is
+// the list you act on.
+//
+// **Bill by bill** — one row per bill, in the order it was entered into the
+// books. This is the list you check: it says when each bill arrived, and a
+// second copy of a bill sits right under the copy it duplicates.
+const VIEWS = [
+  { value: 'supplier', label: 'By supplier' },
+  { value: 'bills', label: 'Bill by bill' },
+];
+
 // Which way the suppliers are ordered.
 //
 // Who we owe the most to is the default — that is the list you act on. The
@@ -25,6 +44,16 @@ const FILTERS = [
 const SORTS = [
   { value: 'owed', label: 'Owed most' },
   { value: 'name', label: 'A–Z' },
+];
+
+// Which way the bills are ordered when the list is not by supplier.
+//
+// The newest first, because the question this list answers is "what came in
+// most recently?" — and the other way round is there for walking the list
+// from the beginning.
+const ENTRY_ORDERS = [
+  { value: 'newest', label: 'Newest entered' },
+  { value: 'oldest', label: 'Oldest entered' },
 ];
 
 // How a bill can be paid. Typing is allowed as well — the list is what is
@@ -47,11 +76,188 @@ const canMarkPaid = (bill) => bill?.source === 'sheet' && Number(bill.debit_note
 const canSelect = (bill) =>
   canMarkPaid(bill) && normalizePaymentStatus(bill.payment_status) !== 'paid';
 
+/**
+ * The cells of a bill row.
+ *
+ * Both layouts use these, so the two lists cannot drift apart: what a bill
+ * looks like is written once, and a change to it is a change to both.
+ */
+
+/** The bill itself — its number, what it was for, and the invoice to open. */
+function BillCell({ bill }) {
+  return (
+    <td className="table-cell">
+      {bill.invoice_number || '—'}
+      {bill.description && (
+        <span className="block text-xs text-[#6b635c]">{bill.description}</span>
+      )}
+      {/* How it was paid, and the bank's reference for it —
+          the two facts that tell a payment apart from
+          another payment of the same amount.
+
+          Only for a bill that **is** paid. The bank
+          reference falls back to the invoice number
+          when there is no UTR, so it is on every sheet
+          bill — a bill still to be paid must not be
+          described as paid. */}
+      {normalizePaymentStatus(bill.payment_status) === 'paid' && (bill.payment_mode || bill.bank_reference) && (
+        <span className="block text-xs text-[#6b635c]">
+          {bill.payment_mode ? `Paid by ${bill.payment_mode}` : 'Paid'}
+          {bill.bank_reference && bill.bank_reference !== bill.invoice_number
+            ? ` · ${bill.bank_reference}`
+            : ''}
+        </span>
+      )}
+      {bill.invoice_attachment && isDriveLink(bill.invoice_attachment) && (
+        <>
+          {/* The site serves the file, so it opens for
+              anyone signed in — a colleague without a
+              Google account, or with a different one,
+              would be turned away by Drive. */}
+          <a
+            href={`/api/finance/expenses/invoice/${bill.id}`}
+            target="_blank"
+            rel="noreferrer"
+            className="block text-xs text-[#8b6f4e] underline mt-0.5"
+          >
+            See the invoice
+          </a>
+          <a
+            href={bill.invoice_attachment}
+            target="_blank"
+            rel="noreferrer"
+            className="block text-xs text-[#8b6f4e] underline mt-0.5"
+          >
+            Open in Drive
+          </a>
+        </>
+      )}
+    </td>
+  );
+}
+
+/** Who the bill is from, and where it came from. */
+function SupplierCell({ bill }) {
+  return (
+    <td className="table-cell">
+      <span className="block truncate">{bill.vendor_name || 'Unknown supplier'}</span>
+      <span className="block text-xs text-[#6b635c]">{sourceText(bill.source)}</span>
+    </td>
+  );
+}
+
+/** When the bill came into the books — not the date on the bill. */
+function EnteredCell({ bill }) {
+  const stamp = entryStamp(bill.created_at);
+  return (
+    <td className="table-cell">
+      <span className="block whitespace-nowrap">{stamp.date}</span>
+      {stamp.time && <span className="block text-xs text-[#6b635c]">{stamp.time}</span>}
+    </td>
+  );
+}
+
+/** The date on the bill. */
+function DateCell({ bill }) {
+  return <td className="table-cell text-[#6b635c]">{bill.invoice_date || '—'}</td>;
+}
+
+/** What the bill is for. A debit note comes off, so it is shown as a minus. */
+function AmountCell({ bill }) {
+  const isDebitNote = Number(bill.debit_note || 0) > 0;
+  const amount = isDebitNote ? -Number(bill.debit_note || 0) : Number(bill.amount || 0);
+  return (
+    <td className={`table-cell text-right font-medium ${isDebitNote ? 'text-emerald-700' : ''}`}>
+      {isDebitNote ? '−' : ''}₹{Math.abs(amount).toLocaleString('en-IN')}
+    </td>
+  );
+}
+
+/** Whether it is settled, and when it was. */
+function StatusCell({ bill }) {
+  const isDebitNote = Number(bill.debit_note || 0) > 0;
+  const isPaid = normalizePaymentStatus(bill.payment_status) === 'paid';
+  return (
+    <td className="table-cell text-right">
+      {isDebitNote ? (
+        <span className="pill pill-good">Debit note</span>
+      ) : (
+        <span className={`pill ${isPaid ? 'pill-good' : 'pill-warn'}`}>
+          {isPaid ? 'Paid' : 'Not paid'}
+        </span>
+      )}
+      {bill.payment_date && (
+        <span className="block text-xs text-[#6b635c] mt-1">{bill.payment_date}</span>
+      )}
+    </td>
+  );
+}
+
+/** What can be done with the bill. */
+function ActionCell({ bill, onOpenPayment, onMarkUnpaid }) {
+  const isDebitNote = Number(bill.debit_note || 0) > 0;
+  const isPaid = normalizePaymentStatus(bill.payment_status) === 'paid';
+
+  if (isDebitNote || !canMarkPaid(bill)) {
+    return (
+      <td className="table-cell text-right">
+        {!isDebitNote && (
+          <span className="text-xs text-[#6b635c]">From Petpooja</span>
+        )}
+      </td>
+    );
+  }
+
+  return (
+    <td className="table-cell text-right">
+      {isPaid ? (
+        <button
+          onClick={() => {
+            if (!window.confirm('Mark this bill unpaid? The payment details are cleared from the sheet.')) return;
+            onMarkUnpaid(bill);
+          }}
+          className="text-[#8b6f4e] hover:underline text-xs"
+        >
+          Mark unpaid
+        </button>
+      ) : (
+        <button
+          onClick={() => onOpenPayment([bill])}
+          className="text-[#8b6f4e] hover:underline text-xs"
+        >
+          Mark paid
+        </button>
+      )}
+    </td>
+  );
+}
+
+/** The box that picks a bill for a payment. */
+function PickCell({ bill, selected, onToggle }) {
+  return (
+    <td className="table-cell w-8 align-top">
+      {canSelect(bill) && (
+        <input
+          type="checkbox"
+          checked={selected.includes(bill.id)}
+          onChange={() => onToggle(bill)}
+          aria-label={`Pick ${bill.vendor_name}`}
+          className="mt-1.5 accent-[#1e1812]"
+        />
+      )}
+    </td>
+  );
+}
+
 export default function BillsPage() {
   const [bills, setBills] = useState([]);
   const [totals, setTotals] = useState(null);
   const [filter, setFilter] = useState('unpaid');
   const [sort, setSort] = useState('owed');
+  // How the list is laid out: supplier by supplier, or bill by bill.
+  const [view, setView] = useState('supplier');
+  // Which way the bills are ordered when the list is bill by bill.
+  const [entryOrder, setEntryOrder] = useState('newest');
   const [month, setMonth] = useState('all');
   // A custom period: the bills dated from one day to another.
   const [from, setFrom] = useState('');
@@ -255,6 +461,17 @@ export default function BillsPage() {
     return true;
   });
 
+  // The same bills, one row each, in the order they were entered into the
+  // books.
+  //
+  // The rule for which bills the filter names is the same one the supplier
+  // view uses — it lives in `lib/financeBills.js`, so the two lists can never
+  // answer "which bills are unpaid?" differently.
+  const billRows = useMemo(() => {
+    const kept = scoped.filter((bill) => billMatchesFilter(bill, filter));
+    return billsInEntryOrder(kept, entryOrder);
+  }, [scoped, filter, entryOrder]);
+
   const grandUnpaid = vendors.reduce((sum, line) => sum + line.net, 0);
   const grandUnpaidGross = vendors.reduce((sum, line) => sum + line.unpaid, 0);
   const grandPaid = vendors.reduce((sum, line) => sum + line.paid, 0);
@@ -342,19 +559,44 @@ export default function BillsPage() {
             </button>
           ))}
           {/*
-              Which way the suppliers are ordered. Who we owe the most to is
-              the default; the alphabetical order is for finding one supplier
-              in a long list.
+              How the list is laid out. The supplier list is the one you act
+              on; the bill-by-bill list is the one you check — it says when
+              each bill came into the books.
+          */}
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-[#6b635c]">See</span>
+            <div className="flex gap-2">
+              {VIEWS.map((option) => (
+                <button
+                  key={option.value}
+                  onClick={() => setView(option.value)}
+                  className={`px-3 py-2 rounded-control text-xs border ${
+                    view === option.value
+                      ? 'bg-[#1e1812] text-white border-[#1e1812]'
+                      : 'bg-white border-[#ebe8e4] text-[#6b635c]'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {/*
+              Which way the list is ordered. Who we owe the most to is the
+              default for the suppliers; for the bills it is the order they
+              were entered in.
           */}
           <div className="flex items-center gap-2">
             <span className="text-xs text-[#6b635c]">Order</span>
             <div className="flex gap-2">
-              {SORTS.map((option) => (
+              {(view === 'supplier' ? SORTS : ENTRY_ORDERS).map((option) => (
                 <button
                   key={option.value}
-                  onClick={() => setSort(option.value)}
+                  onClick={() =>
+                    view === 'supplier' ? setSort(option.value) : setEntryOrder(option.value)
+                  }
                   className={`px-3 py-2 rounded-control text-xs border ${
-                    sort === option.value
+                    (view === 'supplier' ? sort : entryOrder) === option.value
                       ? 'bg-[#1e1812] text-white border-[#1e1812]'
                       : 'bg-white border-[#ebe8e4] text-[#6b635c]'
                   }`}
@@ -511,7 +753,7 @@ export default function BillsPage() {
 
         {isLoading ? (
           <p className="py-12 text-center text-[#6b635c]">Loading the bills…</p>
-        ) : visible.length === 0 ? (
+        ) : (view === 'bills' ? billRows.length : visible.length) === 0 ? (
           <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-12 text-center">
             <p className="text-[#1e1812] font-medium mb-2">Nothing here</p>
             <p className="text-sm text-[#6b635c]">
@@ -520,6 +762,54 @@ export default function BillsPage() {
                 : 'No bills match this filter.'}
             </p>
           </div>
+        ) : view === 'bills' ? (
+          <>
+            {/* What "entered" means. It is not the date on the bill, and the
+                whole point of this list is the difference between the two. */}
+            <p className="text-xs text-[#6b635c] mb-4 max-w-3xl">
+              <strong>Entered</strong> is when the bill came into the books — the moment it was typed
+              in, or the moment the nightly pull brought it in. It is not the date on the bill,
+              which is in the <strong>Dated</strong> column, and the two are often far apart. Two
+              copies of the same bill would sit one under the other here.
+            </p>
+
+            <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm min-w-[58rem]">
+                  <thead>
+                    <tr className="table-head">
+                      <th className="table-cell w-8" />
+                      <th className="table-cell text-left">Entered</th>
+                      <th className="table-cell text-left">Supplier</th>
+                      <th className="table-cell text-left">Bill</th>
+                      <th className="table-cell text-left">Dated</th>
+                      <th className="table-cell text-right">Amount</th>
+                      <th className="table-cell text-right">Status</th>
+                      <th className="table-cell text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {billRows.map((bill) => (
+                      <tr key={bill.id} className="border-t border-[#f0ede9]">
+                        <PickCell bill={bill} selected={selected} onToggle={toggleSelected} />
+                        <EnteredCell bill={bill} />
+                        <SupplierCell bill={bill} />
+                        <BillCell bill={bill} />
+                        <DateCell bill={bill} />
+                        <AmountCell bill={bill} />
+                        <StatusCell bill={bill} />
+                        <ActionCell
+                          bill={bill}
+                          onOpenPayment={openPayment}
+                          onMarkUnpaid={(row) => setPaid(row, false)}
+                        />
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
         ) : (
           <div className="space-y-3">
             {visible.map((line) => {
@@ -566,124 +856,21 @@ export default function BillsPage() {
                       </thead>
                       <tbody>
                         {line.rows
-                          .filter((bill) => {
-                            const isDebitNote = Number(bill.debit_note || 0) > 0;
-                            const isPaid = normalizePaymentStatus(bill.payment_status) === 'paid';
-                            if (filter === 'unpaid') return isDebitNote || !isPaid;
-                            if (filter === 'paid') return !isDebitNote && isPaid;
-                            if (filter === 'returns') return isDebitNote;
-                            return true;
-                          })
-                          .map((bill) => {
-                            const isDebitNote = Number(bill.debit_note || 0) > 0;
-                            const isPaid = normalizePaymentStatus(bill.payment_status) === 'paid';
-                            const amount = isDebitNote
-                              ? -Number(bill.debit_note || 0)
-                              : Number(bill.amount || 0);
-                            return (
-                              <tr key={bill.id} className="border-t border-[#f0ede9]">
-                                <td className="table-cell w-8 align-top">
-                                  {canSelect(bill) && (
-                                    <input
-                                      type="checkbox"
-                                      checked={selected.includes(bill.id)}
-                                      onChange={() => toggleSelected(bill)}
-                                      aria-label={`Pick ${bill.vendor_name}`}
-                                      className="mt-1.5 accent-[#1e1812]"
-                                    />
-                                  )}
-                                </td>
-                                <td className="table-cell">
-                                  {bill.invoice_number || '—'}
-                                  {bill.description && (
-                                    <span className="block text-xs text-[#6b635c]">{bill.description}</span>
-                                  )}
-                                  {/* How it was paid, and the bank's reference for it —
-                                      the two facts that tell a payment apart from
-                                      another payment of the same amount.
-
-                                      Only for a bill that **is** paid. The bank
-                                      reference falls back to the invoice number
-                                      when there is no UTR, so it is on every sheet
-                                      bill — a bill still to be paid must not be
-                                      described as paid. */}
-                                  {isPaid && (bill.payment_mode || bill.bank_reference) && (
-                                    <span className="block text-xs text-[#6b635c]">
-                                      {bill.payment_mode ? `Paid by ${bill.payment_mode}` : 'Paid'}
-                                      {bill.bank_reference && bill.bank_reference !== bill.invoice_number
-                                        ? ` · ${bill.bank_reference}`
-                                        : ''}
-                                    </span>
-                                  )}
-                                  {bill.invoice_attachment && isDriveLink(bill.invoice_attachment) && (
-                                    <>
-                                      {/* The site serves the file, so it opens for
-                                          anyone signed in — a colleague without a
-                                          Google account, or with a different one,
-                                          would be turned away by Drive. */}
-                                      <a
-                                        href={`/api/finance/expenses/invoice/${bill.id}`}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="block text-xs text-[#8b6f4e] underline mt-0.5"
-                                      >
-                                        See the invoice
-                                      </a>
-                                      <a
-                                        href={bill.invoice_attachment}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="block text-xs text-[#8b6f4e] underline mt-0.5"
-                                      >
-                                        Open in Drive
-                                      </a>
-                                    </>
-                                  )}
-                                </td>
-                                <td className="table-cell text-[#6b635c]">{bill.invoice_date || '—'}</td>
-                                <td className={`table-cell text-right font-medium ${isDebitNote ? 'text-emerald-700' : ''}`}>
-                                  {isDebitNote ? '−' : ''}₹{Math.abs(amount).toLocaleString('en-IN')}
-                                </td>
-                                <td className="table-cell text-right">
-                                  {isDebitNote ? (
-                                    <span className="pill pill-good">Debit note</span>
-                                  ) : (
-                                    <span className={`pill ${isPaid ? 'pill-good' : 'pill-warn'}`}>
-                                      {isPaid ? 'Paid' : 'Not paid'}
-                                    </span>
-                                  )}
-                                  {bill.payment_date && (
-                                    <span className="block text-xs text-[#6b635c] mt-1">{bill.payment_date}</span>
-                                  )}
-                                </td>
-                                <td className="table-cell text-right">
-                                  {!isDebitNote && canMarkPaid(bill) && (
-                                    isPaid ? (
-                                      <button
-                                        onClick={() => {
-                                          if (!window.confirm('Mark this bill unpaid? The payment details are cleared from the sheet.')) return;
-                                          setPaid(bill, false);
-                                        }}
-                                        className="text-[#8b6f4e] hover:underline text-xs"
-                                      >
-                                        Mark unpaid
-                                      </button>
-                                    ) : (
-                                      <button
-                                        onClick={() => openPayment([bill])}
-                                        className="text-[#8b6f4e] hover:underline text-xs"
-                                      >
-                                        Mark paid
-                                      </button>
-                                    )
-                                  )}
-                                  {!isDebitNote && !canMarkPaid(bill) && (
-                                    <span className="text-xs text-[#6b635c]">From Petpooja</span>
-                                  )}
-                                </td>
-                              </tr>
-                            );
-                          })}
+                          .filter((bill) => billMatchesFilter(bill, filter))
+                          .map((bill) => (
+                            <tr key={bill.id} className="border-t border-[#f0ede9]">
+                              <PickCell bill={bill} selected={selected} onToggle={toggleSelected} />
+                              <BillCell bill={bill} />
+                              <DateCell bill={bill} />
+                              <AmountCell bill={bill} />
+                              <StatusCell bill={bill} />
+                              <ActionCell
+                                bill={bill}
+                                onOpenPayment={openPayment}
+                                onMarkUnpaid={(row) => setPaid(row, false)}
+                              />
+                            </tr>
+                          ))}
                       </tbody>
                     </table>
                   )}
