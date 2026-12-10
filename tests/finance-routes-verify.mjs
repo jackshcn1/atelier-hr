@@ -36,6 +36,20 @@ async function check(name, fn) {
   } catch (error) {
     console.error(`  ✗ ${name}`);
     console.error(`    ${error.message}`);
+    // **A 401 is the session, not the route.**
+    //
+    // Every call here carries a session minted with the service key, and a
+    // route answers 401 when it cannot read the person behind it. That
+    // happens when the sign-in service is busy or is refusing a burst of
+    // sessions — which is what happens when two suites are run at once, or
+    // when the nightly pull is on the books at the same time.
+    //
+    // So a failure here is worth **running again on its own** before it is
+    // believed: a figure that disagrees with itself across two reads of a
+    // moving book is not a wrong figure, it is a book that moved.
+    if (/status 401/.test(error.message)) {
+      console.error('    (the sign-in service refused the session — run this suite on its own, and run it again)');
+    }
     process.exitCode = 1;
   }
 }

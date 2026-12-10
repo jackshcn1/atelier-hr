@@ -17,6 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **It looks like a bug in the page, and it is not.** Every check that opens that page fails at once, saying nothing useful. `tests/browser-helpers.mjs` now watches for this and says the plain thing: *"the local server answered 404 for … — its build folder is stale."*
 - **The cure:** stop the server, remove `.next` (`mavis-trash -- .next` — `rm` is blocked), and start it again. The production site cannot be in this state — Vercel builds the whole thing before serving it.
 - **Never run `next build` while a dev server is running** — the same `.next` folder, the same fight.
+- **Run the check suites one at a time.** They read the live books and the live sign-in service, and the nightly pull writes to both. Two suites at once, or a suite running while the pull is on, gives failures that are the *books moving* and not a wrong figure — so **run a failure again, on its own, before believing it**.
 
 ### Payroll & Sync Scripts
 - **`node scripts/nightly-sync.mjs`** - The nightly pull, run on the computer: the Petpooja reports, the accountant's invoice sheet, the customer feedback sheet and the Google reviews. Skips itself when the books were already pulled that day
