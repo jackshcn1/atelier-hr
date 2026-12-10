@@ -53,8 +53,8 @@ export default function Home() {
     },
     {
       title: 'Sales',
-      subtitle: 'Analytics & CEO Dashboard',
-      description: 'Daily sales data, performance metrics, and executive insights',
+      subtitle: 'Trading, Products & Channels',
+      description: 'How we have traded, from the real bills — day by day, what we sold, and where the money came in through',
       href: '/sales',
       accent: '#6b4423',
       perms: ['view_sales'],

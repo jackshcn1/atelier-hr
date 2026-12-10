@@ -164,6 +164,23 @@ All four connections are live and verified. Re-verify with
   fault — a window with no orders still comes back as a spreadsheet. The form
   is read with jQuery's `serializeArray`: an empty multi-select is read by
   Petpooja as *"orders of no type at all"*. See `memory/customer-section.md`.
+- **The Sales module's figures are gross, and the Finance figures are net.**
+  The Sales pages read the order ledger, which holds what the customer paid;
+  the Finance pages read the Executive Sales Summary, which holds what the
+  business earned before the tax. **They are never added together and never
+  swapped**, and a page that shows revenue says which one it is. Cancelled
+  bills are left out of both, so the ledger and the report count the same
+  trade. See `memory/sales-module.md` and `memory/revenue-reconciliation.md`.
+- **A dish is counted by the orders it was in, not by the lines it was written
+  on.** One order in 29,728 holds "Red  Crunch Pastry" twice, written two ways,
+  so the line count (22) and the order count (21) are different numbers. The
+  rule lives in `lib/sales.js` (`dishKey`) **and** in the counting query, so
+  the route refuses to show a count when the two disagree, and
+  `npm run test:sales` holds them to each other over every dish on the page.
+- **A number the owner did not type is not a number.** `Number(null)` is
+  **zero** — so a line the owner never moved silently became ₹0 and the Bulk
+  page listed the biggest bills instead of the ones over ₹10,000. An empty
+  case is spelled out, never left to `Number()`.
 - **Every group must log out of Petpooja.** Closing the browser does not end
   the session: it stays live on Petpooja's side, and the next login is then
   refused — the email field appears but the password field never does. From
@@ -198,6 +215,7 @@ All four connections are live and verified. Re-verify with
 | Maintenance module | `memory/maintenance-module-status.md`, `memory/maintenance-module-framework.md` |
 | Operations asset record | `memory/operations-assets-full-record.md` |
 | Revenue reconciliation (net sales vs the gross order ledger) | `memory/revenue-reconciliation.md` |
+| The Sales module (the pages, the gross figures, the counting rule) | `memory/sales-module.md` |
 | Open verification gates | `GATES.md` |
 | Last session context | `SESSION_CONTINUE.md` |
 | Migration / handover notes | `MIGRATION_HANDOVER.md`, `MAINTENANCE-REFERENCE.md` |

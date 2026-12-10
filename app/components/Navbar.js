@@ -47,7 +47,11 @@ const ADMIN_NAV = [
   {
     label: 'Sales',
     links: [
-      { href: '/sales/analytics', label: 'Sales Analytics' },
+      { href: '/sales', label: 'Sales' },
+      { href: '/sales/trading', label: 'Trading' },
+      { href: '/sales/products', label: 'Products' },
+      { href: '/sales/channels', label: 'Channels' },
+      { href: '/sales/bulk', label: 'Bulk' },
       { href: '/sales/ceo', label: 'CEO Dashboard' },
     ]
   },
@@ -313,13 +317,21 @@ export default function Navbar() {
     sales: {
       admin: [
         { label: 'Sales', links: [
-          { href: '/sales/analytics', label: 'Sales Analytics', perm: 'view_sales' },
+          { href: '/sales', label: 'Overview', perm: 'view_sales' },
+          { href: '/sales/trading', label: 'Trading', perm: 'view_sales' },
+          { href: '/sales/products', label: 'Products', perm: 'view_sales' },
+          { href: '/sales/channels', label: 'Channels', perm: 'view_sales' },
+          { href: '/sales/bulk', label: 'Bulk', perm: 'view_sales' },
           { href: '/sales/ceo', label: 'CEO Dashboard', perm: 'view_ceo_dashboard' },
         ] },
       ],
       employee: [
         { label: 'Sales', links: [
-          { href: '/sales/analytics', label: 'Sales Analytics', perm: 'view_sales' },
+          { href: '/sales', label: 'Overview', perm: 'view_sales' },
+          { href: '/sales/trading', label: 'Trading', perm: 'view_sales' },
+          { href: '/sales/products', label: 'Products', perm: 'view_sales' },
+          { href: '/sales/channels', label: 'Channels', perm: 'view_sales' },
+          { href: '/sales/bulk', label: 'Bulk', perm: 'view_sales' },
           { href: '/sales/ceo', label: 'CEO Dashboard', perm: 'view_ceo_dashboard' },
         ] },
       ]
