@@ -18,6 +18,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **The cure:** stop the server, remove `.next` (`mavis-trash -- .next` — `rm` is blocked), and start it again. The production site cannot be in this state — Vercel builds the whole thing before serving it.
 - **Never run `next build` while a dev server is running** — the same `.next` folder, the same fight.
 - **Run the check suites one at a time.** They read the live books and the live sign-in service, and the nightly pull writes to both. Two suites at once, or a suite running while the pull is on, gives failures that are the *books moving* and not a wrong figure — so **run a failure again, on its own, before believing it**.
+  **The books move during the working day, not only at night.** The 12:00 pull is not a moment — on 10 December it was still writing at **13:05**, an hour later. The **purchase refresh** runs on **Mondays and Thursdays** and rewrites the last 90 days of bills, so on those days the bills change under the checks too. A run between noon and early afternoon is reading a book that is being written.
+  **This is not a theory.** On 10 December three checks failed because a bill of ₹4,248 landed between two reads of the same number — and the two pages that show "money owed to suppliers" showed different figures for the same reason, an hour apart. The bill was real, and both pages were right.
 
 ### Payroll & Sync Scripts
 - **`node scripts/nightly-sync.mjs`** - The nightly pull, run on the computer: the Petpooja reports, the accountant's invoice sheet, the customer feedback sheet and the Google reviews. Skips itself when the books were already pulled that day
