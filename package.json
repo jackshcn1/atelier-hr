@@ -35,6 +35,7 @@
     "test:calendar": "node tests/calendar-verify.mjs",
     "test:assets-form": "node tests/assets-form-verify.mjs",
     "test:quotes": "node tests/quotes-verify.mjs",
+    "test:revenue": "node tests/revenue-reconciliation-verify.mjs",
     "test:access": "node tests/access-verify.mjs"
   },
   "dependencies": {

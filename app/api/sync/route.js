@@ -217,9 +217,9 @@ async function handle(req) {
 
     // The browser, unpacked and ready.
     //
-    // This is the arrangement **both** serverless hosts use — this route and
-    // the Lambda job — so it lives in `lib/serverlessBrowser.js` and the two
-    // cannot drift apart.
+    // This is the arrangement the route uses, and it lives in
+    // `lib/serverlessBrowser.js` so that the route and the engine cannot
+    // drift apart.
     //
     // `?tmp=legacy` leaves the browser in the system's own folder instead.
     // That is the arrangement that worked before, so it is the yardstick the

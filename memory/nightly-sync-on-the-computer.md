@@ -102,24 +102,33 @@ it the pull still works and only the mail is skipped.
 - The **purchase refresh** (the 90-day look back at Monday and Thursday) and
   the backfill route are still hosted.
 
-## This job is moving to AWS Lambda
+## This job is not moving anywhere
 
-On 2 December 2026 the owner asked for the pull to run *"independently of
-the office computer"*, and it is now being put on **AWS Lambda**. The pull
-itself has not changed — it lives in `lib/nightlyPull.js`, which the
-computer, the Vercel route and Lambda all use.
+On 2 December 2026 the owner asked for the pull to run *"independently of the
+office computer"*, and a third runner was built for it — **AWS Lambda**. On 10
+December 2026 the owner said *"I don't want to go the AWS route, cause it sounds
+like I need to pay for it or atleast provide my card on file"*, and **that path
+was removed**.
 
-**What has not changed:** the computer's launchd job is still installed and
-still running, and the hosted nightly is still running. **One pull, one
-login** — the two are switched off by hand, once Lambda has worked for a
-night.
+**The hosted pull was already there and it is free.** GitHub Actions wakes the
+Vercel route at 05:00 IST and asks for one report group at a time; the
+repository is public, so its minutes are free, and Vercel is the app that is
+already there. **No card, nothing to pay, and it runs whether or not the
+computer is switched on** — which is what the Lambda was built for.
+
+**So there are two runners, and both stay:**
+
+| | when | what it is |
+|---|---|---|
+| **the hosted pull** | 05:00 IST, every day | GitHub Actions → the Vercel route |
+| **the computer's job** | at sign-in, 12:00 and 18:00 | the launchd job, on any Mac |
+
+**One pull, one login:** the computer's job skips itself when the books were
+already pulled that day, so whichever runs first does the work and the other
+steps aside.
 
 **What this file is still for:** the record of the computer's own day (the
-state file and the noon checkpoint), which is the computer's own business and
-is not part of the Lambda job.
-
-See `memory/aws-lambda-sync.md` for the Lambda job, the trims and the
-deployment.
+state file and the noon checkpoint), which is the computer's own business.
 
 ## The one thing a computer cannot do
 
@@ -131,6 +140,7 @@ design makes, and it is the owner's to know.
 
 **How to apply:** when the owner asks why the books are a day behind, check
 the launchd log (`~/Library/Logs/Atelier/nightly-sync.log`) and the state
-file before looking anywhere else. Once the Lambda job is live, the Lambda
-log is the first place to look, and the computer's own files only matter
-while the job is still running there.
+file before looking anywhere else. If the computer was off, the **hosted
+pull's own run** is the first place to look — the GitHub Actions run
+(`gh run list --workflow petpooja-sync.yml`) and the log lines it collects
+from the Vercel route.

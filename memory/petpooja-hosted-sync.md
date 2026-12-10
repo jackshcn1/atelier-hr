@@ -15,11 +15,13 @@ metadata:
 > team rather than billing for it. The nightly pull now runs on the office
 > computer. See **`memory/nightly-sync-on-the-computer.md`**.
 >
-> **And on 2 December 2026 it moved again — to AWS Lambda**, so it no longer
-> depends on the computer being switched on. See
-> **`memory/aws-lambda-sync.md`**. The office computer's job and the GitHub
-> job are still running until Lambda has worked for a night; one pull, one
-> login.
+> **And on 10 December 2026 a third runner was removed.** The **AWS Lambda**
+> job that was built on 2 December is gone: the owner does not want a card on
+> file, and Oracle's free tier wants one too. **The hosted pull that was
+> already here is the answer** — GitHub Actions wakes this Vercel route at
+> 05:00 IST, the repository is public so the minutes are free, and it runs
+> whether or not the computer is on. The office computer's job stays as the
+> fallback, and the two step aside for each other: **one pull, one login.**
 >
 > What is left here is still true of the hosted route: the report groups,
 > the 300-second ceiling, the session hand-over and the constraints that

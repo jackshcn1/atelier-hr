@@ -33,21 +33,33 @@ read-only backup of the transfer — do not edit there.
 
 ---
 
-## Working Method
+## Working Method & Agent Skills (Mandatory for Every Task)
 
-- **Plan before code.** For anything non-trivial, present a plan and get approval before
-  writing code.
-- **Verify before claiming done.** Evidence over assertions. Check `GATES.md` at session
-  start — it tracks outstanding verification gates, and two gates are still open.
-- **Browser-verify the live front-end** at `https://atelier-hr-inky.vercel.app` before
-  reporting UI work complete. Vercel deploys fail silently on build errors — check the
-  Vercel build log, not just the deploy status.
-- **Database access is self-serve.** Do not ask the user to paste SQL into the
-  Supabase Dashboard SQL Editor. See "Database & Deploy Access" below.
-- `lib/supabaseClient.js` is browser-only (`createBrowserClient`). Never import it in a
-  server route — server routes build their own client with `global.headers.Authorization`
-  so RLS applies to the logged-in user.
-- Never import depth shortcuts: deep routes need `../../../../lib/supabaseClient`.
+Every task performed in this repository must automatically adhere to the following workflow:
+
+1. **Obsidian / Memory First:**
+   - Before writing or editing any code, always inspect `memory/MEMORY.md` and read the relevant topic notes in `memory/` (our Obsidian vault) to ensure business logic and domain rules are preserved.
+   - If any business decision, architecture, or schema changes during a task, update the corresponding markdown note in `memory/`.
+
+2. **Mandatory Skills Workflow (`.agents/skills/`):**
+   - **For Planning & Architecture:** Always follow `.agents/skills/spec-driven-development/SKILL.md` and `.agents/skills/planning-and-task-breakdown/SKILL.md`. Plan before coding.
+   - **For New Features / Refactors:** Always follow `.agents/skills/test-driven-development/SKILL.md` and `.agents/skills/incremental-implementation/SKILL.md`. Write tests for calculations/logic first.
+   - **For Bugs & Troubleshooting:** Always follow `.agents/skills/debugging-and-error-recovery/SKILL.md`. Formulate hypotheses, isolate root cause, and reproduce before modifying code.
+   - **For Database & Supabase Security:** Always follow `.agents/skills/security-and-hardening/SKILL.md`. Verify Row Level Security (RLS) policies.
+   - **Before Reporting Done:** Always follow `.agents/skills/code-review-and-quality/SKILL.md` to self-audit changes.
+
+3. **Verification & Gates:**
+   - **Verify before claiming done.** Evidence over assertions. Check `GATES.md` at session start — it tracks outstanding verification gates.
+   - **Browser-verify the live front-end** at `https://atelier-hr-inky.vercel.app` before reporting UI work complete. Vercel deploys fail silently on build errors — check the Vercel build log, not just the deploy status.
+   - **Database access is self-serve.** Do not ask the user to paste SQL into the Supabase Dashboard SQL Editor. See "Database & Deploy Access" below.
+   - `lib/supabaseClient.js` is browser-only (`createBrowserClient`). Never import it in a server route — server routes build their own client with `global.headers.Authorization` so RLS applies to the logged-in user.
+   - Never import depth shortcuts: deep routes need `../../../../lib/supabaseClient`.
+
+4. **Code Graph First (`graphify`):**
+   - This repository has a knowledge graph of itself — the code, the database schema, the business rules and the notes in `memory/` together, so one question can be answered against all four. For anything about *where something lives*, *what calls what*, or *what a change would break*, query the graph before grepping: `graphify query "<question>"`, `graphify affected "<symbol>"` for blast radius, `graphify path "A" "B"`. The rules are in `memory/code-graph.md`.
+   - **The graph says where, not what.** It tells you a function exists and who calls it; it does not tell you what the logic does. Always read the file before editing it.
+   - **Check it is current first.** The graph records `built_at_commit`. If it does not match HEAD, run `graphify update .` (no LLM cost for the code half) before trusting it. A stale map that still looks complete is worse than no map.
+   - The graph is a **map of the rules, not a copy of them**. `memory/*.md` stays the source of truth; when the two disagree, the note wins and the note gets fixed.
 
 ---
 
@@ -123,6 +135,17 @@ All four connections are live and verified. Re-verify with
   The `expenses` table has **no** unique index on `(vendor_name, invoice_number)`,
   so bill rows are compared and written individually — never `upsert` with an
   `onConflict` on that pair.
+- **The report exports no longer download — read the reports from their own
+  endpoints.** On 8 December 2026 the "Export All" and "Excel" downloads stopped
+  arriving altogether, and it froze three things at once: the calendar-month
+  revenue, the order ledger and the money owed. All three now read their own
+  endpoints — the revenue from `reports/executive_sales_summary_ajax/<restaurant>`,
+  the orders from `POST /orders/report_export_csv/all` (the page's own
+  `order_search` form, with `export_click=1`), and the Due Payment Report from
+  `POST /custom_reports/get_data_query/1/65`. **The date range goes in the
+  request** — the page's own date fields do not reach the report, so a report
+  built from the page's Search button covers only the day the page was opened.
+  See `memory/revenue-reconciliation.md`.
 - **Every group must log out of Petpooja.** Closing the browser does not end
   the session: it stays live on Petpooja's side, and the next login is then
   refused — the email field appears but the password field never does. From
@@ -156,6 +179,7 @@ All four connections are live and verified. Re-verify with
 | Variable pay engine | `memory/variable-pay-engine.md` |
 | Maintenance module | `memory/maintenance-module-status.md`, `memory/maintenance-module-framework.md` |
 | Operations asset record | `memory/operations-assets-full-record.md` |
+| Revenue reconciliation (net sales vs the gross order ledger) | `memory/revenue-reconciliation.md` |
 | Open verification gates | `GATES.md` |
 | Last session context | `SESSION_CONTINUE.md` |
 | Migration / handover notes | `MIGRATION_HANDOVER.md`, `MAINTENANCE-REFERENCE.md` |
@@ -163,6 +187,20 @@ All four connections are live and verified. Re-verify with
 Memory index: `memory/MEMORY.md`.
 
 ---
+
+## Agent Skills Integration
+
+Production-grade engineering skills (`addyosmani/agent-skills`) are installed under `.agents/skills/`.
+When working on features, fixes, or refactors, invoke the relevant skill:
+- **Planning & Spec:** `.agents/skills/spec-driven-development/SKILL.md`, `.agents/skills/planning-and-task-breakdown/SKILL.md`
+- **Building & Logic:** `.agents/skills/test-driven-development/SKILL.md`, `.agents/skills/incremental-implementation/SKILL.md`
+- **Security & RLS:** `.agents/skills/security-and-hardening/SKILL.md`
+- **Debugging & Fixing:** `.agents/skills/debugging-and-error-recovery/SKILL.md`
+- **Code Review:** `.agents/skills/code-review-and-quality/SKILL.md`
+- **UI & Aesthetics Refactoring:** `.skills/unslop/SKILL.md` (invoke via `/unslop` to clean up AI-style UI)
+- **Codebase Knowledge Graph:** `.skills/graphify/SKILL.md` (indexed in `graphify-out/graph.json` & connected via MCP)
+
+Always consult the `memory/` folder (viewable as an Obsidian vault) for domain context before editing code.
 
 ## Key Commands
 

@@ -22,10 +22,10 @@
  * the hours Vercel was spending are spent on nothing.
  *
  * **The pull itself is not written here.** It is in `lib/nightlyPull.js`,
- * which the AWS Lambda job and this script both use, so the two cannot
- * drift apart. What is left here is the part that is **only true of a
- * computer**: the record of what this machine has done today, and the noon
- * checkpoint that tells the owner when the morning pull never happened.
+ * which the Vercel route uses as well, so the two cannot drift apart. What is
+ * left here is the part that is **only true of a computer**: the record of
+ * what this machine has done today, and the noon checkpoint that tells the
+ * owner when the morning pull never happened.
  *
  * ## What it does
  *

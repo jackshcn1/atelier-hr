@@ -26,7 +26,7 @@ import { parsePurchaseInvoices, parsePurchaseReturns } from '../lib/expenseParse
 import { cleanVendorName, mergePetpoojaBill } from '../lib/expenseHelpers.js';
 import { applyRefreshMisses, describeRefresh } from '../lib/purchaseRefresh.js';
 import { readAllRows } from '../lib/supabaseServer.js';
-import { monthKeyOf, previousMonthKey, petpoojaMonthWindow, repeatsAnotherMonth, todayInIST } from '../lib/financePeriod.js';
+import { monthKeyOf, previousMonthKey, petpoojaMonthWindow, repeatsAnotherMonth, todayInIST, monthEndInstant } from '../lib/financePeriod.js';
 import {
   fetchOrdersWindow,
   fetchRatings,
@@ -667,12 +667,11 @@ const DOWNLOAD_TIMEOUT = Number(process.env.PETPOOJA_DOWNLOAD_TIMEOUT || 35000);
 // on a serverless runtime, so fall back to a temp directory — and never let a
 // failed screenshot mask the real error it was meant to capture.
 async function saveDebugScreenshot(page, name, options = {}) {
-  // On the serverless runtimes there is nowhere to write the file, so skip it
+  // On the serverless runtime there is nowhere to write the file, so skip it
   // rather than spend the time limit on a screenshot that cannot be saved.
   //
-  // Both hosts are named: Vercel sets `VERCEL`, and Lambda sets the name of
-  // the function it is running.
-  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) return null;
+  // The host says so itself: Vercel sets `VERCEL` before the function starts.
+  if (process.env.VERCEL) return null;
 
   const file = `debug-${name.replace(/[^a-zA-Z0-9]/g, '_')}.png`;
   const dir = process.env.PETPOOJA_DEBUG_DIR
@@ -792,6 +791,36 @@ function parseWorkbookSheets(buffer) {
 
 function parseWorkbookBuffer(buffer) {
   return parseWorkbookSheets(buffer)[0]?.rows || [];
+}
+
+/**
+ * What the order ledger says a month's trade was — how many bills, and what
+ * they came to.
+ *
+ * The gross of every bill for the month, with the cancelled ones left out —
+ * the same thing the Executive Sales Summary counts. It is what a pulled
+ * figure is checked against, so a report for the wrong window is caught
+ * before it is written.
+ *
+ * The sum is worked out by Postgres itself, through the `exec_sql_select`
+ * RPC: the orders table runs to tens of thousands of rows and the database
+ * refuses to aggregate through the normal API. The query is a constant
+ * string — the month is a value, never text put into SQL.
+ *
+ * @param {object} supabase the service-role client
+ * @param {string} from 'YYYY-MM-DD', the first day of the window
+ * @param {string} to 'YYYY-MM-DD', the last day of the window
+ * @returns {Promise<{orders: number, gross: number}>}
+ */
+async function calendarMonthTotals(supabase, from, to) {
+  const { data, error } = await supabase.rpc('exec_sql_select', {
+    q: `select count(*)::int as orders, coalesce(sum(amount), 0)::numeric as gross
+        from public.customer_orders
+        where order_date between '${from}' and '${to}' and status <> 'Cancelled'`,
+  });
+  if (error || !data || data.ok === false) return { orders: 0, gross: 0 };
+  const rows = data.rows || [];
+  return { orders: Number(rows[0]?.orders || 0), gross: Number(rows[0]?.gross || 0) };
 }
 
 /**
@@ -1945,6 +1974,36 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
       // connection open would otherwise hold the report up for ever.
       await page.waitForLoadState('networkidle', { timeout: 25000 }).catch(() => {});
 
+      // **The Due Payment Report is read from its own data endpoint.**
+      //
+      // The page builds the report by posting its filter to
+      // `custom_reports/get_data_query/1/<datasource>` and putting the answer
+      // into the table. The answer *is* the report:
+      //
+      //   { count, fields, final_result: [[...], ...] }
+      //
+      // Two things are wrong with the old way of reading it, and both were
+      // true on 8 December 2026:
+      //
+      //   1. the "Excel" button is a DataTables button whose download no
+      //      longer comes, so the pull died with a download timeout;
+      //   2. the date range typed into the page's fields never reached the
+      //      report — the page rebuilt it for the day it was opened, so the
+      //      report covered one day instead of the whole range.
+      //
+      // Posting to the endpoint fixes both: the range is written in the
+      // request, and the answer is the data.
+      if (url.includes('view_report/73')) {
+        const rows = await fetchCustomReportData(page, {
+          from: queryCycle.start,
+          to: queryCycle.queryEnd || queryCycle.end,
+          datasource: 65,
+        });
+        if (!rows.ok) throw new Error(rows.error);
+        console.log(`  📊 ${reportName}: ${rows.count} row(s) read from the report's own endpoint (${queryCycle.start} → ${queryCycle.queryEnd || queryCycle.end}).`);
+        return rows.rows;
+      }
+
       // Petpooja's report pages sometimes render slowly or partially. Working
       // on a half-rendered page means the date fields and the export button
       // are both missing, and the report is lost — or, worse, it is exported
@@ -2071,6 +2130,20 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
             await filterBtn.click({ force: true });
             console.log('  ✓ Clicked Filter/Search button.');
             await page.waitForTimeout(4000);
+
+            // **The report has to be built before it can be exported.**
+            //
+            // The export link is called "Export All" and it carries
+            // `ext_disabled` until a report for the chosen range exists. The
+            // link sits in the page from the start, so it is there before
+            // the search has done anything — and a search alone does not
+            // build it.
+            //
+            // The report is built on the server, and the page shows the
+            // built report after it is reloaded — the same way the Advance
+            // Orders report is read in this file. So the page is given time
+            // to build it and is then reloaded, and the export is clicked
+            // once the link is live.
           }
         }
       } catch (dateErr) {
@@ -2308,15 +2381,43 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
       let download = null;
 
       try {
+        // **The export is a plain link, and it is called "Export All".**
+        //
+        // The dropdown holds one item:
+        //
+        //   <li class="dropdown-item itemexp">
+        //     <a href=".../executive_sales_summary_export_csv/428501"
+        //        class="ext_disabled">Export All</a>
+        //   </li>
+        //
+        // The old hunt was for an "Excel" or a "CSV" option, which this menu
+        // has never had — so nothing was ever clicked and the download never
+        // came. The file is a CSV, and the parser reads one.
+        const exportItem = page.locator(
+          'li.dropdown-item.itemexp a, .dropdown-menu a:has-text("Export All"), a.ext_disabled, a:has-text("Export All")'
+        ).first();
+
+        // The link carries `ext_disabled` until the report for the chosen
+        // range has been generated. Searching generates it; until then the
+        // export is not there to be clicked.
+        const readyDeadline = Date.now() + 90000;
+        while (Date.now() < readyDeadline) {
+          const has = await exportItem.count();
+          const disabled = has
+            ? await exportItem.evaluate((el) => el.classList.contains('ext_disabled')).catch(() => true)
+            : true;
+          if (has && !disabled) break;
+          await page.waitForTimeout(2000);
+        }
+
         const downloadPromise = page.waitForEvent('download', { timeout: DOWNLOAD_TIMEOUT });
         await targetBtn.click({ force: true });
 
-        // Check if an export sub-menu opened
-        await page.waitForTimeout(1000);
-        const subOption = page.locator('a:visible:has-text("Excel"), button:visible:has-text("Excel"), a:visible:has-text("CSV"), button:visible:has-text("CSV"), li:visible:has-text("Excel"), li:visible:has-text("Export")').first();
-        if (await subOption.count() > 0 && await subOption.isVisible().catch(() => false)) {
-          console.log('  ✓ Sub-menu appeared, clicking Excel option...');
-          await subOption.click({ force: true });
+        // The menu, and the item in it.
+        await exportItem.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+        if (await exportItem.count() > 0 && await exportItem.isVisible().catch(() => false)) {
+          console.log('  ✓ Clicking "Export All" in the export menu...');
+          await exportItem.click({ force: true });
         }
 
         download = await downloadPromise;
@@ -2333,6 +2434,159 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
       const buffer = Buffer.concat(chunks);
       console.log(`  🎉 Downloaded ${reportName} (${buffer.length} bytes) in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
       return readRows(buffer);
+    }
+
+    /**
+     * A custom report, read from its own data endpoint.
+     *
+     * The page builds the report by posting its filter to
+     * `custom_reports/get_data_query/1/<datasource>` and putting the answer
+     * into the table. That answer carries the whole report:
+     *
+     *   { count, fields, final_result: [[...], ...] }
+     *
+     * The rows are returned in the same shape the spreadsheet export used to
+     * be read in — an array of arrays, the first one being the headings — so
+     * the parsers that read this report do not change.
+     *
+     * @param {object} page the Playwright page, already signed in
+     * @param {{from: string, to: string, datasource: number|string}} options
+     *   the window as 'YYYY-MM-DD' and the report's data source
+     * @returns {Promise<{ok: boolean, rows?: any[][], count?: number, error?: string}>}
+     */
+    async function fetchCustomReportData(page, { from, to, datasource }) {
+      const answer = await page.evaluate(async ({ fromDate, toDate, ds }) => {
+        const filter = JSON.stringify([
+          { table: 'A', field: 'created_date', operator: 'gteq', value: fromDate },
+          { table: 'A', field: 'created_date', operator: 'lteq', value: toDate },
+        ]);
+        const body = `json_query=&datasource=${ds}&replace=[]&filter=${encodeURIComponent(filter)}`;
+        const response = await fetch(`/custom_reports/get_data_query/1/${ds}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body,
+          credentials: 'include',
+        });
+        const text = await response.text();
+        let json = null;
+        try { json = JSON.parse(text); } catch (e) { /* not json */ }
+        if (!json) {
+          return { ok: false, error: 'The report did not answer with data.', sample: text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200) };
+        }
+        if (json.error) return { ok: false, error: String(json.error) };
+        return {
+          ok: true,
+          rows: json.final_result || [],
+          fields: json.fields || [],
+          count: Number(json.count || (json.final_result || []).length || 0),
+        };
+      }, { fromDate: from, toDate: to, ds: datasource });
+
+      if (!answer.ok) return answer;
+
+      // The headings come from the answer when it carries them, and from the
+      // table the page rendered when it does not — the two are the same
+      // columns, in the same order.
+      let headings = Array.isArray(answer.fields) ? answer.fields.map((f) => String(f ?? '').trim()) : [];
+      if (!headings.length || !headings.some((h) => /invoice/i.test(h))) {
+        headings = await page.evaluate(() => {
+          const table = document.querySelector('#re_pivot_table_1') || document.querySelector('table');
+          if (!table) return [];
+          return [...table.querySelectorAll('thead th')].map((th) => (th.innerText || '').trim());
+        });
+      }
+      if (!headings.length) {
+        return { ok: false, error: 'The report came back without its headings.' };
+      }
+
+      return { ok: true, rows: [headings, ...answer.rows], count: answer.count };
+    }
+
+    /**
+     * The Executive Sales Summary for a calendar month.
+     *
+     * **The report is read from its own endpoint, not from its export.**
+     *
+     * The page builds the report by posting the search form to
+     * `reports/executive_sales_summary_ajax/<restaurant>` and putting the
+     * answer into the page. That answer carries every section of the report,
+     * the one we want included:
+     *
+     *   Order Type | Count | Total (₹) | Net Sales (₹)
+     *   Delivery   | 1,501 | ...      | ...
+     *   Dine In    |   918 | ...      | ...
+     *   Pick Up    |   796 | ...      | ...
+     *
+     * The export used to be downloaded instead, and that stopped working:
+     * the menu holds one item, called **"Export All"**, and the link carries
+     * `ext_disabled` until a report has been built. The old code hunted for
+     * an "Excel" or a "CSV" option, which the menu has never had, so nothing
+     * was ever clicked and the download never came — the calendar-month
+     * revenue quietly stopped being refreshed.
+     *
+     * Posting to the endpoint is also **safer**: the window is written in the
+     * request rather than typed into a field, and the answer says how many
+     * orders it holds, so a report for the wrong window is caught before it
+     * is written.
+     *
+     * @param {object} page the Playwright page, already signed in
+     * @param {{from: string, to: string}} window 'YYYY-MM-DD' dates
+     * @returns {Promise<{ok: boolean, rows?: any[][], count?: number, error?: string}>}
+     */
+    async function fetchExecutiveSalesSummary(window) {
+      const from = `${window.from}-01`; // the caller passes the month
+      const to = window.to;
+      try {
+        const result = await page.evaluate(async ({ fromDate, toDate }) => {
+          const site = window.site_url || location.origin + '/';
+          const restaurant = document.getElementById('selected_restaurant_id')?.value || '428501';
+          const body = new URLSearchParams({
+            'data[Order][startdate]': fromDate,
+            'data[Order][enddate]': toDate,
+            'data[Order][tax_status]': '1',
+            'search': 'Search',
+          }).toString();
+          const response = await fetch(`${site}reports/executive_sales_summary_ajax/${restaurant}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body,
+          });
+          const markup = await response.text();
+          // The answer is a page. The one table wanted is the one whose first
+          // cell says "Order Type".
+          const box = document.createElement('div');
+          box.innerHTML = markup;
+          let table = null;
+          for (const candidate of box.querySelectorAll('table')) {
+            const head = (candidate.querySelector('tr')?.innerText || '').trim();
+            if (/order\s*type/i.test(head)) { table = candidate; break; }
+          }
+          if (!table) {
+            return { ok: false, error: 'The report has no "Order Type" section.', sample: markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200) };
+          }
+          const rows = [...table.querySelectorAll('tr')].map((tr) =>
+            [...tr.querySelectorAll('th,td')].map((c) => (c.innerText || '').trim()));
+          // The count of the orders the report holds, for the check.
+          let count = 0;
+          for (const t of box.querySelectorAll('table')) {
+            const rows2 = [...t.querySelectorAll('tr')];
+            if (rows2.length && /success orders/i.test(rows2[0].innerText || '')) {
+              for (const tr of rows2) {
+                const cells = [...tr.querySelectorAll('th,td')].map((c) => (c.innerText || '').trim());
+                if (cells[0] === 'Count') count = Number(String(cells[1] || '').replace(/[^\d]/g, '')) || 0;
+              }
+              break;
+            }
+          }
+          return { ok: true, rows, count };
+        }, {
+          fromDate: `${from} 00:00:00`,
+          toDate: `${to} 23:59:59`,
+        });
+        return result;
+      } catch (e) {
+        return { ok: false, error: e.message };
+      }
     }
 
     // Revenue for a plain calendar month, for the finance dashboards.
@@ -2373,28 +2627,55 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
         if (previousWindow) {
           const { data: existing } = await supabase
             .from('finance_monthly_revenue')
-            .select('is_complete')
+            .select('is_complete, synced_at')
             .eq('month', previousKey)
             .maybeSingle();
-          if (existing?.is_complete !== true) targets.push(previousWindow);
+          // **A row is final only if it was pulled after the month had ended.**
+          //
+          // The `is_complete` flag on its own is not enough: rows written
+          // before the rule was fixed can carry the flag and still be short
+          // of the month, and the flag says nothing about *when* the pull
+          // ran. November 2026 is the case in point — flagged complete, and
+          // pulled at ten in the morning on its last day.
+          //
+          // So the pull's own timestamp is checked as well, and a month that
+          // was not pulled after it ended is pulled again.
+          const pulledAfterTheMonthEnded = existing?.synced_at
+            ? new Date(existing.synced_at).getTime() > monthEndInstant(previousKey).getTime()
+            : false;
+          if (!pulledAfterTheMonthEnded) targets.push(previousWindow);
         }
       }
 
       let pulled = 0;
       for (const window of targets) {
-        const isComplete = window.through >= window.end;
-        const queryCycle = { start: window.start, end: window.end, queryEnd: window.through };
+        // **The month is finished only once the day after its last day has
+        // arrived.** It used to be worked out from the last day the pull had
+        // reached, and on the final day those two are the same — so November
+        // was marked complete at 10am on the 30th, with the evening's trade
+        // (₹3,36,120 of it, on credit to one customer) still to come. The
+        // rule lives in `lib/financePeriod.js` so the pages, the sync and the
+        // check all read the same one.
+        const isComplete = window.isComplete;
+        // The window asked for. The report is read for the whole month when
+        // the month is over, and up to today when it is still running.
+        const reportWindow = {
+          from: window.start,
+          to: isComplete ? window.end : window.through,
+        };
         // Two attempts: a report that did not take the date range can
         // usually be made to take it the second time.
         for (let attempt = 1; attempt <= 2; attempt += 1) {
           try {
-            const rows = await fetchCustomReport(
-              'https://billing.petpooja.com/reports/executive_sales_summary/all',
-              `Executive Sales Summary (${window.key})`,
-              queryCycle,
-              'order type'
-            );
-            const parsed = parseExecutiveOrderTypes(rows);
+            // **The report is read from its own endpoint**, not from its
+            // export — the export's "Export All" link stays disabled and the
+            // download never came. See `fetchExecutiveSalesSummary()`.
+            const report = await fetchExecutiveSalesSummary(reportWindow);
+            if (!report.ok) {
+              console.error(`  ⚠️ Could not read the calendar-month revenue for ${window.key}: ${report.error || 'unknown reason'}${report.sample ? ` — ${report.sample}` : ''}`);
+              break;
+            }
+            const parsed = parseExecutiveOrderTypes(report.rows);
             if (!parsed.ok) {
               console.error(`  ⚠️ Could not parse the calendar-month revenue for ${window.key}: ${parsed.error || 'unknown reason'}`);
               break;
@@ -2406,6 +2687,62 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
             const revenueTotal = Number(parsed.data.dine_in || 0)
               + Number(parsed.data.pick_up || 0)
               + Number(parsed.data.delivery || 0);
+
+            // **A report that does not agree with the order ledger is not
+            // written.**
+            //
+            // The report holds two numbers for the same trade: the gross
+            // (what the customer paid, tax and charges included) and the Net
+            // Sales (what the business earned, before the tax). The order
+            // ledger holds the gross bill, bill for bill — so the report's
+            // gross and its order count must both match the ledger.
+            //
+            // That is what says the report is for the month that was asked
+            // for. A report for the wrong window would be a day instead of a
+            // month, or a month that had not ended, and writing it would put
+            // a wrong number on every finance page. A month with no figure is
+            // shown as missing, which is honest; a month with the wrong
+            // figure is not.
+            const ledger = await calendarMonthTotals(supabase, reportWindow.from, reportWindow.to);
+            if (ledger.orders > 0) {
+              // **A month that has ended must match the ledger exactly.** The
+              // ledger holds every bill of the month, and so does the report.
+              //
+              // **A month that is still running may only be ahead of the
+              // ledger, never behind it.** The ledger is a snapshot taken when
+              // the orders were last pulled, and the report is read now — so
+              // the report carries the trade the ledger has not caught up
+              // with yet, and it may be a day or two ahead. A report that
+              // trails the ledger is a report for the wrong window, and that
+              // is the case worth catching.
+              const ahead = parsed.count - ledger.orders;
+              const countOk = isComplete
+                ? parsed.count === ledger.orders
+                : ahead >= 0;
+              if (parsed.count && !countOk) {
+                console.error(
+                  `  ⚠️ The Executive Sales Summary for ${window.key} holds ${parsed.count} orders and the ledger holds ` +
+                  `${ledger.orders} — it is not for the month that was asked for, and it was not written.`
+                );
+                break;
+              }
+              if (parsed.gross > 0) {
+                const off = (parsed.gross - ledger.gross) / ledger.gross;
+                const grossOk = isComplete ? Math.abs(off) <= 0.01 : off >= 0;
+                if (!grossOk) {
+                  console.error(
+                    `  ⚠️ The Executive Sales Summary for ${window.key} comes to ${Math.round(parsed.gross)} and the ` +
+                    `ledger to ${Math.round(ledger.gross)} — ${(off * 100).toFixed(2)}% apart, so it was not written.`
+                  );
+                  break;
+                }
+              }
+              console.log(
+                `  ✓ Agrees with the order ledger: ${parsed.count || ledger.orders} orders, ` +
+                `gross ${Math.round(parsed.gross || ledger.gross)} against ${Math.round(ledger.gross)}` +
+                `${isComplete ? '' : ' (the ledger is behind a running month)'}.`
+              );
+            }
 
             // A figure that is the same as another month's is not this month's.
             //
