@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import { chromium } from 'playwright';
 
 import { can, MODULES, PERMISSIONS, PRESETS, DEFAULT_BLANKET, mergeAccess } from '../lib/permissions.js';
+import { watchForStaleScripts } from './browser-helpers.mjs';
 
 const env = Object.fromEntries(
   fs.readFileSync('.env.local', 'utf8')
@@ -60,6 +61,8 @@ const service = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
 let passed = 0;
+// Set when the browser is opened. Before that there is nothing to watch.
+let staleScripts = () => '';
 async function check(name, fn) {
   try {
     const ok = await fn();
@@ -69,6 +72,9 @@ async function check(name, fn) {
   } catch (error) {
     console.error(`  ✗ ${name}`);
     console.error(`    ${error.message}`);
+    // **A page that never woke up is the server's fault, not the page's.**
+    const note = staleScripts();
+    if (note) console.error(`    (${note})`);
     process.exitCode = 1;
   }
 }
@@ -320,6 +326,7 @@ try {
     value: raw, domain: host, path: '/', httpOnly: false, sameSite: 'Lax',
   }]);
   const page = await ctx.newPage();
+  staleScripts = watchForStaleScripts(page);
 
   await check('the settings are read through the route', async () => {
     const res = await fetch(`${APP}/api/quote-settings`, { headers: authHeaders });

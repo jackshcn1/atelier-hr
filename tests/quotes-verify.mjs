@@ -49,6 +49,7 @@ import {
   splitTax,
 } from '../lib/quotes.js';
 import { todayInIST } from '../lib/financePeriod.js';
+import { watchForStaleScripts } from './browser-helpers.mjs';
 
 const env = Object.fromEntries(
   fs.readFileSync('.env.local', 'utf8')
@@ -81,6 +82,8 @@ const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: 
 const MARKER = 'ZZ Quote test rig';
 
 let passed = 0;
+// Set when the browser is opened. Before that there is nothing to watch.
+let staleScripts = () => '';
 async function check(name, fn) {
   try {
     const ok = await fn();
@@ -90,6 +93,9 @@ async function check(name, fn) {
   } catch (error) {
     console.error(`  ✗ ${name}`);
     console.error(`    ${error.message}`);
+    // **A page that never woke up is the server's fault, not the page's.**
+    const note = staleScripts();
+    if (note) console.error(`    (${note})`);
     process.exitCode = 1;
   }
 }
@@ -1057,6 +1063,7 @@ try {
     }]);
     const page = await ctx.newPage();
     page.on('pageerror', e => console.log('  PAGE ERROR:', e.message));
+    staleScripts = watchForStaleScripts(page);
 
     await check('the quote page shows the quote as it will be printed', async () => {
       await page.goto(`${APP}/quotes/${testQuoteId}`, { waitUntil: 'networkidle' });
