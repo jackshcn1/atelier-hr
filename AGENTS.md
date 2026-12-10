@@ -146,6 +146,24 @@ All four connections are live and verified. Re-verify with
   request** — the page's own date fields do not reach the report, so a report
   built from the page's Search button covers only the day the page was opened.
   See `memory/revenue-reconciliation.md`.
+- **A `page.evaluate` body may only use the page's own globals and its own
+  arguments.** The body is serialised and run in the page, so it cannot see the
+  scope it was written in — and the bundler renames that scope's names, so a
+  body that mentions one fails on Vercel with *"ReferenceError: e is not
+  defined"* while passing on the laptop. Use `globalThis`, not an enclosing
+  `window`.
+- **The Due Payment endpoint's `fields` is an object, and its last two columns
+  are mislabelled.** `fields` is keyed by the column's position
+  (`{"0": "Invoice No.", ...}`), not a list — read it with `Object.values`. And
+  the last two columns are "Remaining Amount" and "Final Amount" where the
+  page calls them "Received Amount" and "Remaining Amount": read as they stand
+  the report computes **₹0 owed**. See `memory/finance-calendar-month.md`.
+- **The orders page's own record count cannot be believed.** It read 78 for a
+  window holding 779 orders and 0 for a window holding 896. Count the **file**,
+  and treat an export that comes back as anything other than a spreadsheet as a
+  fault — a window with no orders still comes back as a spreadsheet. The form
+  is read with jQuery's `serializeArray`: an empty multi-select is read by
+  Petpooja as *"orders of no type at all"*. See `memory/customer-section.md`.
 - **Every group must log out of Petpooja.** Closing the browser does not end
   the session: it stays live on Petpooja's side, and the next login is then
   refused — the email field appears but the password field never does. From

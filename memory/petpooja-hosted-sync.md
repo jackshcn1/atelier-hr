@@ -589,6 +589,51 @@ tolerate the missing key instead. **Never add the service-role key to the
 generic Preview environment.** It is set for Production and Development only,
 plus one branch-scoped preview.
 
+## Three groups failed on 10 December 2026 — and one cause was the bundler
+
+The 9 December scheduled run failed on groups **5, 6 and 11**, and nothing had
+changed in those three — they had passed the night before. Each had its own
+cause, and all three were found by reading the function's own console
+(`vercel logs --since 25m`), not by guessing.
+
+**Group 6 — `page.evaluate: ReferenceError: e is not defined`.** The read of the
+Executive Sales Summary passed a variable named `window` into the browser:
+`fetchExecutiveSalesSummary(window)`. A function handed to `page.evaluate` is
+**serialised** and run in the page, so it cannot see the scope it was written
+in — and the bundler renames that scope's names (`window` became `e`), so the
+serialised body asked for a name that does not exist. **It works unbundled
+(the laptop) and fails bundled (Vercel).** The rule: a `page.evaluate` body
+may use the page's own globals and its own arguments, and nothing else —
+`globalThis` instead of an enclosing `window`.
+
+**Group 5 — "The report came back without its headings."** Two separate
+faults. The report's data endpoint answers `fields` as an **object** keyed by
+the column's position (`{"0": "Invoice No.", ...}`), and it was read as a list,
+so the headings were dropped; and the page's own table is never built, because
+the report is read from the endpoint rather than run in the page, so there was
+nothing to fall back on. And the endpoint's last two columns are **mislabelled**
+("Remaining Amount" and "Final Amount" for what the page calls "Received
+Amount" and "Remaining Amount"), which computes **₹0 owed** and writes that
+into the books. See [[finance-calendar-month]].
+
+**Group 11 — "The orders export had no order rows."** The export came back
+without orders, and the page's own record count — which had been taken for the
+truth — read 0, so the pull called it a month with no orders in it and wrote
+nothing. The count is not to be believed: it read **78** for a window holding
+779 orders and **0** for a window holding 896. See [[customer-section]].
+
+**The lesson that covers all three:** the pull runs on two hosts — the laptop,
+unbundled and unbright, and Vercel, bundled and slow — and a thing that passes
+on one can fail on the other. **Prove the fix on the host it has to run on.**
+The three fixes were each proved locally first and then on the hosted run, and
+the one that passed locally (group 11's field set) failed locally too once the
+field set was changed — which is the only reason it was caught.
+
+**How to apply:** when a hosted group fails, read the function's own console
+before changing anything; a `page.evaluate` body that mentions a name from the
+scope around it is a bug that only shows up bundled; and a count a page shows
+is a hint, never the truth.
+
 ## Useful limits (measured, not guessed)
 
 - Vercel Hobby: `maxDuration: 300` honoured; 75 s and 240 s functions both pass.

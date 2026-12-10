@@ -82,8 +82,8 @@ orders. The rest are dropped without a word, and the file looks complete.
 
 So the pull is **a calendar month at a time** (`monthChunks`), and a month
 that somehow exceeds the cap is split in half and taken again
-(`splitRange`). A chunk is only trusted when Petpooja's own record count
-(`#total_records`) is at or under the cap.
+(`splitRange`). **The file's own count** is what says the window is bigger
+than one file: a file that is exactly full is split and taken again.
 
 A month is comfortably under it: the busiest month on record is 3,343
 orders (July 2026).
@@ -173,13 +173,27 @@ never starts and the download never arrives. That is why the first attempt at
 this timed out after four minutes. The dialog is answered with yes for the
 duration of the click (`lib/customerSync.js`, `fetchOrdersExport`).
 
-### 4. The count has to be checked
+### 4. The page's own count cannot be believed
 
-The number of orders parsed out of the file must equal the number of records
-Petpooja said its search found (`#total_records`). That is the only thing
-that says whether a pull was complete, and a pull that is quietly a hundred
-orders short looks exactly like a window with fewer orders in it. A chunk
-that does not match is **failed**, not written.
+Petpooja's record count (`#total_records`) is the leftover of the last search
+the page ran, and it is empty more often than not. Measured on 9–10 December
+2026: it read **78** for a window holding 779 orders, and **0** for a window
+holding 896. It was once the thing that said whether a pull was complete, and
+it was wrong.
+
+So it is **not read any more**, and the rule is turned the other way round:
+
+- A window with no orders in it still comes back as a **spreadsheet** — the
+  headings and no orders under them (measured: a January 2026 window answers
+  with a valid 3,985-byte file). So an export that comes back as anything
+  other than a spreadsheet is a **fault**, not a quiet month.
+- The **file's own count** is what there is, and a file that is exactly full
+  (10,000 orders) is the window being split and taken again.
+
+What the pull is checked against instead is the Executive Sales Summary: the
+report's own order count and its gross must both agree with the ledger for a
+month that has ended, and a running month may only be ahead of the ledger,
+never behind it. See `memory/revenue-reconciliation.md`.
 
 ## The reviews endpoint has no stable order
 
@@ -196,8 +210,9 @@ answer says so. A pull of 420 rows produced only 311 distinct reviews.
 **The window has to be small, and the pull has to be checked.** The page's own
 count endpoint — `online_review_rating_count/428501` — says how many reviews a
 window holds (`total_reviews`, plus a breakdown of one to five stars). That is
-the only thing that says whether a pull was complete, exactly as
-`#total_records` is for the orders.
+the only thing that says whether a pull was complete, **the way the reviews
+count is and the orders count is not** — the orders page's own count cannot be
+believed (see trap 4 above).
 
 ### How big a window can one walk be? Measured, 21 Nov 2026
 

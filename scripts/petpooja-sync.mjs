@@ -2484,19 +2484,80 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
 
       if (!answer.ok) return answer;
 
-      // The headings come from the answer when it carries them, and from the
-      // table the page rendered when it does not — the two are the same
-      // columns, in the same order.
-      let headings = Array.isArray(answer.fields) ? answer.fields.map((f) => String(f ?? '').trim()) : [];
-      if (!headings.length || !headings.some((h) => /invoice/i.test(h))) {
-        headings = await page.evaluate(() => {
-          const table = document.querySelector('#re_pivot_table_1') || document.querySelector('table');
-          if (!table) return [];
-          return [...table.querySelectorAll('thead th')].map((th) => (th.innerText || '').trim());
-        });
+      // **The headings come from the answer, and the answer carries them in a
+      // shape that is easy to read wrong.**
+      //
+      // `fields` is an **object** keyed by the column's position — `{"0":
+      // "Invoice No.", "1": "Date", ...}` — and not a list. Treating it as a
+      // list is what made the pull die with *"The report came back without its
+      // headings"*: the array check failed, so the headings were dropped, and
+      // the page's own table was not there to fall back on because the report
+      // is never built in the page — it is read from the endpoint.
+      //
+      // `Object.values` reads both shapes, and the position keys come back in
+      // their own order, so the columns keep the order the rows are in.
+      let headings = Object.values(answer.fields || {}).map((f) => String(f ?? '').trim());
+
+      // **The Due Payment report's endpoint mislabels its last two columns.**
+      //
+      // The page's own table calls them "Received Amount" and "Remaining
+      // Amount". The endpoint calls the same two values "Remaining Amount"
+      // and "Final Amount" — the labels are one step out of place, while the
+      // values are where they belong: on a fresh invoice the second-to-last
+      // column holds 0.00 (nothing received yet) and the last column holds
+      // the invoice's full value (still owed).
+      //
+      // Taken as they stand, the report computes **₹0 owed** and writes that
+      // into the books — a quiet month, with real money behind it. The names
+      // are put back to the page's before anything is read.
+      if (headings.length >= 2 && /final\s*amount/i.test(headings[headings.length - 1])) {
+        headings[headings.length - 2] = 'Received Amount';
+        headings[headings.length - 1] = 'Remaining Amount';
+      }
+
+      // The page's own table is the other place the headings live. It is only
+      // looked for when the answer did not carry them, and it is given a
+      // short while to appear — the page builds the table when the report is
+      // run, and this pull reads the report without running it.
+      if (!headings.length) {
+        const deadline = Date.now() + 15000;
+        while (!headings.length && Date.now() < deadline) {
+          headings = await page.evaluate(() => {
+            const table = document.querySelector('#re_pivot_table_1') || document.querySelector('table');
+            if (!table) return [];
+            return [...table.querySelectorAll('thead th')].map((th) => (th.innerText || '').trim());
+          });
+          if (!headings.length) await page.waitForTimeout(2000);
+        }
       }
       if (!headings.length) {
         return { ok: false, error: 'The report came back without its headings.' };
+      }
+
+      // **A report that holds invoices but says nothing is owed is refused.**
+      //
+      // The Due Payment report only holds the invoices that are still open,
+      // so money in the report and nothing outstanding means the columns do
+      // not line up — the wrong column read, or a report for a different
+      // thing entirely. Written as it is, that is ₹0 owed on the books, and
+      // a book of zeros looks like a quiet month rather than a fault.
+      if (answer.rows.length) {
+        const totalIdx = headings.findIndex((h) => /^total$/i.test(h));
+        const remainingIdx = headings.findIndex((h) => /remaining/i.test(h));
+        if (totalIdx > -1 && remainingIdx > -1) {
+          const sum = (idx) => answer.rows.reduce((s, r) => {
+            const value = Number(String(r[idx] ?? '').replace(/[^\d.-]/g, ''));
+            return s + (Number.isFinite(value) ? value : 0);
+          }, 0);
+          const total = sum(totalIdx);
+          const outstanding = sum(remainingIdx);
+          if (total > 0 && outstanding === 0) {
+            return {
+              ok: false,
+              error: `The report holds ${answer.rows.length} invoice(s) worth ₹${total} but nothing is owed — its columns do not line up, so the figure was not written.`,
+            };
+          }
+        }
       }
 
       return { ok: true, rows: [headings, ...answer.rows], count: answer.count };
@@ -2533,12 +2594,20 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
      * @param {{from: string, to: string}} window 'YYYY-MM-DD' dates
      * @returns {Promise<{ok: boolean, rows?: any[][], count?: number, error?: string}>}
      */
-    async function fetchExecutiveSalesSummary(window) {
-      const from = `${window.from}-01`; // the caller passes the month
-      const to = window.to;
+    async function fetchExecutiveSalesSummary(range) {
+      const from = `${range.from}-01`; // the caller passes the month
+      const to = range.to;
       try {
         const result = await page.evaluate(async ({ fromDate, toDate }) => {
-          const site = window.site_url || location.origin + '/';
+          // **The page's own globals only.**
+          //
+          // A function handed to `page.evaluate` is serialised and run in the
+          // browser: it cannot see anything from the function it was written
+          // in. A name from the enclosing scope is therefore not the enclosing
+          // scope's name in the browser — and on the server the bundler
+          // renames it, so the whole read failed with "e is not defined".
+          // `globalThis` is the page's own window and is always right.
+          const site = globalThis.site_url || location.origin + '/';
           const restaurant = document.getElementById('selected_restaurant_id')?.value || '428501';
           const body = new URLSearchParams({
             'data[Order][startdate]': fromDate,

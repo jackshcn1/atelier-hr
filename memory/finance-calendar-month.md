@@ -313,6 +313,23 @@ sources, both pulled read-only:
   Amount" is what is still owed — so the report answers the question directly
   rather than by inference. The report's first row is a **Total** row
   (`Total | Received | Remaining`).
+
+  **The report's data endpoint mislabels its last two columns** (measured
+  10 Dec 2026). It answers `POST /custom_reports/get_data_query/1/65` with
+  `fields` naming them **"Remaining Amount"** and **"Final Amount"** — one step
+  out of place, while the values are where they belong: on a fresh invoice the
+  second-to-last column holds `0.00` (nothing received yet) and the last holds
+  the invoice's full value (still owed). Read as they stand, the report
+  computes **₹0 owed** and writes that into the books — a quiet month with
+  real money behind it. The names are put back to the page's before anything
+  is read, and a report that holds invoices but says nothing is owed is
+  **refused** rather than written (`scripts/petpooja-sync.mjs`,
+  `fetchCustomReportData`).
+
+  The endpoint's `fields` is also an **object** keyed by the column's
+  position (`{"0": "Invoice No.", "1": "Date", ...}`), not a list — read as a
+  list it comes back empty, and the pull dies with *"the report came back
+  without its headings"*.
 - **The All Orders export** carries the sale's **Status** (`Printed`,
   `Cancelled`) and one row per payment, with its method (`Due Payment`,
   `Unpaid`, `Cash`, `Card`, `UPI`…) and amount. **"Cancelled" is the answer
