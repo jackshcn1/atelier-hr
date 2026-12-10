@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 
 // The petty cash float.
@@ -39,6 +39,7 @@ export default function PettyCashPage() {
   const [loading, setLoading] = useState(true);
   const [kind, setKind] = useState('expense');
   const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
@@ -48,6 +49,11 @@ export default function PettyCashPage() {
   const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHODS[0]);
   const [source, setSource] = useState(CASH_SOURCES[0]);
   const [reference, setReference] = useState('');
+
+  // The receipt — the bill, or the slip for a cash top-up.
+  const [file, setFile] = useState(null);
+  // So the file box can be emptied after an entry is saved.
+  const fileBox = useRef(null);
 
   useEffect(() => {
     fetchLedger();
@@ -85,46 +91,51 @@ export default function PettyCashPage() {
       return;
     }
 
-    const body = kind === 'deposit'
-      ? {
-          type: 'deposit',
-          amount: value,
-          date,
-          description: description.trim() || 'Cash loaded into petty cash',
-          payment_method: source,
-        }
-      : {
-          type: 'expense',
-          amount: value,
-          date,
-          description: description.trim() || null,
-          vendor_name: vendorName.trim(),
-          category,
-          payment_method: paymentMethod,
-          reference: reference.trim() || null,
-        };
+    // The details and the receipt go up **together**, so the receipt can be
+    // named after the voucher number the entry is about to carry.
+    const body = new FormData();
+    body.append('type', kind);
+    body.append('amount', String(value));
+    body.append('date', date);
+    if (kind === 'deposit') {
+      body.append('description', description.trim() || 'Cash loaded into petty cash');
+      body.append('payment_method', source);
+    } else {
+      body.append('description', description.trim());
+      body.append('vendor_name', vendorName.trim());
+      body.append('category', category);
+      body.append('payment_method', paymentMethod);
+      body.append('reference', reference.trim());
+    }
+    if (file) body.append('file', file);
 
     try {
-      const res = await fetch('/api/finance/petty-cash', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
+      setBusy(true);
+      const res = await fetch('/api/finance/petty-cash', { method: 'POST', body });
       const json = await res.json();
 
       if (!json.success) {
-        setMessage(`Could not save: ${json.error}`);
+        setMessage(json.error || 'Could not save the entry.');
         return;
       }
 
+      const voucher = json.data?.voucher_no;
       setAmount('');
       setDescription('');
       setVendorName('');
       setReference('');
-      setMessage(kind === 'deposit' ? 'Cash loaded into petty cash.' : 'Expense recorded — it comes off the float.');
+      setFile(null);
+      if (fileBox.current) fileBox.current.value = '';
+      setMessage(
+        (kind === 'deposit'
+          ? 'Cash loaded into petty cash.'
+          : 'Expense recorded — it comes off the float.') + (voucher ? ` Voucher ${voucher}.` : '')
+      );
       fetchLedger();
     } catch (error) {
       setMessage('Could not save the entry.');
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -144,7 +155,7 @@ export default function PettyCashPage() {
         <body>
           <h2>ATELIER - PETTY CASH CHELLAN</h2>
           <div class="row"><span>Date:</span> <span>${item.date}</span></div>
-          <div class="row"><span>Voucher ID:</span> <span>${item.id.slice(0, 8)}</span></div>
+          <div class="row"><span>Voucher No:</span> <span>${item.voucher_no || '—'}</span></div>
           <div class="row"><span>Paid To:</span> <span>${item.vendor_name || 'N/A'}</span></div>
           <div class="row"><span>Amount:</span> <span>₹${item.amount}</span></div>
           <div class="row"><span>Mode:</span> <span>${item.payment_method || 'N/A'}</span></div>
@@ -176,6 +187,11 @@ export default function PettyCashPage() {
           <p className="page-purpose text-[#6b635c] text-base lg:text-lg mt-3">
             The cash float. A cash entry loads money into it; an expense takes money out of it.
             The balance is what is actually in the drawer.
+          </p>
+          <p className="text-sm text-[#6b635c] mt-2">
+            Every entry carries a voucher number — <span className="font-medium">EXP</span> for an
+            expense, <span className="font-medium">CAS</span> for a cash entry — and a receipt can be
+            attached to keep with it.
           </p>
         </div>
 
@@ -328,9 +344,27 @@ export default function PettyCashPage() {
                 )}
               </div>
 
+              <div className="field">
+                <label className="field-label block text-sm font-medium mb-2">
+                  {isCashEntry ? 'The slip (if you have one)' : 'The receipt'}
+                </label>
+                <input
+                  ref={fileBox}
+                  type="file"
+                  accept="application/pdf,image/jpeg,image/png"
+                  onChange={(e) => setFile(e.target.files?.[0] || null)}
+                  className="w-full text-sm text-[#6b635c] file:mr-3 file:px-4 file:py-2 file:rounded-control file:border file:border-[#ebe8e4] file:bg-white file:text-sm file:text-[#1e1812]"
+                />
+                <p className="text-xs text-[#6b635c] mt-1.5">
+                  {file
+                    ? `Attached — ${file.name}`
+                    : 'A PDF or a photograph of the receipt. It goes into the restaurant’s Drive folder, named after its voucher number, so the folder reads as the voucher book.'}
+                </p>
+              </div>
+
               <div className="flex gap-4 pt-2">
-                <button type="submit" className="btn-primary px-6 py-3">
-                  {isCashEntry ? 'Load cash' : 'Record expense'}
+                <button type="submit" disabled={busy} className="btn-primary px-6 py-3 disabled:opacity-50">
+                  {busy ? 'Saving…' : isCashEntry ? 'Load cash' : 'Record expense'}
                 </button>
               </div>
 
@@ -354,6 +388,7 @@ export default function PettyCashPage() {
               <thead>
                 <tr className="table-head">
                   <th className="table-cell text-left">Date</th>
+                  <th className="table-cell text-left">Voucher</th>
                   <th className="table-cell text-left">Entry</th>
                   <th className="table-cell text-left">Details</th>
                   <th className="table-cell text-right">In</th>
@@ -367,6 +402,9 @@ export default function PettyCashPage() {
                   return (
                     <tr key={item.id} className="border-t border-[#f0ede9]">
                       <td className="table-cell text-[#6b635c] whitespace-nowrap">{item.date}</td>
+                      <td className="table-cell whitespace-nowrap">
+                        <span className="font-medium">{item.voucher_no || '—'}</span>
+                      </td>
                       <td className="table-cell">
                         <span className={`pill ${isDeposit ? 'pill-good' : 'pill-warn'}`}>
                           {isDeposit ? 'Cash entry' : 'Expense'}
@@ -388,11 +426,23 @@ export default function PettyCashPage() {
                         {!isDeposit ? `₹${Number(item.amount).toLocaleString('en-IN')}` : ''}
                       </td>
                       <td className="table-cell text-right">
-                        {!isDeposit && (
-                          <button onClick={() => printChellan(item)} className="text-[#8b6f4e] hover:underline text-xs">
-                            Print chellan
-                          </button>
-                        )}
+                        <div className="flex items-center justify-end gap-3">
+                          {item.receipt_url && (
+                            <a
+                              href={item.receipt_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[#8b6f4e] hover:underline text-xs"
+                            >
+                              Receipt
+                            </a>
+                          )}
+                          {!isDeposit && (
+                            <button onClick={() => printChellan(item)} className="text-[#8b6f4e] hover:underline text-xs">
+                              Print chellan
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
