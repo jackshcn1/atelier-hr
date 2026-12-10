@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 import {
   ASSET_INVOICE_FOLDER_NAME,
   ASSET_PHOTO_FOLDER_NAME,
-  uploadAssetFileToDrive,
+  uploadFileToFolder,
   isDeadConnection,
   clearConnection,
 } from '../../../../lib/googleUserDrive.js';
@@ -143,7 +143,7 @@ export async function POST(req) {
       );
     }
 
-    const uploaded = await uploadAssetFileToDrive({
+    const uploaded = await uploadFileToFolder({
       folderName: spec.folder,
       fileName: assetFileName(found, safeFileName(file.name, extension), extension),
       mimeType: type,

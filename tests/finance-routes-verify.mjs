@@ -978,6 +978,16 @@ const SHEET_PETTY = {
 
 let sheetBillId = null;
 let sheetPettyId = null;
+let sheetPettyVoucher = null;
+
+// **The petty cash voucher counter, before the run.** The sheet's petty entry
+// takes a voucher number, and the test gives that number back afterwards —
+// so the owner's own petty cash book starts at EXP0001 and does not carry a
+// gap left behind by a test.
+const { data: pettyCounterBefore } = await sb.rpc('exec_sql_select', {
+  q: "select last_serial from public.petty_cash_counters where kind = 'expense'",
+});
+const pettySerialBefore = Number(pettyCounterBefore?.rows?.[0]?.last_serial || 0);
 
 await check('a bill from the sheet is written into the ledger', async () => {
   const written = await writeInvoiceSheet(sb, [SHEET_BILL]);
@@ -1289,7 +1299,7 @@ await check('a petty entry from the sheet is written, and kept', async () => {
 
   const { data, error } = await sb
     .from('petty_cash_ledger')
-    .select('id, amount, vendor_name, reference, source, source_key')
+    .select('id, amount, vendor_name, reference, source, source_key, voucher_no')
     .eq('source_key', SHEET_PETTY.sourceKey);
   if (error) throw error;
   if (!data || data.length !== 1) throw new Error(`the petty entry is not in the ledger (${data?.length} found)`);
@@ -1297,6 +1307,13 @@ await check('a petty entry from the sheet is written, and kept', async () => {
   sheetPettyId = data[0].id;
   if (Number(data[0].amount) !== 350) throw new Error(`the amount is ${data[0].amount}`);
   if (data[0].source !== 'sheet') throw new Error(`the source is ${data[0].source}, expected sheet`);
+
+  // A petty entry carries a voucher number, whichever way it came in.
+  if (!data[0].voucher_no) throw new Error('the petty entry from the sheet carries no voucher number');
+  if (!/^EXP\d{4}$/.test(data[0].voucher_no)) {
+    throw new Error(`the voucher is ${data[0].voucher_no}, expected EXP0001`);
+  }
+  sheetPettyVoucher = data[0].voucher_no;
 });
 
 await check('a petty entry changed on the sheet is updated, not written again', async () => {
@@ -1348,6 +1365,19 @@ if (sheetPettyId) {
     const { data } = await sb.from('petty_cash_ledger').select('id').eq('source_key', SHEET_PETTY.sourceKey);
     if (data && data.length > 0) throw new Error('the test petty entry is still in the ledger');
   });
+
+  // The voucher number the test used is given back, so the owner's own petty
+  // cash book starts at EXP0001 rather than carrying a gap from a test.
+  if (sheetPettyVoucher) {
+    const serial = Number(String(sheetPettyVoucher).slice(3));
+    const { data: counterNow } = await sb.rpc('exec_sql_select', {
+      q: "select last_serial from public.petty_cash_counters where kind = 'expense'",
+    });
+    const last = Number(counterNow?.rows?.[0]?.last_serial || 0);
+    if (serial > pettySerialBefore && last === serial) {
+      await sb.rpc('release_petty_voucher', { p_kind: 'expense', p_serial: serial });
+    }
+  }
 }
 
 // The invoice itself — a PDF or a photograph, on Drive.

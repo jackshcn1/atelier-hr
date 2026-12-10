@@ -1,5 +1,5 @@
 import { requirePermission } from '../../../../../lib/access.js';
-import { uploadInvoiceToDrive, isDeadConnection, clearConnection } from '../../../../../lib/googleUserDrive.js';
+import { uploadInvoiceToDrive, driveUploadFailure } from '../../../../../lib/googleUserDrive.js';
 import { INVOICE_FOLDER_ID } from '../../../../../lib/googleDrive.js';
 
 // The invoice upload.
@@ -86,69 +86,11 @@ export async function POST(request) {
 
     return Response.json({ success: true, data: uploaded });
   } catch (error) {
-    // The account has not been connected yet — that is the one thing the
-    // person can fix themselves, so it says exactly what to do.
-    if (error?.code === 'NOT_CONNECTED') {
-      return Response.json(
-        {
-          success: false,
-          error:
-            'A Google account is not connected to the site yet. Open Settings → Google Drive and ' +
-            'press "Connect Google Drive", then attach the invoice again.',
-          connectUrl: '/api/google-drive/connect',
-        },
-        { status: 503 },
-      );
-    }
-
-    // The connection was there and has stopped working — Google expires the
-    // token of an app whose consent screen is in Testing status, and a person
-    // can revoke it. The token is forgotten, so the site asks to connect again.
-    if (isDeadConnection(error)) {
-      await clearConnection().catch(() => {});
-      return Response.json(
-        {
-          success: false,
-          error:
-            'The Google connection has stopped working — it may have expired or been revoked. ' +
-            'Open Settings → Google Drive and press "Connect Google Drive" again.',
-          connectUrl: '/api/google-drive/connect',
-        },
-        { status: 503 },
-      );
-    }
-
-    const status = error?.response?.status;
-    if (status === 403) {
-      const raw = String(error?.message || '');
-      // Google says which of the two things is missing.
-      const apiOff = raw.includes('Drive API has not been used');
-      return Response.json(
-        {
-          success: false,
-          error: apiOff
-            ? 'The Drive API is not switched on for the project. Turn it on at ' +
-              'https://console.cloud.google.com/apis/library/drive.googleapis.com?project=atelier-hr-drive ' +
-              'and try again.'
-            : 'Google refused the upload (403). The connected account may not have access to the ' +
-              'invoice folder — share the folder with the connected account ' +
-              '(Settings → Google Drive shows which one it is).',
-        },
-        { status: 503 },
-      );
-    }
-    if (status === 404) {
-      return Response.json(
-        {
-          success: false,
-          error:
-            'The invoice folder was not found. The connected account has to have access to it — ' +
-            'share the folder with the connected account ' +
-            '(Settings → Google Drive shows which one it is).',
-        },
-        { status: 503 },
-      );
-    }
-    return Response.json({ success: false, error: error.message }, { status: 500 });
+    // **What went wrong is said plainly.** The three things that can be wrong
+    // — the account is not connected, the connection has stopped working, and
+    // Google has refused the file — are the same for every kind of upload, so
+    // the answer is worked out once, in one place.
+    const failure = await driveUploadFailure(error);
+    return Response.json(failure.body, { status: failure.status });
   }
 }
