@@ -188,8 +188,27 @@ await check('read and write are two permissions, and can be told apart', () => {
   return true;
 });
 
-await check('the blanket is what everybody gets, and it says what it means', () => {
-  // Every key is written down, so nothing is left to a default.
+await check('somebody who may enter a bill may read the standing costs', () => {
+  // A fixed bill has to be ticked off against a standing cost, so the person
+  // typing the bill has to be able to see the list. Without this the dropdown
+  // on the Invoice Entry form is empty, and the Fixed half of the form cannot
+  // be used at all — which is what a staff member found.
+  const biller = { role: 'employee', permissions: { enter_bills: true } };
+  assert.equal(can(biller, 'view_standing_costs'), true, 'the standing costs were refused');
+
+  // Reading them is not changing them.
+  assert.equal(can(biller, 'manage_standing_costs'), false, 'reading the standing costs let them be changed');
+  const reader = { role: 'employee', permissions: { view_standing_costs: true } };
+  assert.equal(can(reader, 'view_standing_costs'), true);
+  assert.equal(can(reader, 'manage_standing_costs'), false, 'reading them let them be changed');
+
+  // And somebody who may not enter a bill is not carried in with it.
+  const nobody = { role: 'employee', permissions: {} };
+  assert.equal(can(nobody, 'view_standing_costs'), false, 'the standing costs were open to everybody');
+  return true;
+});
+
+await check('the blanket is what everybody gets, and it says what it means', () => {  // Every key is written down, so nothing is left to a default.
   for (const key of Object.keys(PERMISSIONS)) {
     assert.equal(typeof DEFAULT_BLANKET[key], 'boolean', `${key} is not in the blanket`);
   }
