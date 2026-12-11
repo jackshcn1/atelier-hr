@@ -226,8 +226,9 @@ export async function POST(request) {
           body: Buffer.from(await file.file.arrayBuffer()),
         });
         row.receipt_url = uploaded.link;
-        // **What kind of file it is** — so the printable voucher knows whether
-        // it can put the receipt on the sheet.
+        // **What kind of file it is** — a photograph or a PDF. The receipt is
+        // a record, not something that is printed: it stays attached to the
+        // entry, and this says what it is.
         row.receipt_mime = file.type;
         receiptUploaded = true;
       } catch (error) {

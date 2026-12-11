@@ -180,7 +180,7 @@ export default function PettyCashPage() {
           <p className="text-sm text-[#6b635c] mt-2">
             Every entry carries a voucher number — <span className="font-medium">EXP</span> for an
             expense, <span className="font-medium">CAS</span> for a cash entry — and a receipt can be
-            attached to keep with it.
+            attached to keep with it. The receipt stays on file; the voucher is what gets printed.
           </p>
         </div>
 
@@ -392,14 +392,14 @@ export default function PettyCashPage() {
               rel="noopener noreferrer"
               className="btn-primary text-sm px-4 py-2"
             >
-              Print them on one sheet
+              {picked.length === 1 ? 'Print it on one sheet' : 'Print them on one sheet'}
             </Link>
             <button type="button" onClick={() => setPicked([])} className="btn-secondary text-sm px-3 py-2">
               Clear
             </button>
             <p className="text-xs text-[#6b635c]">
-              Ten to a sheet, each the size of a cheque. The receipt is not on a small voucher — open
-              one on its own for that.
+              Ten to a sheet, each the size of a cheque. The receipt stays on file — open it from
+              the ledger.
             </p>
           </div>
         )}
@@ -498,12 +498,6 @@ export default function PettyCashPage() {
                               Receipt
                             </a>
                           )}
-                          <Link
-                            href={`/finance/invoice-entry/petty/voucher/${item.id}`}
-                            className="text-[#8b6f4e] hover:underline text-xs"
-                          >
-                            Print voucher
-                          </Link>
                         </div>
                       </td>
                     </tr>
