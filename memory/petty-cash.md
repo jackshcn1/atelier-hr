@@ -75,6 +75,33 @@ The cost breakdown counts **only the expense rows** (`lib/financeCosts.js`), so
 the cost is counted once and the float is untouched. The paired top-up carries
 the bill's own reference, so the two halves can be found together.
 
+## The printable voucher
+
+Every entry has a voucher of its own, on its own page:
+`/finance/invoice-entry/petty/voucher/[id]`.
+
+**One A4 sheet**: the logo and the title at the head, the voucher number, the
+details in a ruled table, **the amount in words**, **the receipt on the sheet
+when it is a photograph**, the two signatures, and the foot.
+
+- The amount in words is how a voucher says it — Indian counting, lakh and
+  crore, and the paise too (`amountInWords` in `lib/pettyCash.js`).
+- **The receipt is served back from Drive by the site**
+  (`/api/finance/petty-cash/receipt/[id]`), so nobody needs a Google account
+  to see it and the sheet can carry it. **The file id is never taken from the
+  request** — it is read from the entry, so the route can only ever hand out a
+  receipt the site has on record.
+- **The kind of file is written down when it is uploaded** (`receipt_mime`),
+  because the sheet can only carry a photograph — a PDF is said to be on file
+  instead.
+- The print button waits for the receipt to load, so the receipt is not left
+  off the printed voucher.
+- `@page { size: A4; margin: 0 }` is at the top level of the stylesheet, not
+  inside `@media print`, because that is where the print dialog looks for it.
+
+**The old popup chellan is gone.** It opened a small window that browsers can
+block, and it could not carry the receipt.
+
 ## The float may go short
 
 An employee paid from their own hand and the cash is yet to come from the

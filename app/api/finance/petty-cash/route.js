@@ -226,6 +226,9 @@ export async function POST(request) {
           body: Buffer.from(await file.file.arrayBuffer()),
         });
         row.receipt_url = uploaded.link;
+        // **What kind of file it is** — so the printable voucher knows whether
+        // it can put the receipt on the sheet.
+        row.receipt_mime = file.type;
         receiptUploaded = true;
       } catch (error) {
         // Nothing was written, so the numbers are given back and the book has
