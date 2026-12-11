@@ -1,6 +1,6 @@
 import { requirePermission } from '../../../../lib/access.js';
 import { getSupabase } from '../../../../lib/supabaseServer.js';
-import { pettyVoucherNumber } from '../../../../lib/pettyCash.js';
+import { pettyBalance, pettyVoucherNumber } from '../../../../lib/pettyCash.js';
 import { cleanAttachment } from '../../../../lib/expenseHelpers.js';
 import { fileFrom, safeFileName } from '../../../../lib/attachments.js';
 import {
@@ -17,6 +17,11 @@ import {
 //
 // The balance is the running difference between the two: the money actually
 // in the drawer.
+//
+// **The float is the cash in the drawer.** An expense paid in cash takes money
+// out of it; an expense paid by UPI, by card or by bank transfer does not,
+// because no cash went near the drawer. The rule lives in `lib/pettyCash.js`,
+// so the page, this route and the checks cannot disagree about it.
 //
 // **Every entry carries a voucher number** — EXP0001 for an expense, CAS0001
 // for a cash entry. The number is taken by the database, so two people saving
@@ -74,10 +79,9 @@ export async function GET(req) {
     if (error) throw error;
 
     const rows = data || [];
-    const balance = rows.reduce(
-      (sum, row) => (row.type === 'deposit' ? sum + Number(row.amount || 0) : sum - Number(row.amount || 0)),
-      0
-    );
+    // **The float is the cash in the drawer** — the rule is in
+    // `lib/pettyCash.js`, so this and the page say the same figure.
+    const balance = pettyBalance(rows);
 
     return Response.json({ success: true, data: rows, balance });
   } catch (error) {
@@ -149,31 +153,13 @@ export async function POST(request) {
     voucher = await takeVoucher(supabase, row.type);
     row.voucher_no = voucher.number;
 
-    // **A petty bill paid by UPI is recorded as a pair.**
+    // **A petty bill paid by UPI is recorded on its own.**
     //
     // The owner paid the bill himself, by UPI, so **no cash passed through the
-    // drawer** — but the expense is real and has to be counted. So the same
-    // amount is recorded coming in as goes out, and the float is left exactly
-    // as it was. Without this the expense would draw on the cash balance,
-    // which is not what happened to the drawer.
-    const paidByUpi = row.type === 'expense' && row.payment_method === 'UPI';
-    let pairVoucher = null;
-    let pairRow = null;
-    if (paidByUpi) {
-      pairVoucher = await takeVoucher(supabase, 'deposit');
-      pairRow = {
-        type: 'deposit',
-        amount,
-        date: row.date,
-        description: 'Topped up by UPI — paid directly, not from the float',
-        payment_method: 'UPI',
-        // The bill's own reference, so the two halves can be found together.
-        reference: row.reference,
-        source: 'manual',
-        voucher_no: pairVoucher.number,
-      };
-    }
-
+    // drawer** — but the expense is real and has to be counted against the
+    // month. The float is the cash in the drawer, so an expense that did not
+    // come out of the drawer leaves the float exactly as it was; there is
+    // nothing to put right, and no second row to write.
     let receiptUploaded = false;
     if (file) {
       try {
@@ -192,10 +178,9 @@ export async function POST(request) {
         row.receipt_mime = file.type;
         receiptUploaded = true;
       } catch (error) {
-        // Nothing was written, so the numbers are given back and the book has
+        // Nothing was written, so the number is given back and the book has
         // no gap in it.
         await releaseVoucher(supabase, row.type, voucher.serial);
-        if (pairVoucher) await releaseVoucher(supabase, 'deposit', pairVoucher.serial);
         voucher = null;
         const failure = await driveUploadFailure(error);
         return Response.json(failure.body, { status: failure.status });
@@ -204,21 +189,19 @@ export async function POST(request) {
 
     const { data, error } = await supabase
       .from('petty_cash_ledger')
-      .insert(pairRow ? [row, pairRow] : [row])
+      .insert([row])
       .select();
     if (error) {
       // The receipt, if one was uploaded, is already in Drive under this
       // number — so that number is spent and is **not** given back; the book
-      // shows it as used. The pair's number is given back, because nothing of
-      // it was written.
+      // shows it as used.
       if (!receiptUploaded) await releaseVoucher(supabase, row.type, voucher.serial);
-      if (pairVoucher) await releaseVoucher(supabase, 'deposit', pairVoucher.serial);
       throw error;
     }
 
-    // The pair, as it was written — with its own id, so it can be taken away
+    // The row, as it was written — with its own id, so it can be taken away
     // again by whatever wrote it.
-    return Response.json({ success: true, data: data[0], pair: pairRow ? data[1] || null : null });
+    return Response.json({ success: true, data: data[0] });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 500 });
   }

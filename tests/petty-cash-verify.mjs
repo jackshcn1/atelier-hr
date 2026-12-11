@@ -49,6 +49,8 @@ const { POST: pettyPOST, GET: pettyGET } = await import('../app/api/finance/pett
 const { GET: pettyReceiptGET } = await import('../app/api/finance/petty-cash/receipt/[id]/route.js');
 const {
   amountInWords,
+  floatEffect,
+  isCashPayment,
   packVouchers,
   pettyBalance,
   pettyRunningBalance,
@@ -112,14 +114,17 @@ const json = async (res) => ({ status: res.status, body: await res.json() });
 // that is killed before it reaches its clean-up can pick them up again.
 //
 // **Every row this file writes carries the mark.** That includes the cash
-// entries and the UPI top-up — a row with no mark is a row nothing can find
-// again, and a row nothing can find again is a row left in the owner's books.
+// entries — a row with no mark is a row nothing can find again, and a row
+// nothing can find again is a row left in the owner's books.
 const FIXTURE_VENDOR = 'Verify Petty Cash';
 const FIXTURE_REFERENCE = 'PETTY-CHECK-%';
 const FIXTURE_MARKERS = [
   ['vendor_name', `${FIXTURE_VENDOR}%`],
   ['reference', FIXTURE_REFERENCE],
-  ['description', 'Topped up by UPI%'],
+  // The cash entry carries no reference of its own, so it is found by what it
+  // says. The wording is this file's own — a real entry may well say "Cash
+  // loaded into petty cash", and that row must never be taken away.
+  ['description', 'Verify petty cash%'],
 ];
 
 for (const [column, value] of FIXTURE_MARKERS) {
@@ -163,6 +168,52 @@ await check('the float after each entry is worked out oldest first', () => {
 await check('a float may be short — that is not an error', () => {
   const rows = [{ id: 'a', type: 'expense', amount: 100, date: '2026-12-11' }];
   assert.equal(pettyBalance(rows), -100, 'the float should read as short');
+});
+
+await check('the float is the cash in the drawer', () => {
+  // A cash entry puts money in.
+  assert.equal(floatEffect({ type: 'deposit', amount: 500 }), 500, 'a cash entry should go up');
+
+  // An expense paid in cash takes money out.
+  assert.equal(floatEffect({ type: 'expense', amount: 250, payment_method: 'Cash' }), -250, 'a cash bill should come down');
+
+  // **An expense paid any other way did not come out of the drawer.** The
+  // owner said so: "the float only shows cash in drawer for float".
+  for (const method of ['UPI', 'Card', 'Bank transfer']) {
+    assert.equal(
+      floatEffect({ type: 'expense', amount: 300, payment_method: method }),
+      0,
+      `a bill paid by ${method} should leave the float as it was`,
+    );
+  }
+
+  // An expense that says nothing about how it was paid is cash — petty cash
+  // is cash, and the drawer is the thing being counted.
+  assert.equal(floatEffect({ type: 'expense', amount: 100 }), -100, 'an expense with no method should come down');
+});
+
+await check('the way it was paid is read as cash, whatever the spelling', () => {
+  assert.equal(isCashPayment('Cash'), true, 'Cash is cash');
+  assert.equal(isCashPayment('cash'), true, 'the spelling should not matter');
+  assert.equal(isCashPayment('Cash withdrawal'), true, 'cash withdrawn is cash');
+  assert.equal(isCashPayment('UPI'), false, 'UPI is not cash');
+  assert.equal(isCashPayment('Card'), false, 'a card is not cash');
+  assert.equal(isCashPayment('Bank transfer'), false, 'a transfer is not cash');
+  assert.equal(isCashPayment(''), true, 'nothing said is cash');
+  assert.equal(isCashPayment(null), true, 'nothing at all is cash');
+});
+
+await check('a bill paid another way leaves the float alone, and one paid in cash does not', () => {
+  const rows = [
+    { id: 'a', type: 'deposit', amount: 1000, date: '2026-12-11', created_at: '2026-12-11T09:00:00Z' },
+    { id: 'b', type: 'expense', amount: 300, payment_method: 'UPI', date: '2026-12-11', created_at: '2026-12-11T10:00:00Z' },
+    { id: 'c', type: 'expense', amount: 200, payment_method: 'Cash', date: '2026-12-11', created_at: '2026-12-11T11:00:00Z' },
+  ];
+  const after = pettyRunningBalance(rows);
+  assert.equal(after.get('a'), 1000, 'the cash entry should leave the float at 1000');
+  assert.equal(after.get('b'), 1000, 'the UPI bill should leave the float at 1000');
+  assert.equal(after.get('c'), 800, 'the cash bill should leave it at 800');
+  assert.equal(pettyBalance(rows), 800, 'the float should be 800');
 });
 
 await check('the amount is written in words, the way a voucher writes it', () => {
@@ -320,18 +371,41 @@ await check('a bill paid by UPI leaves the float as it was', async () => {
   if (!/^EXP\d{4}$/.test(voucher || '')) throw new Error(`the voucher is ${voucher}`);
   remember(res.body.data, 'expense');
 
-  // **The other half.** The owner paid the bill by UPI, so no cash passed
-  // through the drawer — the same amount is recorded coming in, with a
-  // voucher number of its own.
-  const pair = res.body?.pair;
-  if (!pair) throw new Error('no top-up was recorded with the UPI bill');
-  if (pair.voucher_no === voucher) throw new Error('the two halves carry the same voucher');
-  if (!/^CAS\d{4}$/.test(pair.voucher_no)) throw new Error(`the top-up's voucher is ${pair.voucher_no}`);
-  if (Number(pair.amount) !== 300) throw new Error(`the top-up is ${pair.amount}, expected 300`);
-  if (pair.type !== 'deposit') throw new Error(`the top-up is a ${pair.type}, expected a deposit`);
-  remember(pair, 'deposit');
+  // **The bill stands on its own.** No cash passed through the drawer, so
+  // there is no top-up to record — the float is the cash in the drawer, and
+  // nothing went into it.
+  if (res.body?.pair) throw new Error('a top-up was recorded with the UPI bill');
+  const rows = await sb.from('petty_cash_ledger').select('id').eq('reference', 'PETTY-CHECK-UPI');
+  if ((rows.data || []).length !== 1) {
+    throw new Error(`the UPI bill wrote ${(rows.data || []).length} rows, expected 1`);
+  }
 
   // And the float is exactly where it was.
+  const after = await floatNow();
+  if (Math.abs(after - before) > 0.001) {
+    throw new Error(`the float moved from ${before} to ${after}`);
+  }
+});
+
+await check('a bill paid by bank transfer leaves the float as it was too', async () => {
+  const before = await floatNow();
+
+  const res = await json(
+    await pettyPOST(
+      post({
+        type: 'expense',
+        amount: 700,
+        date: '2026-12-11',
+        vendor_name: FIXTURE_VENDOR,
+        category: 'Other',
+        payment_method: 'Bank transfer',
+        reference: 'PETTY-CHECK-TRANSFER',
+      }),
+    ),
+  );
+  if (res.status !== 200) throw new Error(`status ${res.status}: ${res.body?.error}`);
+  remember(res.body.data, 'expense');
+
   const after = await floatNow();
   if (Math.abs(after - before) > 0.001) {
     throw new Error(`the float moved from ${before} to ${after}`);
@@ -390,8 +464,7 @@ await check('an expense is given a voucher number, and a cash entry one of its o
         type: 'deposit',
         amount: 500,
         date: '2026-12-10',
-        description: 'Cash loaded into petty cash',
-        payment_method: 'Bank withdrawal',
+        description: 'Verify petty cash float',
         reference: 'PETTY-CHECK-DEPOSIT',
       }),
     ),
@@ -402,6 +475,36 @@ await check('an expense is given a voucher number, and a cash entry one of its o
   if (!/^CAS\d{4}$/.test(cashVoucher)) throw new Error(`the voucher is ${cashVoucher}, expected CAS0001`);
   rowsMade.push(deposit.body.data.id);
   serialsTaken.push({ kind: 'deposit', serial: Number(cashVoucher.slice(3)) });
+});
+
+await check('a cash entry puts money into the float', async () => {
+  const before = await floatNow();
+
+  const res = await json(
+    await pettyPOST(
+      post({
+        type: 'deposit',
+        amount: 800,
+        date: '2026-12-11',
+        description: 'Verify petty cash float',
+        reference: 'PETTY-CHECK-UP',
+      }),
+    ),
+  );
+  if (res.status !== 200) throw new Error(`status ${res.status}: ${res.body?.error}`);
+  remember(res.body.data, 'deposit');
+
+  // **A cash entry does not say where the money came from.** The float is the
+  // cash in the drawer, and cash in the drawer is a cash entry, whatever route
+  // the money took to get here.
+  if (res.body?.data?.payment_method) {
+    throw new Error(`the cash entry carries a payment method: ${res.body.data.payment_method}`);
+  }
+
+  const after = await floatNow();
+  if (Math.abs(after - before - 800) > 0.001) {
+    throw new Error(`the float moved from ${before} to ${after}, expected it to be 800 more`);
+  }
 });
 
 await check('two entries never carry the same voucher', async () => {

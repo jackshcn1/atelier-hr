@@ -9,7 +9,7 @@ Every entry in the float carries a voucher number:
 
 | | what it is | the kind of entry |
 |---|---|---|
-| **EXP0001** | an expense | money **out** of the float |
+| **EXP0001** | an expense | money spent — **out of the float** if it was paid in cash |
 | **CAS0001** | a cash entry | money **into** the float |
 
 They are numbered separately because they are two different books: what the
@@ -55,25 +55,59 @@ go up in one request** — the route takes the serial, uploads the file, and
 writes the entry. Two separate requests would have meant the file had to be
 uploaded before the number was known.
 
-## The money comes from the bank, or by UPI
+## The float is the cash in the drawer
 
-**"Money came from" is two things only**: *Bank withdrawal* (the default) and
-*UPI*. The till, an owner top-up and cash collected are gone — they were
-never how this float is topped up.
+The owner said it plainly: *"if an expense is registered paid by anything other
+that 'Cash', don't reduce from Balance in the Float (as the float only shows
+cash in drawer for float)."*
 
-## A bill paid by UPI is recorded as a pair
+So the float moves on three cases, and only three:
 
-The owner paid a petty bill himself, by UPI, so **no cash passed through the
-drawer**. But the expense is real and has to be counted, and the float must
-not be drawn down by something that never left the cash.
+| Entry | What it does to the float |
+| --- | --- |
+| A cash entry | **+** the amount — money loaded into the drawer |
+| An expense **paid in cash** | **−** the amount — cash came out of the drawer |
+| An expense paid any other way | **nothing** — no cash went near the drawer |
 
-So the entry is written **twice**: the expense (payment method UPI) and the
-same amount coming in. The two carry a voucher number each, and the float is
-left exactly as it was.
+An expense paid by UPI, by card or by bank transfer is still a **cost** and is
+still counted against the month — it just does not draw on the drawer.
+
+An expense that says nothing about how it was paid is treated as **cash**:
+petty cash is cash, and the drawer is the thing being counted.
+
+**The rule lives in one place** — `lib/pettyCash.js`, in `floatEffect()` and
+`isCashPayment()` — and the page, the route and the checks all read it from
+there, so they cannot disagree about what the balance is.
+
+The ledger's columns say the same thing in words: **"Into the float"**, **"Out
+of the float"** and **"Float after"**. An expense paid another way shows its
+amount against *"not from the drawer"* and nothing against "Out of the float",
+so the columns still add up.
+
+## A cash entry does not say where the money came from
+
+There is no "Money came from" field — not on the form, and not on the printed
+voucher. The owner: *"for Cash entry, let's skip the Money Came From field all
+together."*
+
+The float is the cash in the drawer, and cash in the drawer is a cash entry,
+whatever route the money took to get here. So the form asks for the amount,
+the date and what it was for, and the voucher says **"Cash loaded"**.
+
+## A bill paid by UPI is recorded on its own
+
+It used to be recorded as a **pair** — the expense, and the same amount coming
+in — because that was how the float was kept unchanged: the owner paid the
+bill himself, so no cash passed through the drawer, and the float must not be
+drawn down by something that never left the cash.
+
+**The rule itself now keeps it unchanged**, so the pair was taken away: one
+row, one voucher number, and no top-up that never happened. The route's answer
+no longer carries a `pair`.
 
 The cost breakdown counts **only the expense rows** (`lib/financeCosts.js`), so
-the cost is counted once and the float is untouched. The paired top-up carries
-the bill's own reference, so the two halves can be found together.
+the cost is counted once — and it did so before as well, because the paired
+top-up was a deposit and not an expense.
 
 ## The printable voucher
 
