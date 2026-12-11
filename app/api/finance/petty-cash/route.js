@@ -189,6 +189,32 @@ export async function POST(request) {
     voucher = await takeVoucher(supabase, row.type);
     row.voucher_no = voucher.number;
 
+    // **A petty bill paid by UPI is recorded as a pair.**
+    //
+    // The owner paid the bill himself, by UPI, so **no cash passed through the
+    // drawer** — but the expense is real and has to be counted. So the same
+    // amount is recorded coming in as goes out, and the float is left exactly
+    // as it was. Without this the expense would draw on the cash balance,
+    // which is not what happened to the drawer.
+    const paidByUpi = row.type === 'expense' && row.payment_method === 'UPI';
+    let pairVoucher = null;
+    let pairRow = null;
+    if (paidByUpi) {
+      pairVoucher = await takeVoucher(supabase, 'deposit');
+      pairRow = {
+        type: 'deposit',
+        amount,
+        date: row.date,
+        description: 'Topped up by UPI — paid directly, not from the float',
+        payment_method: 'UPI',
+        // The bill's own reference, so the two halves can be found together.
+        reference: row.reference,
+        source: 'manual',
+        voucher_no: pairVoucher.number,
+      };
+    }
+
+    let receiptUploaded = false;
     if (file) {
       try {
         const uploaded = await uploadFileToFolder({
@@ -200,24 +226,35 @@ export async function POST(request) {
           body: Buffer.from(await file.file.arrayBuffer()),
         });
         row.receipt_url = uploaded.link;
+        receiptUploaded = true;
       } catch (error) {
-        // Nothing was written, so the number is given back and the book has
+        // Nothing was written, so the numbers are given back and the book has
         // no gap in it.
         await releaseVoucher(supabase, row.type, voucher.serial);
+        if (pairVoucher) await releaseVoucher(supabase, 'deposit', pairVoucher.serial);
         voucher = null;
         const failure = await driveUploadFailure(error);
         return Response.json(failure.body, { status: failure.status });
       }
     }
 
-    const { data, error } = await supabase.from('petty_cash_ledger').insert([row]).select();
+    const { data, error } = await supabase
+      .from('petty_cash_ledger')
+      .insert(pairRow ? [row, pairRow] : [row])
+      .select();
     if (error) {
-      // The receipt is already in Drive under this number, so the number is
-      // spent and is **not** given back — the book shows it as used.
+      // The receipt, if one was uploaded, is already in Drive under this
+      // number — so that number is spent and is **not** given back; the book
+      // shows it as used. The pair's number is given back, because nothing of
+      // it was written.
+      if (!receiptUploaded) await releaseVoucher(supabase, row.type, voucher.serial);
+      if (pairVoucher) await releaseVoucher(supabase, 'deposit', pairVoucher.serial);
       throw error;
     }
 
-    return Response.json({ success: true, data: data[0] });
+    // The pair, as it was written — with its own id, so it can be taken away
+    // again by whatever wrote it.
+    return Response.json({ success: true, data: data[0], pair: pairRow ? data[1] || null : null });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 500 });
   }

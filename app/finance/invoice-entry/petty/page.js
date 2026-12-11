@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { pettyBalance, pettyRunningBalance } from '../../../../lib/pettyCash.js';
 
 // The petty cash float.
 //
@@ -25,12 +26,9 @@ const EXPENSE_CATEGORIES = [
   'Other',
 ];
 
-const CASH_SOURCES = [
-  'From the till',
-  'Bank withdrawal',
-  'Owner top-up',
-  'Cash collected',
-];
+// **Money came from.** The two ways the float is topped up: cash withdrawn
+// from the bank and put in the drawer, or money the owner sent by UPI.
+const CASH_SOURCES = ['Bank withdrawal', 'UPI'];
 
 const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Bank transfer'];
 
@@ -47,8 +45,7 @@ export default function PettyCashPage() {
   const [vendorName, setVendorName] = useState('');
   const [category, setCategory] = useState(EXPENSE_CATEGORIES[0]);
   const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHODS[0]);
-  const [source, setSource] = useState(CASH_SOURCES[0]);
-  const [reference, setReference] = useState('');
+  const [source, setSource] = useState(CASH_SOURCES[0]);  const [reference, setReference] = useState('');
 
   // The receipt — the bill, or the slip for a cash top-up.
   const [file, setFile] = useState(null);
@@ -72,10 +69,10 @@ export default function PettyCashPage() {
   }
 
   // The balance is the running difference: money in minus money out.
-  const balance = ledger.reduce(
-    (acc, row) => (row.type === 'deposit' ? acc + Number(row.amount || 0) : acc - Number(row.amount || 0)),
-    0
-  );
+  const balance = pettyBalance(ledger);
+  // And the balance after each entry, so a float that has gone short is seen
+  // to be covered and then filled by the cash that comes later.
+  const afterEach = pettyRunningBalance(ledger);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -197,12 +194,14 @@ export default function PettyCashPage() {
 
         <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6 mb-8">
           <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Balance in the float</p>
-          <p className={`font-serif text-4xl ${balance < 0 ? 'text-rose-700' : 'text-[#1e1812]'}`}>
+          <p className={`font-serif text-4xl ${balance < 0 ? 'text-amber-700' : 'text-[#1e1812]'}`}>
             ₹{balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </p>
           {balance < 0 && (
-            <p className="text-sm text-rose-700 mt-2">
-              The float has been overdrawn — it needs a cash entry to cover the difference.
+            <p className="text-sm text-[#6b635c] mt-2">
+              The float is short by ₹{Math.abs(balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })}.
+              That happens when somebody paid from their own hand and the cash is yet to come from the bank.
+              The next cash entry covers the shortfall, and then fills the rest.
             </p>
           )}
         </div>
@@ -271,6 +270,11 @@ export default function PettyCashPage() {
                           <option key={s} value={s}>{s}</option>
                         ))}
                       </select>
+                      <p className="text-xs text-[#6b635c] mt-1.5">
+                        {source === 'UPI'
+                          ? 'Money the owner sent by UPI, so it is in the float without going through the drawer.'
+                          : 'Cash withdrawn from the bank and put in the drawer. It covers any shortfall first, and then fills the rest.'}
+                      </p>
                     </div>
                     <div className="field md:col-span-2">
                       <label className="field-label block text-sm font-medium mb-2">Note</label>
@@ -319,6 +323,11 @@ export default function PettyCashPage() {
                           <option key={m} value={m}>{m}</option>
                         ))}
                       </select>
+                      <p className="text-xs text-[#6b635c] mt-1.5">
+                        {paymentMethod === 'UPI'
+                          ? 'Paid by UPI, so no cash passed through the drawer. The same amount is recorded coming in, and the float is left as it was.'
+                          : 'How it was paid. Cash comes out of the drawer, so the float goes down by this much.'}
+                      </p>
                     </div>
                     <div className="field">
                       <label className="field-label block text-sm font-medium mb-2">Receipt / reference</label>
@@ -393,6 +402,7 @@ export default function PettyCashPage() {
                   <th className="table-cell text-left">Details</th>
                   <th className="table-cell text-right">In</th>
                   <th className="table-cell text-right">Out</th>
+                  <th className="table-cell text-right">Float after</th>
                   <th className="table-cell text-right">Action</th>
                 </tr>
               </thead>
@@ -424,6 +434,17 @@ export default function PettyCashPage() {
                       </td>
                       <td className="table-cell text-right text-rose-700 whitespace-nowrap">
                         {!isDeposit ? `₹${Number(item.amount).toLocaleString('en-IN')}` : ''}
+                      </td>
+                      <td className="table-cell text-right whitespace-nowrap">
+                        {(() => {
+                          const after = afterEach.get(item.id);
+                          if (after === undefined) return '—';
+                          return (
+                            <span className={after < 0 ? 'text-amber-700' : 'text-[#6b635c]'}>
+                              ₹{after.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td className="table-cell text-right">
                         <div className="flex items-center justify-end gap-3">

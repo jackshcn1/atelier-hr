@@ -46,7 +46,7 @@ async function check(name, fn) {
 }
 
 const { POST: pettyPOST, GET: pettyGET } = await import('../app/api/finance/petty-cash/route.js');
-const { pettyVoucherNumber } = await import('../lib/pettyCash.js');
+const { pettyBalance, pettyRunningBalance, pettyVoucherNumber } = await import('../lib/pettyCash.js');
 const { createClient } = await import('@supabase/supabase-js');
 
 const sb = createClient(
@@ -98,12 +98,23 @@ const get = () =>
   new Request('https://atelier.test/api/finance/petty-cash', { headers: AUTH });
 const json = async (res) => ({ status: res.status, body: await res.json() });
 
-// The rows this file leaves behind are marked with a name of its own, so a run
+// The rows this run left behind are marked with a name of its own, so a run
 // that is killed before it reaches its clean-up can pick them up again.
+//
+// **Every row this file writes carries the mark.** That includes the cash
+// entries and the UPI top-up — a row with no mark is a row nothing can find
+// again, and a row nothing can find again is a row left in the owner's books.
 const FIXTURE_VENDOR = 'Verify Petty Cash';
 const FIXTURE_REFERENCE = 'PETTY-CHECK-%';
-await sb.from('petty_cash_ledger').delete().ilike('vendor_name', `${FIXTURE_VENDOR}%`);
-await sb.from('petty_cash_ledger').delete().ilike('reference', FIXTURE_REFERENCE);
+const FIXTURE_MARKERS = [
+  ['vendor_name', `${FIXTURE_VENDOR}%`],
+  ['reference', FIXTURE_REFERENCE],
+  ['description', 'Topped up by UPI%'],
+];
+
+for (const [column, value] of FIXTURE_MARKERS) {
+  await sb.from('petty_cash_ledger').delete().ilike(column, value);
+}
 
 console.log('petty cash');
 
@@ -122,6 +133,26 @@ await check('the numbers are padded to four digits', () => {
 await check('past 9999 the number grows rather than starting again', () => {
   assert.equal(pettyVoucherNumber('expense', 9999), 'EXP9999');
   assert.equal(pettyVoucherNumber('expense', 10000), 'EXP10000');
+});
+
+await check('the float after each entry is worked out oldest first', () => {
+  // An employee paid from their own hand, so the float went short, and the
+  // cash that came later covered the shortfall and then filled the rest.
+  const rows = [
+    { id: 'c', type: 'deposit', amount: 200, date: '2026-12-12', created_at: '2026-12-12T09:00:00Z' },
+    { id: 'a', type: 'expense', amount: 100, date: '2026-12-11', created_at: '2026-12-11T09:00:00Z' },
+    { id: 'b', type: 'expense', amount: 50, date: '2026-12-11', created_at: '2026-12-11T10:00:00Z' },
+  ];
+  const after = pettyRunningBalance(rows);
+  assert.equal(after.get('a'), -100, 'the first expense should leave the float at -100');
+  assert.equal(after.get('b'), -150, 'the second expense should leave it at -150');
+  assert.equal(after.get('c'), 50, 'the cash entry should cover the shortfall and then fill the rest');
+  assert.equal(pettyBalance(rows), 50, 'the float should be 50');
+});
+
+await check('a float may be short — that is not an error', () => {
+  const rows = [{ id: 'a', type: 'expense', amount: 100, date: '2026-12-11' }];
+  assert.equal(pettyBalance(rows), -100, 'the float should read as short');
 });
 
 // ---- The number, from the database ---------------------------------------
@@ -171,6 +202,83 @@ await check('the database hands a number out, and gives it back when nothing was
 const rowsMade = [];
 const serialsTaken = [];
 
+/** The float, as the ledger answers it. */
+async function floatNow() {
+  const ledger = await json(await pettyGET(get()));
+  if (ledger.status !== 200) throw new Error(`status ${ledger.status}`);
+  return Number(ledger.body.balance);
+}
+
+/** The row just written, so it can be taken away again. */
+function remember(row, kind) {
+  rowsMade.push(row.id);
+  serialsTaken.push({ kind, serial: Number(String(row.voucher_no).slice(3)) });
+}
+
+await check('a bill paid by UPI leaves the float as it was', async () => {
+  const before = await floatNow();
+
+  const res = await json(
+    await pettyPOST(
+      post({
+        type: 'expense',
+        amount: 300,
+        date: '2026-12-11',
+        vendor_name: FIXTURE_VENDOR,
+        category: 'Other',
+        payment_method: 'UPI',
+        reference: 'PETTY-CHECK-UPI',
+      }),
+    ),
+  );
+  if (res.status !== 200) throw new Error(`status ${res.status}: ${res.body?.error}`);
+  const voucher = res.body?.data?.voucher_no;
+  if (!/^EXP\d{4}$/.test(voucher || '')) throw new Error(`the voucher is ${voucher}`);
+  remember(res.body.data, 'expense');
+
+  // **The other half.** The owner paid the bill by UPI, so no cash passed
+  // through the drawer — the same amount is recorded coming in, with a
+  // voucher number of its own.
+  const pair = res.body?.pair;
+  if (!pair) throw new Error('no top-up was recorded with the UPI bill');
+  if (pair.voucher_no === voucher) throw new Error('the two halves carry the same voucher');
+  if (!/^CAS\d{4}$/.test(pair.voucher_no)) throw new Error(`the top-up's voucher is ${pair.voucher_no}`);
+  if (Number(pair.amount) !== 300) throw new Error(`the top-up is ${pair.amount}, expected 300`);
+  if (pair.type !== 'deposit') throw new Error(`the top-up is a ${pair.type}, expected a deposit`);
+  remember(pair, 'deposit');
+
+  // And the float is exactly where it was.
+  const after = await floatNow();
+  if (Math.abs(after - before) > 0.001) {
+    throw new Error(`the float moved from ${before} to ${after}`);
+  }
+});
+
+await check('a bill paid in cash draws on the float, which may go short', async () => {
+  const before = await floatNow();
+
+  const res = await json(
+    await pettyPOST(
+      post({
+        type: 'expense',
+        amount: 250,
+        date: '2026-12-11',
+        vendor_name: FIXTURE_VENDOR,
+        category: 'Other',
+        payment_method: 'Cash',
+        reference: 'PETTY-CHECK-SHORT',
+      }),
+    ),
+  );
+  if (res.status !== 200) throw new Error(`status ${res.status}: ${res.body?.error}`);
+  remember(res.body.data, 'expense');
+
+  const after = await floatNow();
+  if (Math.abs(before - after - 250) > 0.001) {
+    throw new Error(`the float moved from ${before} to ${after}, expected it to be 250 less`);
+  }
+});
+
 await check('an expense is given a voucher number, and a cash entry one of its own', async () => {
   const expense = await json(
     await pettyPOST(
@@ -200,6 +308,7 @@ await check('an expense is given a voucher number, and a cash entry one of its o
         date: '2026-12-10',
         description: 'Cash loaded into petty cash',
         payment_method: 'Bank withdrawal',
+        reference: 'PETTY-CHECK-DEPOSIT',
       }),
     ),
   );
@@ -308,9 +417,16 @@ await check('the link to a receipt is kept only when it is a proper link', async
 // are given back, so the owner's own first expense is still EXP0001. The
 // numbers are given back from the highest down, because a number can only be
 // given back while it is still the latest one.
+//
+// The rows are taken away **by their marks as well as by their ids** — a row
+// whose id was never read back would otherwise be left in the owner's books,
+// holding a voucher number that the next real entry would then collide with.
 
 if (rowsMade.length) {
-  await sb.from('petty_cash_ledger').delete().in('id', rowsMade);
+  await sb.from('petty_cash_ledger').delete().in('id', rowsMade.filter(Boolean));
+}
+for (const [column, value] of FIXTURE_MARKERS) {
+  await sb.from('petty_cash_ledger').delete().ilike(column, value);
 }
 
 serialsTaken.sort((a, b) => b.serial - a.serial);
