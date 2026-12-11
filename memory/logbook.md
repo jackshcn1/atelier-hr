@@ -51,6 +51,17 @@ belongs to the previous evening. `istDayWindow()` in `lib/logbook.js` is the one
 that works it out, and `isoDay()` refuses anything that is not a whole day — so what
 reaches a query is a date and never a fragment of somebody's typing.
 
+## A day's logbook can be named in the address
+
+`/operations/logbook?date=2026-12-08` opens that day, and the address always carries
+the day, so any day's record can be sent to somebody or kept as a link.
+
+**The address is read on the client, once, and not while the page is being drawn.**
+The server has no address to read, so if the day were read during the first render
+the two would draw different days and React would tear the page down trying to make
+them agree. So the day starts as today on both sides, and the address has its say
+before the day is loaded — which also means the day is fetched **once**, not twice.
+
 ## The revenue it shows is the gross
 
 The order ledger holds what the customer paid, bill for bill — **gross**. The Finance
