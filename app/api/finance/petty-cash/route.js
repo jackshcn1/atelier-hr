@@ -2,6 +2,7 @@ import { requirePermission } from '../../../../lib/access.js';
 import { getSupabase } from '../../../../lib/supabaseServer.js';
 import { pettyVoucherNumber } from '../../../../lib/pettyCash.js';
 import { cleanAttachment } from '../../../../lib/expenseHelpers.js';
+import { fileFrom, safeFileName } from '../../../../lib/attachments.js';
 import {
   PETTY_CASH_FOLDER_NAME,
   driveUploadFailure,
@@ -39,47 +40,6 @@ const WRITABLE = [
   'receipt_url',
   'chellan_url',
 ];
-
-// A receipt is a page or a photograph. Ten megabytes is plenty.
-const ALLOWED = {
-  'application/pdf': 'pdf',
-  'image/jpeg': 'jpg',
-  'image/jpg': 'jpg',
-  'image/png': 'png',
-};
-
-const MAX_BYTES = 10 * 1024 * 1024;
-
-/** A safe file name — the one the file is given in Drive. */
-function safeFileName(name, extension) {
-  const base = String(name || 'receipt')
-    .replace(/\.[A-Za-z0-9]+$/, '')
-    .replace(/[^A-Za-z0-9 _.-]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 80) || 'receipt';
-  return `${base}.${extension}`;
-}
-
-/**
- * The receipt, read from the request.
- *
- * @returns {{file: File|null, error: string|null}}
- */
-function receiptFrom(form) {
-  const file = form?.get?.('file');
-  if (!file || typeof file === 'string' || !file.size) return { file: null, error: null };
-
-  const type = String(file.type || '').toLowerCase();
-  const extension = ALLOWED[type];
-  if (!extension) {
-    return { file: null, error: 'The receipt has to be a PDF or a JPEG (or a PNG).' };
-  }
-  if (file.size > MAX_BYTES) {
-    return { file: null, error: 'The receipt is too large — ten megabytes is the limit.' };
-  }
-  return { file: { file, type, extension }, error: null };
-}
 
 /**
  * The voucher number, taken from the database.
@@ -179,7 +139,7 @@ export async function POST(request) {
     }
 
     // **The receipt**, if one was sent.
-    const { file, error: receiptError } = receiptFrom(form);
+    const { file, error: receiptError } = fileFrom(form, 'file', 'receipt');
     if (receiptError) {
       return Response.json({ success: false, error: receiptError }, { status: 400 });
     }
@@ -221,7 +181,7 @@ export async function POST(request) {
           folderName: PETTY_CASH_FOLDER_NAME,
           // The file is named after its voucher, so the folder reads as the
           // voucher book.
-          fileName: `${voucher.number}-${safeFileName(file.file.name, file.extension)}`,
+          fileName: `${voucher.number}-${safeFileName(file.file.name, file.extension, 'receipt')}`,
           mimeType: file.type,
           body: Buffer.from(await file.file.arrayBuffer()),
         });
