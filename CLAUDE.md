@@ -54,7 +54,7 @@ Navigation is grouped into module dropdown families + standalone links. Each mod
    - Org Chart (`/orgchart`) — Hierarchical team structure
 
 2. **Operations**
-   - Checklists (`/checklists`) — Daily opening/closing and hygiene checklists
+   - Checklists (`/checklists`) — Daily opening/closing and hygiene checklists. **One checklist for one shift, never two** — the runs are written when the Checklists page is opened *and* when the Tasks page is, so **the database holds the guarantee**: a unique index on `(template_id, due_at)`, and a write that yields to it. The scheduler's guard looks for *that shift*, not for "any run of this template today", so a template with two times in the day gets a run for each of them.
    - Tasks (`/tasks`) — Delegated accountability tasks and assignments
    - **Operations (`/operations`) — the module's landing page: four cards, like Finance and Customers.** Clicking Operations opens this page and **not** a sub-page — it used to land straight on Assets, so the other three were one click out of sight.
      - Assets (`/operations/assets`) — the inventory: asset number, condition, status, and which employee holds it
