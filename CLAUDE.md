@@ -260,6 +260,11 @@ Navigation is grouped into module dropdown families + standalone links. Each mod
 - `lib/googleReviews.js` - The pull: our listing is found by its **place id**, and each review is written with **Google's own review id** in `client_order_id`, because a Google review has no platform order id and two of them on the same day would otherwise be one row
 - `app/api/customers/google/route.js` - The **"Read the Google reviews"** button: it asks for the same pull the nightly run makes, for administrators only
 
+## Printing
+- **The stylesheets are template literals.** A **backtick anywhere inside one of them — even inside a CSS comment** — ends the literal, and the page fails to build with a message that points at the comment and says *"Expected '}', got 'lib'"*. Write the file name in a comment without the backticks.
+- **The printed page is not the screen.** A screenshot shows the page as it is on screen; the paper is the `@media print` rules and the `@page` size. **Check the print output itself** — drive a headless browser and write a PDF (`page.pdf({ printBackground: true, preferCSSPageSize: true })`), then look at the first page.
+- **A sheet that has to hold several things is measured, not guessed.** The petty cash sheet is A4 with a 10mm margin, so 190mm is left across and 277mm down; the vouchers are 92mm by 52mm, two across and five down. **Those numbers live in `lib/pettyCash.js`** and the page sets them from there, and `voucherGridFits()` says whether the grid actually fits on the paper — a tile a millimetre too wide pushes the second column off the sheet, and a row too tall pushes the fifth row onto a second sheet.
+
 ## Security & Environment Variables
 - `NEXT_PUBLIC_SUPABASE_URL` — Public Supabase project URL
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — Public anon key (JWT starting with `eyJ...`)
