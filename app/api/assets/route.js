@@ -330,6 +330,8 @@ export async function POST(req) {
   const historyRows = (inserted || []).map(asset => ({
     asset_id: asset.asset_number,
     action: 'created',
+    // **No field** — the whole asset came in, so there is no field to name.
+    field: null,
     previous_value: null,
     new_value: asset.name,
     notes: 'Added to the register',
@@ -451,6 +453,11 @@ export async function PATCH(req) {
     .map(field => ({
       asset_id: assetNumber,
       action: 'updated',
+      // **Which field changed** — the fact, kept beside the note. The note is
+      // the person's own words when they typed one; the field is the column
+      // that moved, and it is what lets anybody ask "when did this thing's
+      // status change?" without reading the whole history.
+      field,
       previous_value: current[field] === null || current[field] === undefined ? null : String(current[field]),
       new_value: changes[field] === null ? null : String(changes[field]),
       notes: body.note || FIELD_LABELS[field] || field,

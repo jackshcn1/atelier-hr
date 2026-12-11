@@ -50,7 +50,7 @@ const MODULES = [
     title: 'Logbook',
     subtitle: "The Day's Record",
     description:
-      'The things that are not part of the daily routine — what anybody wrote down, the assets that came in, and the maintenance that was completed.',
+      'The things that are not part of the daily routine — what anybody wrote down, the assets that came in, a status that moved, and the maintenance that was completed.',
     href: '/operations/logbook',
   },
 ];
