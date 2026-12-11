@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { pettyBalance, pettyRunningBalance } from '../../../../lib/pettyCash.js';
-
 // The petty cash float.
 //
 // One form with two kinds of entry:
@@ -52,9 +51,33 @@ export default function PettyCashPage() {
   // So the file box can be emptied after an entry is saved.
   const fileBox = useRef(null);
 
+  // The vouchers that are to be printed, and the box that picks them all.
+  //
+  // A full A4 sheet for every ten-rupee purchase is a waste of paper, so the
+  // picked vouchers are printed the size of a cheque and packed onto one
+  // sheet — ten to a sheet.
+  const [picked, setPicked] = useState([]);
+  const allBox = useRef(null);
+
   useEffect(() => {
     fetchLedger();
   }, []);
+
+  const togglePick = (id) =>
+    setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
+
+  const toggleAll = () =>
+    setPicked((list) => (list.length === ledger.length ? [] : ledger.map((row) => row.id)));
+
+  // The box at the head of the column says "some of them" when only some are
+  // picked — a tick there would say "all of them", and that is not so.
+  useEffect(() => {
+    if (!allBox.current) return;
+    allBox.current.indeterminate = picked.length > 0 && picked.length < ledger.length;
+  }, [picked, ledger.length]);
+
+  const pickedRows = ledger.filter((row) => picked.includes(row.id));
+  const pickedTotal = pickedRows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
 
   async function fetchLedger() {
     try {
@@ -353,8 +376,39 @@ export default function PettyCashPage() {
           </div>
         </div>
 
+        {/* The vouchers that are picked, and what can be done with them.
+
+            A full A4 sheet for a ten-rupee purchase is a waste of paper, so
+            the picked vouchers are printed the size of a cheque and packed
+            onto one sheet — ten to a sheet. */}
+        {picked.length > 0 && (
+          <div className="sticky top-4 z-10 mb-4 panel bg-white border border-[#ebe8e4] rounded-card shadow-sm px-5 py-4 flex items-center gap-4 flex-wrap">
+            <p className="text-sm">
+              <strong>{picked.length}</strong> voucher(s) picked · ₹{pickedTotal.toLocaleString('en-IN')}
+            </p>
+            <Link
+              href={`/finance/invoice-entry/petty/vouchers?ids=${picked.join(',')}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-primary text-sm px-4 py-2"
+            >
+              Print them on one sheet
+            </Link>
+            <button type="button" onClick={() => setPicked([])} className="btn-secondary text-sm px-3 py-2">
+              Clear
+            </button>
+            <p className="text-xs text-[#6b635c]">
+              Ten to a sheet, each the size of a cheque. The receipt is not on a small voucher — open
+              one on its own for that.
+            </p>
+          </div>
+        )}
+
         <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm overflow-hidden">
           <h2 className="text-lg font-medium text-[#1e1812] p-6 pb-4">The ledger</h2>
+          <p className="text-xs text-[#6b635c] px-6 pb-4 -mt-2">
+            Tick the vouchers to print them together — ten to a sheet, each the size of a cheque.
+          </p>
           {loading ? (
             <p className="p-6 pt-0 text-[#6b635c]">Loading…</p>
           ) : ledger.length === 0 ? (
@@ -365,6 +419,15 @@ export default function PettyCashPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="table-head">
+                  <th className="table-cell text-left w-10">
+                    <input
+                      ref={allBox}
+                      type="checkbox"
+                      checked={ledger.length > 0 && picked.length === ledger.length}
+                      onChange={toggleAll}
+                      aria-label="Pick every voucher"
+                    />
+                  </th>
                   <th className="table-cell text-left">Date</th>
                   <th className="table-cell text-left">Voucher</th>
                   <th className="table-cell text-left">Entry</th>
@@ -380,6 +443,14 @@ export default function PettyCashPage() {
                   const isDeposit = item.type === 'deposit';
                   return (
                     <tr key={item.id} className="border-t border-[#f0ede9]">
+                      <td className="table-cell">
+                        <input
+                          type="checkbox"
+                          checked={picked.includes(item.id)}
+                          onChange={() => togglePick(item.id)}
+                          aria-label={`Pick voucher ${item.voucher_no || item.id}`}
+                        />
+                      </td>
                       <td className="table-cell text-[#6b635c] whitespace-nowrap">{item.date}</td>
                       <td className="table-cell whitespace-nowrap">
                         <span className="font-medium">{item.voucher_no || '—'}</span>

@@ -50,9 +50,13 @@ const { GET: pettyOneGET } = await import('../app/api/finance/petty-cash/[id]/ro
 const { GET: pettyReceiptGET } = await import('../app/api/finance/petty-cash/receipt/[id]/route.js');
 const {
   amountInWords,
+  packVouchers,
   pettyBalance,
   pettyRunningBalance,
   pettyVoucherNumber,
+  VOUCHERS_PER_SHEET,
+  voucherGridFits,
+  VOUCHER_TILE,
 } = await import('../lib/pettyCash.js');
 const { createClient } = await import('@supabase/supabase-js');
 
@@ -169,6 +173,71 @@ await check('the amount is written in words, the way a voucher writes it', () =>
   assert.equal(amountInWords(45.5), 'Forty five rupees and fifty paise only');
   assert.equal(amountInWords(0), 'Zero rupees only');
   assert.equal(amountInWords(123456), 'One lakh twenty three thousand four hundred fifty six rupees only');
+});
+
+// ---- The printed sheet ----------------------------------------------------
+//
+// Several vouchers on one A4 sheet, each the size of a bank cheque. The
+// arithmetic is checked here rather than trusted: a tile a millimetre too
+// wide would push the second column off the paper, and a row too tall would
+// push the fifth row onto a second sheet.
+
+await check('ten vouchers fit on one sheet', () => {
+  assert.equal(VOUCHERS_PER_SHEET, 10);
+});
+
+await check('the vouchers fit on the sheet — two across, five down', () => {
+  const grid = voucherGridFits();
+  if (!grid.fits) {
+    throw new Error(
+      `the grid wants ${grid.across}mm across and ${grid.down}mm down, the sheet has ${grid.wide}mm and ${grid.tall}mm`,
+    );
+  }
+  assert.equal(grid.across, 190, 'the two columns and the gap between them');
+  assert.equal(grid.down, 276, 'the five rows and the gaps between them');
+  assert.ok(grid.down <= grid.tall, 'the fifth row must stay on the sheet');
+});
+
+await check('a voucher is about the size of a bank cheque', () => {
+  // A cheque is 88mm by 50mm.
+  assert.ok(VOUCHER_TILE.widthMm >= 88, 'the voucher is narrower than a cheque');
+  assert.ok(VOUCHER_TILE.heightMm >= 50, 'the voucher is shorter than a cheque');
+  assert.ok(VOUCHER_TILE.widthMm <= 100, 'the voucher is wider than a cheque by too much');
+  assert.ok(VOUCHER_TILE.heightMm <= 60, 'the voucher is taller than a cheque by too much');
+});
+
+await check('thirteen vouchers are two sheets — ten on the first, three on the second', () => {
+  const rows = Array.from({ length: 13 }, (_, i) => ({
+    id: `r${i}`,
+    date: '2026-12-11',
+    created_at: `2026-12-11T09:${String(i).padStart(2, '0')}:00Z`,
+  }));
+  const sheets = packVouchers(rows);
+  assert.equal(sheets.length, 2, 'the number of sheets');
+  assert.equal(sheets[0].length, 10, 'the first sheet');
+  assert.equal(sheets[1].length, 3, 'the second sheet');
+});
+
+await check('a voucher that does not fit is not lost, and none is printed twice', () => {
+  const rows = Array.from({ length: 23 }, (_, i) => ({
+    id: `r${i}`,
+    date: '2026-12-11',
+    created_at: `2026-12-11T09:${String(i % 60).padStart(2, '0')}:00Z`,
+  }));
+  const sheets = packVouchers(rows);
+  const printed = sheets.flat().map((row) => row.id);
+  assert.equal(printed.length, 23, 'the number of vouchers printed');
+  assert.equal(new Set(printed).size, 23, 'no voucher is printed twice');
+});
+
+await check('the vouchers are printed in the order they were written in', () => {
+  const rows = [
+    { id: 'c', date: '2026-12-11', created_at: '2026-12-11T12:00:00Z' },
+    { id: 'a', date: '2026-12-09', created_at: '2026-12-09T09:00:00Z' },
+    { id: 'b', date: '2026-12-10', created_at: '2026-12-10T09:00:00Z' },
+  ];
+  const [sheet] = packVouchers(rows);
+  assert.deepEqual(sheet.map((row) => row.id), ['a', 'b', 'c']);
 });
 
 // ---- The number, from the database ---------------------------------------
