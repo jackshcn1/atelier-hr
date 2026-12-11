@@ -55,6 +55,36 @@ go up in one request** — the route takes the serial, uploads the file, and
 writes the entry. Two separate requests would have meant the file had to be
 uploaded before the number was known.
 
+## The money comes from the bank, or by UPI
+
+**"Money came from" is two things only**: *Bank withdrawal* (the default) and
+*UPI*. The till, an owner top-up and cash collected are gone — they were
+never how this float is topped up.
+
+## A bill paid by UPI is recorded as a pair
+
+The owner paid a petty bill himself, by UPI, so **no cash passed through the
+drawer**. But the expense is real and has to be counted, and the float must
+not be drawn down by something that never left the cash.
+
+So the entry is written **twice**: the expense (payment method UPI) and the
+same amount coming in. The two carry a voucher number each, and the float is
+left exactly as it was.
+
+The cost breakdown counts **only the expense rows** (`lib/financeCosts.js`), so
+the cost is counted once and the float is untouched. The paired top-up carries
+the bill's own reference, so the two halves can be found together.
+
+## The float may go short
+
+An employee paid from their own hand and the cash is yet to come from the
+bank. **That is a normal state, not an error** — the page says the float is
+short and explains why, rather than treating it as a fault.
+
+The ledger shows **the float after each entry** (`pettyRunningBalance`), worked
+out oldest first even though the list is newest first. So the cash entry that
+comes later is seen to cover the shortfall and then fill the rest.
+
 ## The tests must give their numbers back
 
 `npm run test:petty-cash` and the sheet check in the finance-route suite
