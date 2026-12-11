@@ -1,12 +1,15 @@
 /*
  * tests/logbook-verify.mjs
  *
- * The logbook: the record of a day.
+ * The logbook: the record of the things that are **not** part of the daily
+ * routine.
  *
- * The logbook is **a reading of the day**, not a second place where the day is
- * written down — the books already record most of it. What is new is the
- * **written entry**: what happened, who was involved, a note, a comment, a
- * photograph of the day's paper.
+ * The owner narrowed it on 11 Dec 2026: the checklists and the tasks are
+ * repetitive and are tracked separately, so they are **not** in the logbook —
+ * and neither are the feedback, the float or the day's trade. What is left is
+ * the **written entry**, the **asset that came in**, and the **maintenance
+ * that was completed** — and only the completion, not the job that was raised
+ * or the estimate that was approved.
  *
  * So there are two kinds of check:
  *
@@ -15,7 +18,9 @@
  *      checked without a database.
  *   2. **The real books.** An entry written through the real route comes back
  *      on the day, keeps what was written, shows both its times, and only an
- *      administrator can take it away.
+ *      administrator can take it away. And the days the books are busy — a
+ *      day of checklists, a day of maintenance moves — show **only** what the
+ *      logbook is for.
  *
  * It raises its own entries and takes them away afterwards, including
  * anything a previous run left behind.
@@ -36,7 +41,6 @@ import {
   dayTimeline,
   istDayWindow,
   onDay,
-  rupees,
   whoWasInvolved,
   withinDay,
 } from '../lib/logbook.js';
@@ -77,6 +81,12 @@ const MARKER = 'ZZ Logbook test entry';
 
 // A day with something on it, so the rules have something to bite on.
 const DAY = '2026-12-11';
+
+/** The IST window of a day, in the words the database understands. */
+function windowOf(day) {
+  const win = istDayWindow(day);
+  return { from: win.start.toISOString(), to: win.end.toISOString() };
+}
 
 let passed = 0;
 async function check(name, fn) {
@@ -135,20 +145,38 @@ await check('a date with no time is compared as a day', () => {
 
 await check('the day reads in the order it happened', () => {
   const lines = dayTimeline(DAY, {
-    checklists: [
-      { id: 1, title: 'Opening', due_at: '2026-12-11T04:00:00Z', submitted_at: '2026-12-11T04:05:00Z', status: 'completed', submitted_by_name: 'Amol' },
+    assets: [
+      { id: 'KICH00001', name: 'Chiller', asset_number: 'KICH00001', brand: 'Voltas', created_at: '2026-12-11T04:00:00Z' },
     ],
-    tasks: [
-      { id: 7, title: 'Call the supplier', completed_at: '2026-12-11T09:00:00Z', status: 'completed', completed_by_name: 'Rishab' },
-    ],
-    jobs: [
-      { id: 'MNT-000001', service_type: 'Repair', requested_at: '2026-12-11T10:00:00Z', asset_serial: 'CH00001', status: 'completed', requested_by: 'Rishab' },
+    completions: [
+      { id: 'log-1', job_id: 'MNT-000001', asset_name: 'Chiller', asset_serial: 'KICH00001', service_type: 'Repair', user_name: 'Rishab', timestamp: '2026-12-11T09:00:00Z' },
     ],
   });
-  assert.equal(lines.length, 3, 'the day did not hold three lines');
-  assert.deepEqual(lines.map(l => l.kind), ['checklist', 'task', 'maintenance'], 'the lines are not in order');
-  assert.equal(lines[0].who, 'Amol', 'the checklist lost who did it');
-  assert.equal(lines[1].who, 'Rishab', 'the task lost who did it');
+  assert.equal(lines.length, 2, 'the day did not hold two lines');
+  assert.deepEqual(lines.map(l => l.kind), ['asset', 'maintenance'], 'the lines are not in order');
+  assert.equal(lines[0].title, 'Chiller', 'the asset lost its name');
+  assert.equal(lines[0].detail.includes('Voltas'), true, 'the asset lost its details');
+  assert.equal(lines[1].title, 'Maintenance completed — Chiller', 'the completion does not say what it was');
+  assert.equal(lines[1].who, 'Rishab', 'the completion lost who did it');
+  assert.equal(lines[1].href, '/operations/maintenance/MNT-000001', 'the completion does not lead to the job');
+  return true;
+});
+
+await check('the recurring work is not in the logbook', () => {
+  // **The owner's instruction (11 Dec 2026):** the checklists and the tasks are
+  // repetitive and are tracked separately — so they are not read into the
+  // logbook, and neither is anything else that happens every day.
+  const lines = dayTimeline(DAY, {
+    checklists: [{ id: 1, title: 'Opening', due_at: '2026-12-11T04:00:00Z', submitted_at: '2026-12-11T04:05:00Z', status: 'completed' }],
+    tasks: [{ id: 7, title: 'Call the supplier', completed_at: '2026-12-11T09:00:00Z', status: 'completed' }],
+    taskLogs: [{ id: 2, action: 'reopened', created_at: '2026-12-11T10:00:00Z' }],
+    jobLogs: [{ id: 3, action: 'approved', timestamp: '2026-12-11T11:00:00Z' }],
+    jobs: [{ id: 'MNT-000002', service_type: 'Repair', requested_at: '2026-12-11T12:30:00Z' }],
+    feedback: [{ id: 4, bill_number: 'B-101', response_date: DAY }],
+    petty: [{ id: 5, type: 'deposit', amount: 5000, date: DAY }],
+    assetLogs: [{ id: 6, action: 'moved', created_at: '2026-12-11T12:00:00Z' }],
+  });
+  assert.equal(lines.length, 0, 'the recurring work came back into the logbook');
   return true;
 });
 
@@ -173,30 +201,17 @@ await check('a written entry sits at the time of the activity, and carries the t
   return true;
 });
 
-await check('an answer with a date and no time goes to the end of the day', () => {
-  const [line] = dayTimeline(DAY, {
-    feedback: [{ id: 1, bill_number: 'B-101', waiter: 'Anoop', comment: 'Cold food', entered_by: 'Anoop', response_date: DAY }],
-  });
-  const win = istDayWindow(DAY);
-  assert.equal(line.at.getTime(), win.end.getTime(), 'the answer was given a time of its own');
-  assert.equal(line.detail.includes('Cold food'), true, 'the answer lost its words');
-  return true;
-});
-
-await check('the day’s figures are counted, and the cash is added up', () => {
+await check('the day’s figures are the logbook’s own counts', () => {
   const figures = dayFigures(DAY, {
-    checklists: [{ id: 1, title: 'Opening', due_at: '2026-12-11T04:00:00Z', submitted_at: '2026-12-11T04:05:00Z', status: 'completed' }],
-    tasks: [{ id: 7, title: 'Call the supplier', completed_at: '2026-12-11T09:00:00Z', status: 'completed' }],
-    petty: [{ id: 1, type: 'deposit', amount: 5000, date: DAY }, { id: 2, type: 'expense', amount: 1200, date: DAY }],
+    assets: [{ id: 'KICH00001', name: 'Chiller', created_at: '2026-12-11T04:00:00Z' }],
+    completions: [
+      { id: 'log-1', job_id: 'MNT-000001', asset_name: 'Chiller', timestamp: '2026-12-11T09:00:00Z' },
+    ],
     entries: [{ id: 3, log_date: DAY, activity_at: '2026-12-11T03:00:00Z', entered_at: '2026-12-11T14:00:00Z', note: 'x' }],
-  }, { count: 214, gross: 421000 });
-  assert.equal(figures.orders, 214, 'the day’s orders were lost');
-  assert.equal(figures.sales, 421000, 'the day’s sales were lost');
-  assert.equal(figures.checksDone, 1, 'the checks done were not counted');
-  assert.equal(figures.tasksClosed, 1, 'the tasks closed were not counted');
+  });
   assert.equal(figures.entriesWritten, 1, 'the entries written were not counted');
-  assert.equal(figures.cashNet, 3800, 'the cash was not added up');
-  assert.equal(rupees(421000), '₹4,21,000.00', 'the money is not written the way the app writes it');
+  assert.equal(figures.assetsIn, 1, 'the assets that came in were not counted');
+  assert.equal(figures.maintenancesDone, 1, 'the maintenances done were not counted');
   return true;
 });
 
@@ -215,6 +230,7 @@ await check('every kind of line has a name and a face', () => {
     assert.ok(LOGBOOK_KINDS[kind].tone, `${kind} has no face`);
   }
   assert.ok(ACTIVITY_TYPES.includes('Incident'), 'the list of kinds has no Incident in it');
+  assert.ok(ACTIVITY_TYPES.includes('Deep clean'), 'the list of kinds has no Deep clean in it');
   assert.equal(dayLabel(DAY), '11 Dec 2026', 'the day is not said the way a person says it');
   return true;
 });
@@ -343,14 +359,90 @@ await check('the entry says when it happened and when it was written down', asyn
   return true;
 });
 
-await check('the day shows what the books already record', async () => {
+await check('the day holds what the logbook is for', async () => {
   const read = await fetch(`${APP}/api/logbook?date=${DAY}`, { headers: boss.headers });
   const day = await read.json();
   assert.ok(read.ok, `the day could not be read: ${day.error || read.status}`);
   assert.ok(Array.isArray(day.timeline), 'the day has no lines');
   assert.ok(day.figures, 'the day has no figures');
-  assert.ok(typeof day.figures.orders === 'number', 'the day has no order count');
-  assert.ok(typeof day.figures.sales === 'number', 'the day has no sales figure');
+  assert.ok(typeof day.figures.entriesWritten === 'number', 'the day has no count of the entries');
+  assert.ok(typeof day.figures.assetsIn === 'number', 'the day has no count of the assets');
+  assert.ok(typeof day.figures.maintenancesDone === 'number', 'the day has no count of the maintenances');
+  return true;
+});
+
+await check('the recurring work is left out, even though it is on the books', async () => {
+  // The day has checklist runs on the books — so a logbook that showed them
+  // would show them here.
+  const { from, to } = windowOf(DAY);
+  const { data: runs } = await service
+    .from('checklist_runs')
+    .select('id, due_at')
+    .gte('due_at', from).lt('due_at', to);
+  assert.ok((runs || []).length > 0, 'the day has no checklist runs, so this proves nothing');
+
+  const read = await fetch(`${APP}/api/logbook?date=${DAY}`, { headers: boss.headers });
+  const day = await read.json();
+  const kinds = new Set((day.timeline || []).map(l => l.kind));
+  assert.equal(kinds.has('checklist'), false, 'a checklist came into the logbook');
+  assert.equal(kinds.has('task'), false, 'a task came into the logbook');
+  assert.equal(kinds.has('feedback'), false, 'a feedback answer came into the logbook');
+  assert.equal(kinds.has('cash'), false, 'the float came into the logbook');
+  return true;
+});
+
+await check('an asset that came in shows on the day it came in', async () => {
+  // The two test chillers were added to the register on 14 Nov 2026.
+  const { from, to } = windowOf('2026-11-14');
+  const { data: onTheBooks } = await service
+    .from('assets')
+    .select('id, name')
+    .gte('created_at', from).lt('created_at', to);
+  assert.ok((onTheBooks || []).length > 0, 'no asset came in on that day, so this proves nothing');
+
+  const read = await fetch(`${APP}/api/logbook?date=2026-11-14`, { headers: boss.headers });
+  const day = await read.json();
+  assert.ok(read.ok, `the day could not be read: ${day.error || read.status}`);
+
+  const assets = (day.timeline || []).filter(l => l.kind === 'asset');
+  assert.equal(assets.length, (onTheBooks || []).length, 'the assets that came in are not all on the day');
+  assert.equal(day.figures.assetsIn, (onTheBooks || []).length, 'the count of the assets is wrong');
+  assert.ok(assets.every(l => String(l.href || '').includes('/operations/assets/')), 'an asset line does not lead to the asset');
+  return true;
+});
+
+await check('a maintenance shows only when it was completed', async () => {
+  // The books hold a day of moves on job MNT-000001 and MNT-000002 — raised,
+  // approved, estimated, assigned, stage changes — and **one** completion.
+  const { from, to } = windowOf('2026-11-30');
+  const { data: logs } = await service
+    .from('maintenance_audit_logs')
+    .select('id, action')
+    .gte('timestamp', from).lt('timestamp', to);
+  const completions = (logs || []).filter(l => l.action === 'completed');
+  assert.ok((logs || []).length > 1, 'the day has only one move on it, so this proves nothing');
+  assert.ok(completions.length > 0, 'nothing was completed that day, so this proves nothing');
+
+  const read = await fetch(`${APP}/api/logbook?date=2026-11-30`, { headers: boss.headers });
+  const day = await read.json();
+  assert.ok(read.ok, `the day could not be read: ${day.error || read.status}`);
+
+  const done = (day.timeline || []).filter(l => l.kind === 'maintenance');
+  assert.equal(done.length, completions.length, 'the logbook does not show exactly the completions');
+  assert.equal(done.length, 1, 'more than one completion showed');
+  assert.ok(done[0].title.includes('Maintenance completed'), 'the line does not say what it was');
+  assert.ok(done[0].detail.includes('KICH00001'), 'the line lost the asset it was done on');
+  assert.equal(done[0].href, '/operations/maintenance/MNT-000001', 'the line does not lead to the job');
+
+  // **And nothing else about that day came with it.** The owner was clear:
+  // "don't need to record all updates in the maintenance page like quote
+  // received, maintenance approved by admin etc".
+  const words = (day.timeline || []).map(l => `${l.title || ''} ${l.detail || ''}`).join(' ');
+  assert.equal(
+    /stage changed|maintenance request approved|estimate (approved|rejected)|as the maintenance poc|job .* raised/i.test(words),
+    false,
+    'an intermediate update came into the logbook',
+  );
   return true;
 });
 
