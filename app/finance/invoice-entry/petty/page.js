@@ -136,37 +136,6 @@ export default function PettyCashPage() {
     }
   }
 
-  function printChellan(item) {
-    const win = window.open('', '_blank');
-    win.document.write(`
-      <html>
-        <head>
-          <title>PETTY CASH CHELLAN</title>
-          <style>
-            body { font-family: monospace; padding: 20px; max-width: 400px; border: 1px solid #000; margin: auto; }
-            h2 { text-align: center; margin-bottom: 20px; }
-            .row { display: flex; justify-content: space-between; margin-bottom: 10px; }
-            .sig { margin-top: 50px; display: flex; justify-content: space-between; }
-          </style>
-        </head>
-        <body>
-          <h2>ATELIER - PETTY CASH CHELLAN</h2>
-          <div class="row"><span>Date:</span> <span>${item.date}</span></div>
-          <div class="row"><span>Voucher No:</span> <span>${item.voucher_no || '—'}</span></div>
-          <div class="row"><span>Paid To:</span> <span>${item.vendor_name || 'N/A'}</span></div>
-          <div class="row"><span>Amount:</span> <span>₹${item.amount}</span></div>
-          <div class="row"><span>Mode:</span> <span>${item.payment_method || 'N/A'}</span></div>
-          <div class="row"><span>Description:</span> <span>${item.description || 'N/A'}</span></div>
-          <div class="sig">
-            <div>_________________<br/>Cashier Signature</div>
-            <div>_________________<br/>Receiver Signature</div>
-          </div>
-          <script>window.print();</script>
-        </body>
-      </html>
-    `);
-  }
-
   const isCashEntry = kind === 'deposit';
 
   return (
@@ -458,11 +427,12 @@ export default function PettyCashPage() {
                               Receipt
                             </a>
                           )}
-                          {!isDeposit && (
-                            <button onClick={() => printChellan(item)} className="text-[#8b6f4e] hover:underline text-xs">
-                              Print chellan
-                            </button>
-                          )}
+                          <Link
+                            href={`/finance/invoice-entry/petty/voucher/${item.id}`}
+                            className="text-[#8b6f4e] hover:underline text-xs"
+                          >
+                            Print voucher
+                          </Link>
                         </div>
                       </td>
                     </tr>

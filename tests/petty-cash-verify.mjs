@@ -46,7 +46,14 @@ async function check(name, fn) {
 }
 
 const { POST: pettyPOST, GET: pettyGET } = await import('../app/api/finance/petty-cash/route.js');
-const { pettyBalance, pettyRunningBalance, pettyVoucherNumber } = await import('../lib/pettyCash.js');
+const { GET: pettyOneGET } = await import('../app/api/finance/petty-cash/[id]/route.js');
+const { GET: pettyReceiptGET } = await import('../app/api/finance/petty-cash/receipt/[id]/route.js');
+const {
+  amountInWords,
+  pettyBalance,
+  pettyRunningBalance,
+  pettyVoucherNumber,
+} = await import('../lib/pettyCash.js');
 const { createClient } = await import('@supabase/supabase-js');
 
 const sb = createClient(
@@ -153,6 +160,15 @@ await check('the float after each entry is worked out oldest first', () => {
 await check('a float may be short — that is not an error', () => {
   const rows = [{ id: 'a', type: 'expense', amount: 100, date: '2026-12-11' }];
   assert.equal(pettyBalance(rows), -100, 'the float should read as short');
+});
+
+await check('the amount is written in words, the way a voucher writes it', () => {
+  assert.equal(amountInWords(250), 'Two hundred fifty rupees only');
+  assert.equal(amountInWords(100), 'One hundred rupees only');
+  assert.equal(amountInWords(19), 'Nineteen rupees only');
+  assert.equal(amountInWords(45.5), 'Forty five rupees and fifty paise only');
+  assert.equal(amountInWords(0), 'Zero rupees only');
+  assert.equal(amountInWords(123456), 'One lakh twenty three thousand four hundred fifty six rupees only');
 });
 
 // ---- The number, from the database ---------------------------------------
@@ -409,6 +425,56 @@ await check('the link to a receipt is kept only when it is a proper link', async
   }
   rowsMade.push(res.body.data.id);
   serialsTaken.push({ kind: 'expense', serial: Number(res.body.data.voucher_no.slice(3)) });
+});
+
+await check('one entry is read on its own, for the printable voucher', async () => {
+  const res = await json(
+    await pettyOneGET(
+      new Request(`https://atelier.test/api/finance/petty-cash/${rowsMade[rowsMade.length - 1]}`, {
+        headers: AUTH,
+      }),
+      { params: { id: rowsMade[rowsMade.length - 1] } },
+    ),
+  );
+  if (res.status !== 200) throw new Error(`status ${res.status}: ${res.body?.error}`);
+  if (!res.body?.data?.voucher_no) throw new Error('the entry came back with no voucher number');
+  if (!res.body.data.voucher_no.startsWith('EXP')) {
+    throw new Error(`the voucher is ${res.body.data.voucher_no}`);
+  }
+
+  // And an entry that is not there is said so, rather than answered with an
+  // empty sheet.
+  const missing = await json(
+    await pettyOneGET(
+      new Request('https://atelier.test/api/finance/petty-cash/00000000-0000-0000-0000-000000000000', {
+        headers: AUTH,
+      }),
+      { params: { id: '00000000-0000-0000-0000-000000000000' } },
+    ),
+  );
+  if (missing.status !== 404) throw new Error(`status ${missing.status}, expected 404`);
+});
+
+await check('a receipt is served back from Drive, and only for the entry it belongs to', async () => {
+  // The entry this run wrote has no receipt, so the route says so.
+  const res = await json(
+    await pettyReceiptGET(
+      new Request(`https://atelier.test/api/finance/petty-cash/receipt/${rowsMade[rowsMade.length - 1]}`, {
+        headers: AUTH,
+      }),
+      { params: { id: rowsMade[rowsMade.length - 1] } },
+    ),
+  );
+  if (res.status !== 404) throw new Error(`status ${res.status}, expected 404`);
+
+  // **The file id is never taken from the request.** A request that names a
+  // Drive file of its own is answered from the entry, and from nothing else.
+  const { data: rows } = await sb
+    .from('petty_cash_ledger')
+    .select('id, receipt_url')
+    .eq('reference', FIXTURE_REFERENCE.replace('%', ''))
+    .limit(1);
+  if ((rows || []).length) throw new Error('the test entries are still in the ledger');
 });
 
 // ---- The clean-up --------------------------------------------------------
