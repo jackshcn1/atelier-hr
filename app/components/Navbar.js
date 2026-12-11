@@ -22,6 +22,7 @@ const ADMIN_NAV = [
       { href: '/operations/assets', label: 'Assets' },
       { href: '/operations/maintenance', label: 'Maintenance' },
       { href: '/operations/compliance', label: 'Compliance' },
+      { href: '/operations/logbook', label: 'Logbook' },
     ]
   },
   {
@@ -77,6 +78,7 @@ const EMPLOYEE_NAV = [
       { href: '/operations/assets', label: 'Assets' },
       { href: '/operations/maintenance', label: 'Maintenance' },
       { href: '/operations/compliance', label: 'Compliance' },
+      { href: '/operations/logbook', label: 'Logbook' },
     ]
   },
   {
@@ -287,6 +289,7 @@ export default function Navbar() {
           { href: '/operations/maintenance', label: 'Maintenance', perm: 'view_maintenance' },
           { href: '/operations/maintenance-pocs', label: 'Maintenance POCs', perm: 'view_maintenance_pocs' },
           { href: '/operations/compliance', label: 'Compliance', perm: 'view_compliance' },
+          { href: '/operations/logbook', label: 'Logbook', perm: 'view_logbook' },
         ] },
         { label: 'Settings', links: [
           { href: '/settings/assets-config', label: 'Asset Config', perm: 'manage_settings' },
@@ -300,6 +303,7 @@ export default function Navbar() {
           { href: '/operations/maintenance', label: 'Maintenance', perm: 'view_maintenance' },
           { href: '/operations/maintenance-pocs', label: 'Maintenance POCs', perm: 'view_maintenance_pocs' },
           { href: '/operations/compliance', label: 'Compliance', perm: 'view_compliance' },
+          { href: '/operations/logbook', label: 'Logbook', perm: 'view_logbook' },
         ] },
         { label: 'Settings', links: [
           { href: '/settings/assets-config', label: 'Asset Config', perm: 'manage_settings' },

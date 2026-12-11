@@ -13,6 +13,8 @@ import Link from 'next/link';
  *   Maintenance       the work orders — what is broken, who is on it, where it stands.
  *   Maintenance POCs  the people we call — their speciality, contact and past work.
  *   Compliance        licences, certifications and inspections, and what expires next.
+ *   Logbook           the day's record — everything that happened, and what was written
+ *                     down about it.
  */
 
 const MODULES = [
@@ -43,6 +45,13 @@ const MODULES = [
     description:
       'Licences, certifications and inspection records, with the ones that expire soon flagged before they lapse.',
     href: '/operations/compliance',
+  },
+  {
+    title: 'Logbook',
+    subtitle: "The Day's Record",
+    description:
+      'Everything that happened at the outlet on a day, read from the books — and what anybody wrote down about it.',
+    href: '/operations/logbook',
   },
 ];
 

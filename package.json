@@ -40,7 +40,8 @@
     "test:revenue": "node tests/revenue-reconciliation-verify.mjs",
     "test:sales": "node tests/sales-verify.mjs",
     "test:access": "node tests/access-verify.mjs",
-    "test:checklists": "node tests/checklist-verify.mjs"
+    "test:checklists": "node tests/checklist-verify.mjs",
+    "test:logbook": "node tests/logbook-verify.mjs"
   },
   "dependencies": {
     "@sparticuz/chromium": "^153.0.0",
