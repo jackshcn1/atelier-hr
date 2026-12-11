@@ -1,4 +1,4 @@
-# The Logbook — the record of a day
+# The Logbook — the record of the things that are not routine
 
 **Where it lives:** `/operations/logbook`, in the Operations module, and a card in
 the Tools toolbox. The way back is the toolbox, like every other tool.
@@ -11,33 +11,53 @@ timestamp of entry (small) and timestamp entered by the user (bigger), POC invol
 name and contact number, comments."* And on who may write it: *"Anyone writes, no
 sign-off. Admin should have capability to delete a log if required."*
 
-## The one idea the whole thing rests on
+## The scope was narrowed on 11 Dec 2026 — read this first
 
-**The logbook reads the books. It copies none of them.**
+The first version read the **whole day** off the books: the checklists, the tasks,
+the task log, the feedback, the float, the maintenance's every move, and the day's
+trade. The owner turned that down:
 
-The ERP already records most of a day: the checklists that were done, the tasks that
-closed, the maintenance that was raised and finished, the feedback written on the
-floor, the cash in and out of the float, the assets that moved. All of it carries the
-time and the person's name.
+> "No, I don't want you to record checlists and tasks and so on. These are repetitive
+> tasks and I want those tracked seperately. This logbook will have things that are
+> not done on a recurring bases (eg. cleaned oil trap, kitchen deep cleaning, met with
+> HDFC bank etc). The only other module that I see updates coming from that's relevant
+> here is Assets and Maintenance. I want to log when a new asset comes in and when a
+> maintenance is completed on an asset (don't need to record all updates in the
+> maintenance page like quote received, maintenance approved by admin etc)."
 
-A logbook that asked people to write all that down again would be a second place
-where the same day is recorded — and the two versions would disagree. So the logbook
-is a **reading**: pick a day, and it lays out what the books already hold.
+**So the logbook is not a reading of the whole day any more. It is the record of the
+things that are *not* part of the routine** — and the recurring work stays where it
+already is:
 
-**What is new is the written entry** — the one thing the books do not say. A person
-writes down what happened: the note, who was involved, a comment, a photograph of the
-day's paper.
+| what | where it lives instead |
+|---|---|
+| the checklists | the Checklists page |
+| the tasks and their log | the Tasks page |
+| the feedback | the Feedback page |
+| the float | the Petty Cash page in Finance |
+| the day's trade | the Sales pages, and Finance for the money |
 
-## A day is made of two kinds of line
+**The one idea the whole thing rests on** is still true, and it is now sharper: **the
+logbook reads the books; it copies none of them.** A logbook that asked people to
+write the checklists down again would be a second place where the same day is
+recorded — and the two versions would disagree.
+
+## A day is made of three kinds of line
 
 | | where it comes from | what it carries |
 |---|---|---|
-| **A thing that happened** | read from the books | who did it, and when |
-| **A written entry** | typed by a person | the note, the POC, the file, and **two times** |
+| **The written entry** | typed by a person | the note, the POC, the file, and **two times** |
+| **An asset came in** | the asset register | the asset, its number, its brand, where it sits |
+| **A maintenance was completed** | the maintenance audit trail | the asset, the work, who did it |
 
-## The two times on an entry
+**A maintenance is here only when it was completed.** The job that was raised, the
+estimate that was approved or rejected, the POC that was assigned, the stage changes
+— those are the maintenance page's own story, and the owner was explicit that the
+logbook does not repeat them. The completion moment is read from
+`maintenance_audit_logs` where `action = 'completed'`; `maintenance_jobs` has no
+`completed_at` column of its own.
 
-The owner asked for both, and they are not the same:
+**The two times on an entry** — the owner asked for both, and they are not the same:
 
 - **`activity_at` — when it happened.** Shown **small**. The line sits in the
   timeline at this time.
@@ -62,18 +82,6 @@ the two would draw different days and React would tear the page down trying to m
 them agree. So the day starts as today on both sides, and the address has its say
 before the day is loaded — which also means the day is fetched **once**, not twice.
 
-## The revenue it shows is the gross
-
-The order ledger holds what the customer paid, bill for bill — **gross**. The Finance
-pages show net sales. The two answer different questions, so they are never added
-together and never swapped, and a page that shows revenue says which one it is. See
-`memory/revenue-reconciliation.md`.
-
-The day's trade is worked out by Postgres itself, through the `exec_sql_select` RPC —
-the ledger runs to tens of thousands of rows and the database refuses to aggregate it
-through the normal API. Cancelled bills are left out, the way the report leaves them
-out.
-
 ## Access
 
 | power | who |
@@ -82,8 +90,10 @@ out.
 | `write_logbook` | everyone — "anyone writes, no sign-off" |
 | `delete_logbook` | **administrators only** (`adminOnly`) — the one power kept back |
 
-The cash of the day is the money, so the cash lines are shown **only to those who may
-enter bills** (`enter_bills`). The float is not everybody's business.
+**Each line is shown to the people who may read the page it comes from.** The asset
+lines need `view_assets` and the maintenance lines need `view_maintenance` — the
+logbook does not hand out what those pages would not. Everybody has both today, so
+the two permissions are a guard rather than a wall.
 
 ## The files
 
@@ -91,7 +101,7 @@ enter bills** (`enter_bills`). The float is not everybody's business.
 |---|---|
 | `lib/logbook.js` | the rules: the day window, the timeline, the figures, who was involved |
 | `app/api/logbook/route.js` | reading the day, writing an entry, the administrator's delete |
-| `app/operations/logbook/page.js` | the page: the day's figures, the form, the day |
+| `app/operations/logbook/page.js` | the page: the day's counts, the form, the day |
 | `supabase/migrations/20261212120000_add_logbook.sql` | the `logbook_entries` table |
 | `tests/logbook-verify.mjs` | the suite (`npm run test:logbook`) |
 
@@ -108,11 +118,16 @@ through the database.
 
 ### The read is done with the service role
 
-Some of the day's tables are closed to the ordinary reader by their own row-level
-rules — the audit trail is the administrator's, and the feedback and the order ledger
-have no public policy at all. **The route is the gate, and it has already asked the
-person for the permission**, so the read goes through the service role. Reading through
-the user's own token would quietly trim the day to what one policy lets through.
+The maintenance audit trail and the asset register are closed to the ordinary reader
+by their own row-level rules. **The route is the gate, and it has already asked the
+person for the permission**, so the read goes through the service role. Reading
+through the user's own token would quietly trim the day to what one policy lets
+through.
+
+**The completion is joined to its job** in the same read — `maintenance_audit_logs`
+left-joined to `maintenance_jobs` — so the line can name the asset and the work. The
+POCs who did the work are resolved from `maintenance_pocs`: `completed_poc_ids`
+first, and the POC on the job when nobody was recorded as having done it.
 
 ## The attachment rules live in one place
 

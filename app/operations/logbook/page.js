@@ -9,7 +9,6 @@ import {
   LOGBOOK_KINDS,
   clockInIST,
   dayLabel,
-  rupees,
 } from '../../../lib/logbook.js';
 import { isoDay } from '../../../lib/sales.js';
 import { todayInIST } from '../../../lib/financePeriod.js';
@@ -20,18 +19,27 @@ import { todayInIST } from '../../../lib/financePeriod.js';
  * The owner's ask: **insights into all the key activities that went on in the
  * outlet on a certain day**, kept for the record and for reference later.
  *
+ * And then, when the owner was asked what it should hold (11 Dec 2026):
+ *
+ *   "No, I don't want you to record checlists and tasks and so on. These are
+ *   repetitive tasks and I want those tracked seperately. This logbook will
+ *   have things that are not done on a recurring bases (eg. cleaned oil trap,
+ *   kitchen deep cleaning, met with HDFC bank etc). The only other module that
+ *   I see updates coming from that's relevant here is Assets and Maintenance.
+ *   I want to log when a new asset comes in and when a maintenance is
+ *   completed on an asset."
+ *
  * So the page is a day, read two ways:
  *
- *   the day as it happened   every checklist that was done, every task that
- *                            closed, every job raised and finished, every
- *                            answer written on the floor, the cash, the
- *                            assets that moved — read from the books that
- *                            already hold them
  *   the day as it was written  the entries people typed: what happened, who
  *                            was involved, a note, a comment, a photograph
+ *   the day as the books saw it  the assets that came in, and the maintenance
+ *                            that was completed — and nothing else
  *
- * **Nothing is copied into the logbook.** The books already record most of
- * the day; the logbook reads them and puts them in one place.
+ * **The recurring work is not here.** The checklists are the checklists, the
+ * tasks are the tasks, the float is in Finance and the trade is in Sales. This
+ * page is for what is left — the things that are not done on a recurring
+ * basis.
  *
  * **Anyone may write an entry, and there is no sign-off.** The owner asked for
  * a log anybody can keep. The one power kept back is the deletion of an
@@ -49,24 +57,16 @@ function shiftDay(day, days) {
 
 /** The figures, as the strip at the top of the day. */
 function Figures({ figures }) {
+  // **The logbook's own counts.** The day's trade and the day's checklists are
+  // not here — they are on the pages that own them.
   const items = [
-    { label: 'Orders', value: String(figures.orders) },
-    { label: 'Gross sales', value: rupees(figures.sales) },
-    {
-      label: 'Checks done',
-      value: `${figures.checksDone} of ${figures.checksTotal}`,
-    },
-    { label: 'Tasks closed', value: String(figures.tasksClosed) },
-    { label: 'Jobs raised', value: String(figures.jobsRaised) },
-    { label: 'Feedback written', value: String(figures.feedbackWritten) },
-    { label: 'Entries written', value: String(figures.entriesWritten) },
+    { label: 'Entries written', value: String(figures.entriesWritten ?? 0) },
+    { label: 'Assets came in', value: String(figures.assetsIn ?? 0) },
+    { label: 'Maintenances done', value: String(figures.maintenancesDone ?? 0) },
   ];
-  if (figures.cashShown) {
-    items.push({ label: 'Cash, net', value: rupees(figures.cashNet) });
-  }
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
       {items.map(item => (
         <div key={item.label} className="panel bg-white border border-rule-soft rounded-card px-4 py-3">
           <div className="text-[10px] uppercase tracking-wide text-ink-muted">{item.label}</div>
@@ -359,8 +359,8 @@ export default function LogbookPage() {
           <div>
             <h1 className="page-title font-serif text-4xl lg:text-5xl">Logbook</h1>
             <p className="page-purpose text-ink-muted text-base lg:text-lg mt-3 max-w-2xl">
-              Everything that happened at the outlet on a day, read from the books —
-              and what anybody wrote down about it.
+              The things that are not part of the daily routine — what anybody wrote
+              down, the assets that came in, and the maintenance that was completed.
             </p>
           </div>
 
@@ -534,9 +534,9 @@ export default function LogbookPage() {
                 The day
               </h2>
               <p className="text-xs text-ink-muted mb-4">
-                Everything the books recorded, in the order it happened, and the
-                entries people wrote. A written entry shows when it was written
-                down as well as when it happened.
+                The assets that came in, the maintenance that was completed, and the
+                entries people wrote — in the order it happened. A written entry
+                shows when it was written down as well as when it happened.
               </p>
 
               {timeline.length === 0 ? (
