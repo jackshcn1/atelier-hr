@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { amountInWords } from '../../../../../../lib/pettyCash.js';
+import {
+  amountInWords,
+  voucherDate,
+  voucherRupees,
+} from '../../../../../../lib/pettyCash.js';
 
 // The petty cash voucher, as it is printed.
 //
@@ -16,24 +20,9 @@ import { amountInWords } from '../../../../../../lib/pettyCash.js';
 // (`@page { size: A4; margin: 0 }` is at the top level of the stylesheet,
 // because that is where the print dialog looks for it), so the sheet is the
 // whole page and nothing of the browser's own is printed on it.
-
-const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
-
-/** A date the way a voucher writes it: 11 December 2026. */
-function voucherDate(value) {
-  if (!value) return '';
-  const d = new Date(`${String(value).slice(0, 10)}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return String(value);
-  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
-}
-
-/** The amount, to the paisa. */
-function rupees(value) {
-  return `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
+//
+// Several vouchers can be printed **on one sheet**, each the size of a cheque
+// — that is the `/finance/invoice-entry/petty/vouchers` page.
 
 export default function PettyVoucherPage() {
   const { id } = useParams();
@@ -126,7 +115,7 @@ export default function PettyVoucherPage() {
                   </tr>
                   <tr>
                     <th>Amount</th>
-                    <td className="voucher-amount">{rupees(entry.amount)}</td>
+                    <td className="voucher-amount">{voucherRupees(entry.amount)}</td>
                     <th>Category</th>
                     <td>{entry.category || '—'}</td>
                   </tr>

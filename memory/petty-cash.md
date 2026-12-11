@@ -102,6 +102,44 @@ when it is a photograph**, the two signatures, and the foot.
 **The old popup chellan is gone.** It opened a small window that browsers can
 block, and it could not carry the receipt.
 
+## Several vouchers on one sheet
+
+The owner asked for it: *"make it so multiple vouchers fit into an A4 sheet.
+For a simple ₹10 purchase, I don't want a full A4 sheet printed… we can click
+and select which all vouchers need to be printed in bulk and the system auto
+aligns them as individual vouchers (as many as will cleanly fit in an A4 —
+normal voucher size, almost like a bank check)."*
+
+So the ledger has a **box beside each entry**, and the picked ones are printed
+on `/finance/invoice-entry/petty/vouchers?ids=…` — **each voucher the size of a
+bank cheque**, packed onto the sheet: **two across, five down, ten to a sheet**.
+
+- **The sheet is A4 (210 × 297mm) with a 10mm margin**, so 190mm is left across
+  and 277mm down. Two tiles of 92mm with a 6mm gap between them fill the width
+  exactly; five rows of 52mm with 4mm gaps fill the height. **The arithmetic is
+  checked, not trusted** (`voucherGridFits()`): a tile a millimetre too wide
+  would push the second column off the paper, and a row too tall would push the
+  fifth row onto a second sheet — so the sheet would carry nine and the tenth
+  would be alone.
+- **The numbers live in `lib/pettyCash.js`** (`VOUCHER_SHEET`, `VOUCHER_TILE`)
+  and the page sets them from there, so the layout and the arithmetic cannot
+  drift apart.
+- **A voucher that does not fit is not lost** — it goes onto the next sheet
+  (`packVouchers`), and each sheet says which it is ("Sheet 1 of 2") so a pile
+  can be put in order.
+- **The order is the order the entries were written in** (oldest first), the
+  same order the float is read in.
+- **The receipt is not on a small voucher** — a photograph does not fit in the
+  space. The full sheet, with the receipt on it, is one click away in the
+  ledger for any single entry.
+- **The wordmark is written out, not printed from the logo**, because a picture
+  that has not loaded yet prints as a blank space.
+- The print dialog opens by itself when the page is ready; a browser that will
+  not open it on its own leaves the sheets on the screen with the button there.
+
+**The full-sheet voucher is still there** — it is the one that carries the
+receipt.
+
 ## The float may go short
 
 An employee paid from their own hand and the cash is yet to come from the
