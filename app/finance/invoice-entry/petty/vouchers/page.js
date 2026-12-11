@@ -15,18 +15,17 @@ import {
 
 // Several vouchers on one A4 sheet.
 //
-// The owner kept paper vouchers by hand, and a **full A4 sheet for a
-// ten-rupee purchase is a waste of paper** — so the vouchers are printed the
-// **size of a bank cheque** and packed onto the sheet: two across, five down,
-// ten to a sheet.
+// **This is the voucher.** The owner kept paper vouchers by hand, and a full
+// A4 sheet for a ten-rupee purchase is a waste of paper — so the vouchers are
+// printed the **size of a bank cheque** and packed onto the sheet: two across,
+// five down, ten to a sheet.
 //
 // A voucher that does not fit on the sheet is not lost — it goes onto the next
 // sheet. The sheets are in the order the entries were written in, so a pile of
 // them can be put in order and signed.
 //
-// **The receipt is not on a small voucher.** A photograph does not fit in the
-// space. The full sheet, with the receipt on it, is one click away in the
-// ledger for any single entry.
+// **The receipt is not printed.** It stays on file, attached to the entry, and
+// is opened from the ledger. The owner said a digital record will do.
 //
 // The wordmark is written out rather than printed from the logo, because a
 // picture that has not loaded yet prints as a blank space, and a voucher is
@@ -76,10 +75,27 @@ function VoucherTile({ entry }) {
           {voucherDate(entry.date)}
           {entry.payment_method ? ` · ${entry.payment_method}` : ''}
         </span>
-        <span className="tile-sign">
-          <span className="tile-line" />
-          <span className="tile-sign-label">{isExpense ? 'Received by' : 'Loaded by'}</span>
-        </span>
+        {/*
+            The signatures.
+
+            **An expense carries two** — the person who issued it and the
+            person who received it. **A cash entry carries one** — the person
+            who took the cash in.
+        */}
+        <div className={`tile-signs ${isExpense ? '' : 'tile-signs--one'}`}>
+          {isExpense && (
+            <span className="tile-sign">
+              <span className="tile-line" />
+              <span className="tile-sign-label">Issued by</span>
+            </span>
+          )}
+          <span className="tile-sign">
+            <span className="tile-line" />
+            <span className="tile-sign-label">
+              {isExpense ? 'Received by' : 'Cash received by'}
+            </span>
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -327,7 +343,7 @@ function BulkVoucherPrint() {
           display: flex;
           align-items: flex-end;
           justify-content: space-between;
-          gap: 3mm;
+          gap: 2mm;
           border-top: 0.2mm solid #e6e1db;
           padding-top: 1.4mm;
         }
@@ -335,8 +351,15 @@ function BulkVoucherPrint() {
           font-size: 6pt;
           color: #6b635c;
           white-space: nowrap;
+          flex: 1;
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
-        .tile-sign { flex: 1; max-width: 40mm; }
+        /* The signatures: two on an expense, one on a cash entry. */
+        .tile-signs { display: flex; gap: 3mm; }
+        .tile-sign { width: 26mm; }
+        .tile-signs--one .tile-sign { width: 45mm; }
         .tile-line {
           display: block;
           border-top: 0.3mm solid #1e1812;

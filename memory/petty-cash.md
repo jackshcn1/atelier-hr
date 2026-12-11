@@ -77,32 +77,8 @@ the bill's own reference, so the two halves can be found together.
 
 ## The printable voucher
 
-Every entry has a voucher of its own, on its own page:
-`/finance/invoice-entry/petty/voucher/[id]`.
-
-**One A4 sheet**: the logo and the title at the head, the voucher number, the
-details in a ruled table, **the amount in words**, **the receipt on the sheet
-when it is a photograph**, the two signatures, and the foot.
-
-- The amount in words is how a voucher says it — Indian counting, lakh and
-  crore, and the paise too (`amountInWords` in `lib/pettyCash.js`).
-- **The receipt is served back from Drive by the site**
-  (`/api/finance/petty-cash/receipt/[id]`), so nobody needs a Google account
-  to see it and the sheet can carry it. **The file id is never taken from the
-  request** — it is read from the entry, so the route can only ever hand out a
-  receipt the site has on record.
-- **The kind of file is written down when it is uploaded** (`receipt_mime`),
-  because the sheet can only carry a photograph — a PDF is said to be on file
-  instead.
-- The print button waits for the receipt to load, so the receipt is not left
-  off the printed voucher.
-- `@page { size: A4; margin: 0 }` is at the top level of the stylesheet, not
-  inside `@media print`, because that is where the print dialog looks for it.
-
-**The old popup chellan is gone.** It opened a small window that browsers can
-block, and it could not carry the receipt.
-
-## Several vouchers on one sheet
+**There is one printable, and it is the cheque-sized one.** Several vouchers on
+one A4 sheet, each the size of a bank cheque.
 
 The owner asked for it: *"make it so multiple vouchers fit into an A4 sheet.
 For a simple ₹10 purchase, I don't want a full A4 sheet printed… we can click
@@ -129,16 +105,43 @@ bank cheque**, packed onto the sheet: **two across, five down, ten to a sheet**.
   can be put in order.
 - **The order is the order the entries were written in** (oldest first), the
   same order the float is read in.
-- **The receipt is not on a small voucher** — a photograph does not fit in the
-  space. The full sheet, with the receipt on it, is one click away in the
-  ledger for any single entry.
+- **The size never changes.** The grid is fixed — ten positions — so picking six
+  prints six at exactly the same size and leaves the other four positions
+  blank. The owner was explicit: *"Keep the size of the vouchers standard, just
+  leave blank space on the rest. Just because there is blank space, don't
+  generate larger vouchers."*
+- **The signatures are on it.** An **expense** carries two — *Issued by* and
+  *Received by*. A **cash entry** carries one — *Cash received by*.
+- **The receipt is not printed.** The owner said *"the attached receipt doesn't
+  need to be on the printout… just a digital record will do"*. The receipt stays
+  attached to the entry, is opened from the ledger, and **the site serves it
+  back from Drive** (`/api/finance/petty-cash/receipt/[id]`), so nobody needs a
+  Google account to see it. **The file id is never taken from the request** — it
+  is read from the entry, so the route can only ever hand out a receipt the site
+  has on record. **The kind of file is written down when it is uploaded**
+  (`receipt_mime`).
+- **The amount in words is on it** — Indian counting, lakh and crore, and the
+  paise too (`amountInWords` in `lib/pettyCash.js`).
 - **The wordmark is written out, not printed from the logo**, because a picture
   that has not loaded yet prints as a blank space.
+- `@page { size: A4; margin: 0 }` is at the top level of the stylesheet, not
+  inside `@media print`, because that is where the print dialog looks for it.
 - The print dialog opens by itself when the page is ready; a browser that will
   not open it on its own leaves the sheets on the screen with the button there.
 
-**The full-sheet voucher is still there** — it is the one that carries the
-receipt.
+**The one-voucher page is gone.** There was a page at
+`/finance/invoice-entry/petty/voucher/[id]` that printed a single voucher on a
+full A4 sheet, with the receipt on it. The owner said: *"I don't understand the
+need for the full A4 sheet one. All vouchers are now in smaller sizes within the
+A4 sheet."* **A voucher that can be printed two different ways is a voucher that
+can be printed the wrong way** — so there is one printable now, and the old
+address **redirects** to the sheet with that one voucher on it. The row's own
+"Print voucher" link is gone too: **the box beside the entry is the one way to
+print**. The route that read one entry on its own went with it; the ledger is
+read once, and the receipt route still reads the entry it serves.
+
+**The old popup chellan is gone.** It opened a small window that browsers can
+block, and it could not carry the receipt.
 
 ## The float may go short
 

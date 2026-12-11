@@ -46,7 +46,6 @@ async function check(name, fn) {
 }
 
 const { POST: pettyPOST, GET: pettyGET } = await import('../app/api/finance/petty-cash/route.js');
-const { GET: pettyOneGET } = await import('../app/api/finance/petty-cash/[id]/route.js');
 const { GET: pettyReceiptGET } = await import('../app/api/finance/petty-cash/receipt/[id]/route.js');
 const {
   amountInWords,
@@ -496,32 +495,16 @@ await check('the link to a receipt is kept only when it is a proper link', async
   serialsTaken.push({ kind: 'expense', serial: Number(res.body.data.voucher_no.slice(3)) });
 });
 
-await check('one entry is read on its own, for the printable voucher', async () => {
-  const res = await json(
-    await pettyOneGET(
-      new Request(`https://atelier.test/api/finance/petty-cash/${rowsMade[rowsMade.length - 1]}`, {
-        headers: AUTH,
-      }),
-      { params: { id: rowsMade[rowsMade.length - 1] } },
-    ),
-  );
-  if (res.status !== 200) throw new Error(`status ${res.status}: ${res.body?.error}`);
-  if (!res.body?.data?.voucher_no) throw new Error('the entry came back with no voucher number');
-  if (!res.body.data.voucher_no.startsWith('EXP')) {
-    throw new Error(`the voucher is ${res.body.data.voucher_no}`);
+await check('the ledger carries every entry the voucher sheet prints', async () => {
+  const ledger = await json(await pettyGET(get()));
+  if (ledger.status !== 200) throw new Error(`status ${ledger.status}`);
+  const last = rowsMade[rowsMade.length - 1];
+  const found = (ledger.body.data || []).find((row) => row.id === last);
+  if (!found) throw new Error('the entry is not in the ledger the sheet is printed from');
+  if (!found.voucher_no) throw new Error('the entry came back with no voucher number');
+  if (!found.voucher_no.startsWith('EXP')) {
+    throw new Error(`the voucher is ${found.voucher_no}`);
   }
-
-  // And an entry that is not there is said so, rather than answered with an
-  // empty sheet.
-  const missing = await json(
-    await pettyOneGET(
-      new Request('https://atelier.test/api/finance/petty-cash/00000000-0000-0000-0000-000000000000', {
-        headers: AUTH,
-      }),
-      { params: { id: '00000000-0000-0000-0000-000000000000' } },
-    ),
-  );
-  if (missing.status !== 404) throw new Error(`status ${missing.status}, expected 404`);
 });
 
 await check('a receipt is served back from Drive, and only for the entry it belongs to', async () => {
