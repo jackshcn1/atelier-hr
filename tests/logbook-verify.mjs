@@ -408,6 +408,13 @@ await check('the logbook is in the Operations menu and in the toolbox', async ()
     await page.goto(`${APP}/tools`, { waitUntil: 'networkidle' });
     const toolbox = await page.locator('body').innerText();
     assert.ok(words(toolbox).includes('logbook'), 'the toolbox does not offer the logbook');
+
+    // **A day's logbook can be named in the address**, so it can be sent to
+    // somebody or kept as a link — which is what a record is for.
+    await page.goto(`${APP}/operations/logbook?date=${DAY}`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(1500);
+    const named = await page.locator('body').innerText();
+    assert.ok(named.includes('11 Dec 2026'), 'the day named in the address was not the day shown');
     return true;
   } finally {
     await browser.close();

@@ -11,6 +11,7 @@ import {
   dayLabel,
   rupees,
 } from '../../../lib/logbook.js';
+import { isoDay } from '../../../lib/sales.js';
 import { todayInIST } from '../../../lib/financePeriod.js';
 
 /**
@@ -158,8 +159,23 @@ function Line({ item, canDelete, onDelete, busy }) {
 export default function LogbookPage() {
   const supabase = useMemo(() => createClient(), []);
 
-  const [profile, setProfile] = useState(null);
+  /**
+   * The day the page opens on.
+   *
+   * **It may be named in the address** — `?date=2026-12-08` — so a day's
+   * logbook can be sent to somebody or kept as a link. The day is the only
+   * thing the address sends, and it must be a whole day.
+   *
+   * The address is read **on the client, once**, and not while the page is
+   * being drawn — the server has no address to read, so the two would draw
+   * different days and the page would tear itself down trying to make them
+   * agree. So the day starts as today on both sides, and the address has its
+   * say before the day is loaded.
+   */
   const [day, setDay] = useState(todayInIST());
+  const [daySettled, setDaySettled] = useState(false);
+
+  const [profile, setProfile] = useState(null);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -195,6 +211,38 @@ export default function LogbookPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /**
+   * The day the page is on, and the address that names it.
+   *
+   * **The address always carries the day**, so the logbook of any day can be
+   * sent to somebody or kept as a link — which is what a record is for.
+   */
+  const chooseDay = useCallback((next) => {
+    const whole = isoDay(next);
+    if (!whole) return;
+    setDay(whole);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('date', whole);
+      window.history.replaceState(null, '', url.toString());
+    }
+  }, []);
+
+  /**
+   * **The address has its say before the day is loaded.**
+   *
+   * The day in the address is read once, here, so the first day that is
+   * fetched is the one that was asked for — and the page is never drawn with
+   * two different days on it.
+   */
+  useEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get('date');
+    const whole = isoDay(asked);
+    if (whole) setDay(whole);
+    setDaySettled(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const load = useCallback(async (forDay) => {
     setLoading(true);
     try {
@@ -214,7 +262,12 @@ export default function LogbookPage() {
     }
   }, [supabase]);
 
-  useEffect(() => { load(day); }, [day, load]);
+  // The day is read from the address first, so the first day fetched is the
+  // one that was asked for.
+  useEffect(() => {
+    if (!daySettled) return;
+    load(day);
+  }, [day, daySettled, load]);
 
   const mayWrite = !profile || can(profile, 'write_logbook');
   const mayDelete = !!profile && can(profile, 'delete_logbook');
@@ -314,7 +367,7 @@ export default function LogbookPage() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setDay(shiftDay(day, -1))}
+              onClick={() => chooseDay(shiftDay(day, -1))}
               className="btn-secondary text-xs px-3 py-1.5"
               aria-label="The day before"
             >
@@ -323,13 +376,13 @@ export default function LogbookPage() {
             <input
               type="date"
               value={day}
-              onChange={e => e.target.value && setDay(e.target.value)}
+              onChange={e => e.target.value && chooseDay(e.target.value)}
               className="field text-sm"
               aria-label="Which day"
             />
             <button
               type="button"
-              onClick={() => setDay(shiftDay(day, 1))}
+              onClick={() => chooseDay(shiftDay(day, 1))}
               className="btn-secondary text-xs px-3 py-1.5"
               aria-label="The day after"
             >
@@ -337,7 +390,7 @@ export default function LogbookPage() {
             </button>
             <button
               type="button"
-              onClick={() => setDay(todayInIST())}
+              onClick={() => chooseDay(todayInIST())}
               className="btn-secondary text-xs px-3 py-1.5"
             >
               Today
