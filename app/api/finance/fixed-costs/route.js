@@ -11,8 +11,14 @@ import { monthCosts } from '../../../../lib/financeCosts.js';
 // than adding to it, so the same rent is never counted twice.
 //
 // GET with a month answers "which of these have their invoice in yet".
+//
+// **Reading the list is not the same power as changing it.** Somebody who may
+// type in a bill has to see the standing costs — a fixed bill has to be
+// ticked off against one of them — so reading the list carries with the
+// power to enter a bill. Changing what the restaurant expects to pay is still
+// the administrator's alone.
 export async function GET(request) {
-  const { denied } = await requirePermission(request, 'manage_standing_costs');
+  const { denied } = await requirePermission(request, 'view_standing_costs');
   if (denied) return denied;
 
   try {
