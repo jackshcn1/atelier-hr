@@ -46,10 +46,11 @@ const sheetStyle = {
 
 function VoucherTile({ entry }) {
   const isExpense = entry.type !== 'deposit';
-  const who = isExpense
-    ? entry.vendor_name || '—'
-    : entry.payment_method || 'Cash';
-  const what = entry.description;
+  // **The float is the cash in the drawer.** A cash entry is money put into
+  // it — the voucher says so, and does not ask where the money came from,
+  // because that is no longer a question the float answers.
+  const who = isExpense ? entry.vendor_name || '—' : entry.description || 'Petty cash';
+  const what = isExpense ? entry.description : null;
 
   return (
     <div className="voucher-tile">
@@ -60,7 +61,7 @@ function VoucherTile({ entry }) {
 
       <div className="tile-main">
         <div className="tile-left">
-          <p className="tile-label">{isExpense ? 'Paid to' : 'Money came from'}</p>
+          <p className="tile-label">{isExpense ? 'Paid to' : 'Cash loaded'}</p>
           <p className="tile-name">{who}</p>
           {what ? <p className="tile-what">{what}</p> : null}
         </div>
@@ -73,7 +74,7 @@ function VoucherTile({ entry }) {
       <div className="tile-foot">
         <span className="tile-date">
           {voucherDate(entry.date)}
-          {entry.payment_method ? ` · ${entry.payment_method}` : ''}
+          {isExpense && entry.payment_method ? ` · ${entry.payment_method}` : ''}
         </span>
         {/*
             The signatures.

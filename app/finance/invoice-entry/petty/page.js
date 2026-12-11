@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { pettyBalance, pettyRunningBalance } from '../../../../lib/pettyCash.js';
+import { isCashPayment, pettyBalance, pettyRunningBalance } from '../../../../lib/pettyCash.js';
 // The petty cash float.
 //
 // One form with two kinds of entry:
@@ -10,9 +10,14 @@ import { pettyBalance, pettyRunningBalance } from '../../../../lib/pettyCash.js'
 //   Cash entry  money loaded into the float — it goes up
 //   Expense     money spent out of the float — it comes down
 //
-// The balance is the running difference between the two, and it is the money
-// actually in the drawer. An expense over the balance shows red: the float
-// has been overdrawn and needs a top-up.
+// **The float is the cash in the drawer.** An expense paid in cash took money
+// out of it; an expense paid by UPI, by card or by bank transfer did not, so
+// it leaves the float exactly as it was. The rule lives in `lib/pettyCash.js`,
+// so the page, the route and the checks cannot disagree about it.
+//
+// The balance is the running difference, and it is the money actually in the
+// drawer. An expense over the balance shows red: the float has been overdrawn
+// and needs a top-up.
 
 const EXPENSE_CATEGORIES = [
   'Groceries',
@@ -24,10 +29,6 @@ const EXPENSE_CATEGORIES = [
   'Staff meal',
   'Other',
 ];
-
-// **Money came from.** The two ways the float is topped up: cash withdrawn
-// from the bank and put in the drawer, or money the owner sent by UPI.
-const CASH_SOURCES = ['Bank withdrawal', 'UPI'];
 
 const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Bank transfer'];
 
@@ -44,7 +45,7 @@ export default function PettyCashPage() {
   const [vendorName, setVendorName] = useState('');
   const [category, setCategory] = useState(EXPENSE_CATEGORIES[0]);
   const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHODS[0]);
-  const [source, setSource] = useState(CASH_SOURCES[0]);  const [reference, setReference] = useState('');
+  const [reference, setReference] = useState('');
 
   // The receipt — the bill, or the slip for a cash top-up.
   const [file, setFile] = useState(null);
@@ -118,8 +119,11 @@ export default function PettyCashPage() {
     body.append('amount', String(value));
     body.append('date', date);
     if (kind === 'deposit') {
+      // A cash entry is money loaded into the float. **It does not ask where
+      // the money came from** — the float is the cash in the drawer, and cash
+      // in the drawer is a cash entry, whatever route the money took to get
+      // here.
       body.append('description', description.trim() || 'Cash loaded into petty cash');
-      body.append('payment_method', source);
     } else {
       body.append('description', description.trim());
       body.append('vendor_name', vendorName.trim());
@@ -149,7 +153,10 @@ export default function PettyCashPage() {
       setMessage(
         (kind === 'deposit'
           ? 'Cash loaded into petty cash.'
-          : 'Expense recorded — it comes off the float.') + (voucher ? ` Voucher ${voucher}.` : '')
+          : isCashPayment(paymentMethod)
+            ? 'Expense recorded — it comes off the float.'
+            : 'Expense recorded — no cash left the drawer, so the float is unchanged.') +
+          (voucher ? ` Voucher ${voucher}.` : '')
       );
       fetchLedger();
     } catch (error) {
@@ -174,8 +181,12 @@ export default function PettyCashPage() {
         <div className="page-head mb-8">
           <h1 className="page-title font-serif text-4xl lg:text-5xl">Petty Cash</h1>
           <p className="page-purpose text-[#6b635c] text-base lg:text-lg mt-3">
-            The cash float. A cash entry loads money into it; an expense takes money out of it.
-            The balance is what is actually in the drawer.
+            The cash float. A cash entry loads money into it; an expense paid in cash takes money out of
+            it. The balance is what is actually in the drawer.
+          </p>
+          <p className="text-sm text-[#6b635c] mt-2">
+            An expense paid by UPI, by card or by bank transfer does not come out of the drawer, so it
+            leaves the float as it was — but it is still a cost, and it is still counted against the month.
           </p>
           <p className="text-sm text-[#6b635c] mt-2">
             Every entry carries a voucher number — <span className="font-medium">EXP</span> for an
@@ -250,35 +261,19 @@ export default function PettyCashPage() {
                 </div>
 
                 {isCashEntry ? (
-                  <>
-                    <div className="field">
-                      <label className="field-label block text-sm font-medium mb-2">Money came from</label>
-                      <select
-                        value={source}
-                        onChange={(e) => setSource(e.target.value)}
-                        className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
-                      >
-                        {CASH_SOURCES.map((s) => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </select>
-                      <p className="text-xs text-[#6b635c] mt-1.5">
-                        {source === 'UPI'
-                          ? 'Money the owner sent by UPI, so it is in the float without going through the drawer.'
-                          : 'Cash withdrawn from the bank and put in the drawer. It covers any shortfall first, and then fills the rest.'}
-                      </p>
-                    </div>
-                    <div className="field md:col-span-2">
-                      <label className="field-label block text-sm font-medium mb-2">Note</label>
-                      <input
-                        type="text"
-                        value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                        placeholder="e.g. Monday float for the kitchen"
-                        className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
-                      />
-                    </div>
-                  </>
+                  <div className="field md:col-span-2">
+                    <label className="field-label block text-sm font-medium mb-2">What it was for</label>
+                    <input
+                      type="text"
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="e.g. Monday float for the kitchen"
+                      className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                    />
+                    <p className="text-xs text-[#6b635c] mt-1.5">
+                      Money put into the drawer. It covers any shortfall first, and then fills the rest.
+                    </p>
+                  </div>
                 ) : (
                   <>
                     <div className="field">
@@ -316,9 +311,9 @@ export default function PettyCashPage() {
                         ))}
                       </select>
                       <p className="text-xs text-[#6b635c] mt-1.5">
-                        {paymentMethod === 'UPI'
-                          ? 'Paid by UPI, so no cash passed through the drawer. The same amount is recorded coming in, and the float is left as it was.'
-                          : 'How it was paid. Cash comes out of the drawer, so the float goes down by this much.'}
+                        {isCashPayment(paymentMethod)
+                          ? 'Paid in cash, so it came out of the drawer and the float goes down by this much.'
+                          : 'Paid another way, so no cash passed through the drawer. The float is left as it was, and the cost is still counted.'}
                       </p>
                     </div>
                     <div className="field">
@@ -409,6 +404,10 @@ export default function PettyCashPage() {
           <p className="text-xs text-[#6b635c] px-6 pb-4 -mt-2">
             Tick the vouchers to print them together — ten to a sheet, each the size of a cheque.
           </p>
+          <p className="text-xs text-[#6b635c] px-6 pb-4 -mt-2">
+            The float is the cash in the drawer. An expense paid another way did not come out of the
+            drawer, so nothing is shown against “Out of the float” and the float is left as it was.
+          </p>
           {loading ? (
             <p className="p-6 pt-0 text-[#6b635c]">Loading…</p>
           ) : ledger.length === 0 ? (
@@ -432,8 +431,8 @@ export default function PettyCashPage() {
                   <th className="table-cell text-left">Voucher</th>
                   <th className="table-cell text-left">Entry</th>
                   <th className="table-cell text-left">Details</th>
-                  <th className="table-cell text-right">In</th>
-                  <th className="table-cell text-right">Out</th>
+                  <th className="table-cell text-right">Into the float</th>
+                  <th className="table-cell text-right">Out of the float</th>
                   <th className="table-cell text-right">Float after</th>
                   <th className="table-cell text-right">Action</th>
                 </tr>
@@ -441,6 +440,9 @@ export default function PettyCashPage() {
               <tbody>
                 {ledger.map((item) => {
                   const isDeposit = item.type === 'deposit';
+                  // **The float is the cash in the drawer** — an expense paid
+                  // any other way did not come out of it.
+                  const paidInCash = isCashPayment(item.payment_method);
                   return (
                     <tr key={item.id} className="border-t border-[#f0ede9]">
                       <td className="table-cell">
@@ -465,7 +467,13 @@ export default function PettyCashPage() {
                         {isDeposit && item.description && item.vendor_name && (
                           <span className="block text-xs text-[#6b635c]">{item.description}</span>
                         )}
-                        {item.payment_method && (
+                        {!isDeposit && !paidInCash && (
+                          <span className="block text-xs text-[#6b635c]">
+                            ₹{Number(item.amount).toLocaleString('en-IN')} · paid by {item.payment_method} —
+                            not from the drawer
+                          </span>
+                        )}
+                        {!isDeposit && paidInCash && item.payment_method && (
                           <span className="block text-xs text-[#6b635c]">{item.payment_method}</span>
                         )}
                       </td>
@@ -473,7 +481,7 @@ export default function PettyCashPage() {
                         {isDeposit ? `₹${Number(item.amount).toLocaleString('en-IN')}` : ''}
                       </td>
                       <td className="table-cell text-right text-rose-700 whitespace-nowrap">
-                        {!isDeposit ? `₹${Number(item.amount).toLocaleString('en-IN')}` : ''}
+                        {!isDeposit && paidInCash ? `₹${Number(item.amount).toLocaleString('en-IN')}` : ''}
                       </td>
                       <td className="table-cell text-right whitespace-nowrap">
                         {(() => {
