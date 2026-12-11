@@ -13,6 +13,15 @@ export default function CashflowPage() {
   const [isAdding, setIsAdding] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
 
+  // The check, asked for by hand.
+  //
+  // The money owed by customers is read from Petpooja's Due Payment report,
+  // and the nightly pull reads it once a day — so a bill paid during the day
+  // is still shown as money owed until the next morning. This asks for that
+  // reading on the spot, and the figure is read again afterwards.
+  const [checking, setChecking] = useState(false);
+  const [checkResult, setCheckResult] = useState(null);
+
   const [form, setForm] = useState({
     type: 'inflow',
     description: '',
@@ -46,6 +55,30 @@ export default function CashflowPage() {
   useEffect(() => {
     load(monthFromLocation());
   }, [load]);
+
+  // Bring the money owed by customers up to date, now.
+  //
+  // It is the same run the nightly makes, for the Due Payment report only —
+  // so the pay periods and the variable-pay figures are left alone. The books
+  // are the record, not the message: the figure is read again afterwards.
+  const checkReceivables = async () => {
+    setChecking(true);
+    setCheckResult(null);
+    try {
+      const res = await fetch('/api/finance/sync/receivables', { method: 'POST' });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        setCheckResult({ ok: false, error: json.error || 'Petpooja could not be read.' });
+        return;
+      }
+      setCheckResult({ ok: true, lines: json.data?.lines || [] });
+      await load(period?.key);
+    } catch (error) {
+      setCheckResult({ ok: false, error: error.message || 'Petpooja could not be read.' });
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const saveTransaction = async (event) => {
     event.preventDefault();
@@ -143,12 +176,55 @@ export default function CashflowPage() {
         <section className="mb-12">
           <div className="flex items-baseline justify-between flex-wrap gap-3 mb-4">
             <h2 className="text-lg font-medium text-[#1e1812]">Money owed by customers</h2>
-            {receivables.totals?.asOf && (
-              <p className="text-xs text-[#6b635c]">
-                As of {new Date(receivables.totals.asOf).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
-              </p>
-            )}
+            <div className="flex items-center gap-4 flex-wrap">
+              {receivables.totals?.asOf && (
+                <p className="text-xs text-[#6b635c]">
+                  As of {new Date(receivables.totals.asOf).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                </p>
+              )}
+              {/*
+                  The check, asked for by hand.
+
+                  The figure comes from Petpooja's Due Payment report, and the
+                  nightly pull reads it once a day — so a bill paid during the
+                  day is still shown as money owed until the next morning. This
+                  asks for that reading on the spot. It reads the report from
+                  Petpooja, so it takes a minute or two.
+              */}
+              <button
+                onClick={checkReceivables}
+                disabled={checking}
+                className="btn-secondary text-xs px-3 py-1.5 disabled:opacity-50"
+              >
+                {checking ? 'Checking Petpooja…' : 'Check Petpooja for what’s owed'}
+              </button>
+            </div>
           </div>
+
+          {checkResult && (
+            <div
+              className={`mb-4 panel border rounded-card px-5 py-4 ${
+                checkResult.ok ? 'bg-white border-[#ebe8e4]' : 'bg-[#fdf6f5] border-[#f0d9d4]'
+              }`}
+            >
+              {checkResult.ok ? (
+                <>
+                  <p className="text-sm text-[#1e1812]">
+                    Checked Petpooja. The figure above is up to date.
+                  </p>
+                  {checkResult.lines.map((line) => (
+                    <p key={line} className="text-xs text-[#6b635c] mt-1">
+                      {line}
+                    </p>
+                  ))}
+                </>
+              ) : (
+                <p className="text-sm text-[#8b3a2e]">
+                  Petpooja could not be read: {checkResult.error}
+                </p>
+              )}
+            </div>
+          )}
 
           {receivables.totals?.customerCount > 0 ? (
             <>
@@ -207,7 +283,8 @@ export default function CashflowPage() {
                 No money is owed by customers right now.
               </p>
               <p className="text-xs text-[#8b6f4e] mt-2">
-                It comes from the Petpooja Due Payment report, which the finance sync pulls once a day.
+                It comes from the Petpooja Due Payment report, which the finance sync pulls once a
+                day — or ask for it now, with the button above.
               </p>
             </div>
           )}

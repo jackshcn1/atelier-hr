@@ -252,7 +252,19 @@ figure is "as of this morning" and the page says so ("As of …").
 
 **The "Check Petpooja for payments" button does NOT refresh it.** That button
 pulls **group 9** (purchase invoices) only — the bills *you* owe. The money owed
-*to you* is group 5 and still waits for the night.
+*to you* is group 5 and has a button of its own.
+
+**And on demand: the Cashflow page's "Check Petpooja for what's owed" button.**
+It asks for **group 5** (`?group=5&finance=1`) — the Due Payment report and
+nothing else — on the spot, and reads the figure again afterwards. It is
+**not** a purchase refresh: a refresh names a window of purchases, and the sync
+route refuses to run one beside any report that is not a purchase report, so
+the request carries no `refresh=`. `finance=1` is required, because the
+variable-pay figures and the pay periods are paused. The rules live in
+`lib/receivablesRefresh.js`; the route is
+`app/api/finance/sync/receivables/route.js`; only an administrator may press
+it, and it only runs on the deployed site (Petpooja is reached from there).
+See `memory/petpooja-purchase-refresh.md`.
 
 **Two limits, both worth saying out loud:**
 
