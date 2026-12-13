@@ -322,8 +322,8 @@ export default function EmployeesPage() {
   function triggerBrowserPrint() {
     const clausesHtml = compiledDocData.clauses.map(c => (
       `<div style="margin-bottom: 18px;">
-        <h3 style="font-family: Georgia, serif; font-size: 13px; font-weight: bold; margin: 0 0 4px 0; color: #111827; border-bottom: 1px solid #e5e7eb; padding-bottom: 2px;">${c.name}</h3>
-        <p style="margin: 0; line-height: 1.6; color: #374151; font-size: 11px; white-space: pre-wrap;">${c.text}</p>
+        <h3 style="font-family: Georgia, serif; font-size: 13px; font-weight: bold; margin: 0 0 4px 0; color: #1A1613; border-bottom: 1px solid #E2DCD2; padding-bottom: 2px;">${c.name}</h3>
+        <p style="margin: 0; line-height: 1.6; color: #57504A; font-size: 11px; white-space: pre-wrap;">${c.text}</p>
       </div>`
     )).join('');
 
@@ -333,23 +333,23 @@ export default function EmployeesPage() {
   <title>Onboarding Agreement — ${compiledDocData.name}</title>
   <style>
     @page { size: A4 portrait; margin: 12mm 15mm; }
-    body { font-family: system-ui, -apple-system, sans-serif; font-size: 11px; color: #111; margin: 20px auto; max-width: 750px; line-height: 1.5; }
+    body { font-family: system-ui, -apple-system, sans-serif; font-size: 11px; color: #1A1613; margin: 20px auto; max-width: 750px; line-height: 1.5; }
     h1, h2, h3 { font-family: Georgia, serif; }
-    .header { border-bottom: 2px solid #111; padding-bottom: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end; }
-    .summary { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 4px; padding: 10px; margin-bottom: 18px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; font-size: 11px; }
-    .label { font-size: 9px; text-transform: uppercase; color: #6b7280; font-weight: bold; display: block; }
-    .declaration { background: #f9fafb; border: 1px solid #d1d5db; border-radius: 4px; padding: 12px; margin: 24px 0 32px 0; font-size: 11px; }
-    .sig-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #ccc; }
-    .sig-line { border-bottom: 1px solid #000; padding-bottom: 40px; margin-bottom: 4px; }
+    .header { border-bottom: 2px solid #1A1613; padding-bottom: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end; }
+    .summary { background: #F7F4EF; border: 1px solid #E2DCD2; border-radius: 4px; padding: 10px; margin-bottom: 18px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; font-size: 11px; }
+    .label { font-size: 9px; text-transform: uppercase; color: #7A7168; font-weight: bold; display: block; }
+    .declaration { background: #F7F4EF; border: 1px solid #E2DCD2; border-radius: 4px; padding: 12px; margin: 24px 0 32px 0; font-size: 11px; }
+    .sig-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #E2DCD2; }
+    .sig-line { border-bottom: 1px solid #1A1613; padding-bottom: 40px; margin-bottom: 4px; }
   </style>
 </head>
 <body>
   <div class="header">
     <div>
       <div style="font-size: 20px; font-weight: bold; font-family: Georgia, serif;">ATELIER HOSPITALITY</div>
-      <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #6b7280; font-weight: 600;">Official Appointment & Onboarding Compliance Agreement</div>
+      <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #7A7168; font-weight: 600;">Official Appointment & Onboarding Compliance Agreement</div>
     </div>
-    <div style="text-align: right; font-size: 10px; color: #6b7280; font-family: monospace;">
+    <div style="text-align: right; font-size: 10px; color: #7A7168; font-family: monospace;">
       <div>Ref Code: <strong>${compiledDocData.refCode}</strong></div>
       <div>Date: ${compiledDocData.doj}</div>
     </div>
@@ -377,12 +377,12 @@ export default function EmployeesPage() {
     <div>
       <div class="sig-line"></div>
       <strong>${compiledDocData.name}</strong>
-      <div style="font-size: 9px; color: #6b7280; text-transform: uppercase;">Employee Signature & Date</div>
+      <div style="font-size: 9px; color: #7A7168; text-transform: uppercase;">Employee Signature & Date</div>
     </div>
     <div>
       <div class="sig-line"></div>
       <strong>Atelier Operations / HR</strong>
-      <div style="font-size: 9px; color: #6b7280; text-transform: uppercase;">Authorized Management Signatory & Date</div>
+      <div style="font-size: 9px; color: #7A7168; text-transform: uppercase;">Authorized Management Signatory & Date</div>
     </div>
   </div>
 </body>
@@ -637,8 +637,8 @@ export default function EmployeesPage() {
       setSubmitting(false);
       setMessage(
         account?.ok
-          ? `✓ ${form.name.trim()} successfully onboarded with status: ${calcOnboardingStatus}!`
-          : `✓ ${form.name.trim()} successfully onboarded with status: ${calcOnboardingStatus}! (The sign-in account will be made in a moment.)`
+          ? `${form.name.trim()} successfully onboarded with status: ${calcOnboardingStatus}`
+          : `${form.name.trim()} successfully onboarded with status: ${calcOnboardingStatus} (The sign-in account will be made in a moment.)`
       );
       load();
     } catch (err) {
@@ -648,34 +648,34 @@ export default function EmployeesPage() {
   }
 
   return (
-    <div style={{ paddingBottom: 40 }}>
+    <div className="pb-10">
       {/* Top Header */}
       <div className="page-head">
         <div>
           <h1 className="page-title">Employees</h1>
-          <p className="page-purpose">Showing staff directory with multi-department &amp; status filters.</p>
+          <p className="page-purpose">Everyone on the staff list, with the department and status filters</p>
         </div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             onClick={() => setShowForm(s => !s)}
             className={showForm ? 'btn-secondary' : 'btn-primary'}
           >
-            {showForm ? '✕ Close Form' : '+ Add New Employee'}
+            {showForm ? 'Close Form' : 'Add New Employee'}
           </button>
         </div>
       </div>
 
-      <div className="panel" style={{ marginTop: 14 }}>
-        <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="panel">
+        <div className="panel-body flex flex-col gap-3">
         {/* Status Filters */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#475569', minWidth: 60 }}>Status:</span>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs font-medium text-ink-muted min-w-[60px]">Status:</span>
           {[
-            { id: 'active', label: '✓ Active', activeColor: '#059669', activeBg: '#ecfdf5', activeBorder: '#a7f3d0' },
-            { id: 'on-notice', label: '⏳ On Notice', activeColor: '#d97706', activeBg: '#fffbeb', activeBorder: '#fde68a' },
-            { id: 'exited', label: '🚪 Exited', activeColor: '#dc2626', activeBg: '#fef2f2', activeBorder: '#fecaca' },
-            { id: 'left', label: '🚪 Left', activeColor: '#dc2626', activeBg: '#fef2f2', activeBorder: '#fecaca' },
-            { id: 'terminated', label: '🚪 Terminated', activeColor: '#dc2626', activeBg: '#fef2f2', activeBorder: '#fecaca' }
+            { id: 'active', label: 'Active', tone: 'pill-good' },
+            { id: 'on-notice', label: 'On Notice', tone: 'pill-warn' },
+            { id: 'exited', label: 'Exited', tone: 'pill-bad' },
+            { id: 'left', label: 'Left', tone: 'pill-bad' },
+            { id: 'terminated', label: 'Terminated', tone: 'pill-bad' }
           ].map(st => {
             const isSelected = selectedStatuses.includes(st.id);
             return (
@@ -691,16 +691,7 @@ export default function EmployeesPage() {
                     }
                   });
                 }}
-                className={isSelected ? 'pill-good' : 'btn-quiet'}
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: 16,
-                  fontSize: 12,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  border: isSelected ? `1.5px solid ${st.activeBorder}` : '1px solid #cbd5e1',
-                  transition: 'all 0.15s ease'
-                }}
+                className={`${isSelected ? st.tone : 'pill-quiet'} transition-colors`}
               >
                 {st.label}
               </button>
@@ -709,19 +700,12 @@ export default function EmployeesPage() {
         </div>
 
         {/* Department Filters */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', borderTop: '1px solid #f1f5f9', paddingTop: 8 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#475569', minWidth: 60 }}>Department:</span>
+        <div className="flex items-center gap-2 flex-wrap border-t border-rule-soft pt-3">
+          <span className="text-xs font-medium text-ink-muted min-w-[60px]">Department:</span>
           <button
             type="button"
             onClick={() => setSelectedDepts([])}
-            className={selectedDepts.length === 0 ? 'btn-primary' : 'btn-quiet'}
-            style={{
-              padding: '4px 10px',
-              borderRadius: 16,
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: 'pointer'
-            }}
+            className={selectedDepts.length === 0 ? 'pill bg-ink text-white border border-ink transition-colors' : 'pill-quiet transition-colors'}
           >
             All Departments
           </button>
@@ -740,14 +724,7 @@ export default function EmployeesPage() {
                     }
                   });
                 }}
-                className={isSelected ? 'btn-primary' : 'btn-quiet'}
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: 16,
-                  fontSize: 12,
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                className={isSelected ? 'pill bg-ink text-white border border-ink transition-colors' : 'pill-quiet transition-colors'}
               >
                 {dept}
               </button>
@@ -758,12 +735,12 @@ export default function EmployeesPage() {
       </div>
 
       {error && (
-        <div style={{ background: '#fee2e2', border: '1px solid #f87171', color: '#991b1b', padding: '10px 16px', borderRadius: 6, marginTop: 14, fontWeight: 500 }}>
+        <div className="panel bg-bad-wash border-bad rounded-card p-4 mt-4 text-sm text-bad">
           {error}
         </div>
       )}
       {message && (
-        <div style={{ background: '#ecfdf5', border: '1px solid #10b981', color: '#065f46', padding: '10px 16px', borderRadius: 6, marginTop: 14, fontWeight: 600 }}>
+        <div className="panel bg-good-wash border-good rounded-card p-4 mt-4 text-sm text-good">
           {message}
         </div>
       )}
@@ -772,53 +749,53 @@ export default function EmployeesPage() {
           ADD NEW EMPLOYEE ONBOARDING FORM DRAWER
           ========================================================================= */}
       {showForm && (
-        <form onSubmit={handleAdd} style={{ background: 'white', padding: 24, borderRadius: 10, marginTop: 16, border: '1.5px solid #2563eb', boxShadow: '0 4px 12px rgba(37,99,235,0.1)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, borderBottom: '1.5px solid #e5e7eb', paddingBottom: 12 }}>
+        <form onSubmit={handleAdd} className="panel panel-body mt-4">
+          <div className="flex justify-between items-center gap-4 mb-5 pb-3 border-b border-rule">
             <div>
-              <h2 style={{ margin: 0, fontSize: 20, color: '#1e3a8a', fontWeight: 800 }}>
-                📋 New Employee Onboarding Sheet
+              <h2 className="font-serif text-xl text-ink">
+                New Employee Onboarding Sheet
               </h2>
-              <p style={{ color: '#4b5563', margin: '4px 0 0 0', fontSize: 13 }}>
+              <p className="text-ink-muted text-sm mt-1">
                 Complete all job details, personal history, photo, statutory, and salary numbers for onboarding records.
               </p>
             </div>
-            <span style={{ fontSize: 12, color: '#dc2626', fontWeight: 600 }}>* Required fields</span>
+            <span className="text-xs text-bad">* Required fields</span>
           </div>
 
           {/* SECTION 1: Role, Identification & Dates */}
-          <div style={{ marginBottom: 24 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#1d4ed8', background: '#eff6ff', padding: '6px 12px', borderRadius: 6, marginBottom: 14 }}>
+          <div className="mb-6">
+            <h3 className="font-serif text-lg text-ink border-b border-rule-soft pb-2 mb-4">
               1. Job & Organizational Details
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
-                Employee ID (Petpooja Code) <span style={{ color: '#dc2626' }}>*</span>
+            </h3>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
+              <label className="field-label">
+                Employee ID (Petpooja Code) <span className="text-bad">*</span>
                 <input
                   required
                   placeholder="e.g. 101, 102"
                   value={form.employee_id}
                   onChange={e => setForm({ ...form, employee_id: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, fontFamily: 'monospace', fontWeight: 700, boxSizing: 'border-box' }}
+                  className="field font-mono font-medium"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
-                Full Legal Name <span style={{ color: '#dc2626' }}>*</span>
+              <label className="field-label">
+                Full Legal Name <span className="text-bad">*</span>
                 <input
                   required
                   placeholder="Full name as per Aadhaar/Bank"
                   value={form.name}
                   onChange={e => setForm({ ...form, name: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, fontWeight: 600, boxSizing: 'border-box' }}
+                  className="field font-medium"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Department
                 <select
                   value={form.department}
                   onChange={e => setForm({ ...form, department: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, background: 'white', boxSizing: 'border-box' }}
+                  className="field"
                 >
                   {departments.map(d => (
                     <option key={d} value={d}>{d}</option>
@@ -826,14 +803,14 @@ export default function EmployeesPage() {
                 </select>
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Designation (Role)
                 <input
                   list="desig-options"
                   placeholder="Select or type designation"
                   value={form.designation}
                   onChange={e => setForm({ ...form, designation: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                  className="field"
                 />
                 <datalist id="desig-options">
                   {designations.map(d => (
@@ -842,12 +819,12 @@ export default function EmployeesPage() {
                 </datalist>
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Employment Type
                 <select
                   value={form.employment_type}
                   onChange={e => setForm({ ...form, employment_type: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, background: 'white', boxSizing: 'border-box' }}
+                  className="field"
                 >
                   <option value="full-time">Full-time</option>
                   <option value="probation">Probation</option>
@@ -856,32 +833,32 @@ export default function EmployeesPage() {
                 </select>
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Date of Joining
                 <input
                   type="date"
                   value={form.date_of_joining}
                   onChange={e => setForm({ ...form, date_of_joining: e.target.value })}
-                  style={{ width: '100%', padding: '6px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                  className="field"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Probation End Date
                 <input
                   type="date"
                   value={form.probation_end_date}
                   onChange={e => setForm({ ...form, probation_end_date: e.target.value })}
-                  style={{ width: '100%', padding: '6px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                  className="field"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Reporting Manager
                 <select
                   value={form.reporting_manager_id}
                   onChange={e => setForm({ ...form, reporting_manager_id: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, background: 'white', boxSizing: 'border-box' }}
+                  className="field"
                 >
                   <option value="">None (Top of hierarchy / Direct Admin)</option>
                   {allEmployees.filter(m => isEmployed(m.status)).map(m => (
@@ -892,62 +869,62 @@ export default function EmployeesPage() {
                 </select>
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Standard Hours / Day
                 <input
                   type="number"
                   value={form.standard_hours_per_day}
                   onChange={e => setForm({ ...form, standard_hours_per_day: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                  className="field"
                 />
               </label>
             </div>
           </div>
 
           {/* SECTION 2: Personal Details & Passport Photo */}
-          <div style={{ marginBottom: 24 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#047857', background: '#ecfdf5', padding: '6px 12px', borderRadius: 6, marginBottom: 14 }}>
-              2. Personal Details, Contact & Passport Photo
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+          <div className="mb-6">
+            <h3 className="font-serif text-lg text-ink border-b border-rule-soft pb-2 mb-4">
+              2. Personal Details, Contact &amp; Passport Photo
+            </h3>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
+              <label className="field-label">
                 Phone Number
                 <input
                   type="tel"
                   placeholder="Primary phone number"
                   value={form.phone}
                   onChange={e => setForm({ ...form, phone: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                  className="field"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Email Address
                 <input
                   type="email"
                   placeholder="Personal email"
                   value={form.email}
                   onChange={e => setForm({ ...form, email: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                  className="field"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Date of Birth
                 <input
                   type="date"
                   value={form.dob}
                   onChange={e => setForm({ ...form, dob: e.target.value })}
-                  style={{ width: '100%', padding: '6px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                  className="field"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Gender
                 <select
                   value={form.gender}
                   onChange={e => setForm({ ...form, gender: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, background: 'white', boxSizing: 'border-box' }}
+                  className="field"
                 >
                   <option value="">Select gender…</option>
                   <option value="Male">Male</option>
@@ -957,103 +934,101 @@ export default function EmployeesPage() {
                 </select>
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Blood Group
                 <input
                   placeholder="e.g. O+, B+, A+"
                   value={form.blood_group}
                   onChange={e => setForm({ ...form, blood_group: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                  className="field"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Emergency Contact Name
                 <input
                   placeholder="e.g. Relative / Spouse name"
                   value={form.emergency_contact_name}
                   onChange={e => setForm({ ...form, emergency_contact_name: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                  className="field"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Emergency Contact Phone
                 <input
                   placeholder="Emergency contact phone"
                   value={form.emergency_contact_phone}
                   onChange={e => setForm({ ...form, emergency_contact_phone: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                  className="field"
                 />
               </label>
 
               {/* Passport Photo Upload Box */}
-              <div style={{ border: '1px dashed #059669', borderRadius: 8, padding: 12, background: '#f0fdf4', display: 'flex', gap: 12, alignItems: 'center' }}>
+              <div className="border border-dashed border-good/40 rounded-card p-3 bg-good-wash flex items-center gap-3">
                 {photoPreview ? (
-                  <img src={photoPreview} alt="Preview" style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 6, border: '1px solid #cbd5e1' }} />
+                  <img src={photoPreview} alt="Preview" className="w-16 h-16 shrink-0 object-cover rounded-card border border-rule" />
                 ) : (
-                  <div style={{ width: 64, height: 64, borderRadius: 6, background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: '#64748b' }}>
-                    📷
-                  </div>
+                  <div className="w-16 h-16 shrink-0 rounded-card bg-page border border-rule" />
                 )}
-                <div style={{ flex: 1 }}>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#065f46', marginBottom: 3 }}>
+                <div className="flex-1">
+                  <label className="block text-2xs font-medium text-ink-soft mb-1">
                     Passport-Size Photo
                   </label>
-                  <input type="file" accept="image/*" onChange={handlePhotoChange} style={{ fontSize: 11 }} />
+                  <input type="file" accept="image/*" onChange={handlePhotoChange} className="text-2xs" />
                 </div>
               </div>
             </div>
 
             {/* Address, Previous History & Education */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, marginTop: 12 }}>
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-3 mt-3">
+              <label className="field-label">
                 Residential Address
                 <textarea
                   placeholder="Permanent / Local residential address"
                   value={form.address}
                   onChange={e => setForm({ ...form, address: e.target.value })}
                   rows={2}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                  className="field"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Previous Work History
                 <textarea
                   placeholder="Prior restaurant, hotel or retail experience"
                   value={form.previous_work_history}
                   onChange={e => setForm({ ...form, previous_work_history: e.target.value })}
                   rows={2}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                  className="field"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Education History
                 <textarea
                   placeholder="Degrees, culinary certifications, 10th/12th"
                   value={form.education_history}
                   onChange={e => setForm({ ...form, education_history: e.target.value })}
                   rows={2}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                  className="field"
                 />
               </label>
             </div>
           </div>
 
           {/* SECTION 3: Identity Proofs & Scans */}
-          <div style={{ marginBottom: 24 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#b45309', background: '#fffbeb', padding: '6px 12px', borderRadius: 6, marginBottom: 14 }}>
-              3. Identification Documents & Scans
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, alignItems: 'center' }}>
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+          <div className="mb-6">
+            <h3 className="font-serif text-lg text-ink border-b border-rule-soft pb-2 mb-4">
+              3. Identification Documents &amp; Scans
+            </h3>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3 items-center">
+              <label className="field-label">
                 ID Proof Document Type
                 <select
                   value={form.id_proof_type}
                   onChange={e => setForm({ ...form, id_proof_type: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, background: 'white', boxSizing: 'border-box' }}
+                  className="field"
                 >
                   <option value="Aadhaar">Aadhaar Card</option>
                   <option value="PAN">PAN Card</option>
@@ -1063,70 +1038,70 @@ export default function EmployeesPage() {
                 </select>
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 ID Proof Document Number
                 <input
                   placeholder="e.g. Aadhaar / PAN number"
                   value={form.id_proof_number}
                   onChange={e => setForm({ ...form, id_proof_number: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                  className="field"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 ID Document — Front Scan
                 <input
                   type="file"
                   onChange={e => setIdFrontFile(e.target.files?.[0] || null)}
-                  style={{ width: '100%', padding: '4px', marginTop: 4, fontSize: 11 }}
+                  className="field text-2xs"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 ID Document — Back Scan
                 <input
                   type="file"
                   onChange={e => setIdBackFile(e.target.files?.[0] || null)}
-                  style={{ width: '100%', padding: '4px', marginTop: 4, fontSize: 11 }}
+                  className="field text-2xs"
                 />
               </label>
             </div>
           </div>
 
           {/* SECTION 4: Salary & Variable Pay Schemes */}
-          <div style={{ marginBottom: 24 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#7c3aed', background: '#f5f3ff', padding: '6px 12px', borderRadius: 6, marginBottom: 14 }}>
-              4. Compensation & Variable Pay Schemes
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+          <div className="mb-6">
+            <h3 className="font-serif text-lg text-ink border-b border-rule-soft pb-2 mb-4">
+              4. Compensation &amp; Variable Pay Schemes
+            </h3>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
+              <label className="field-label">
                 Fixed Salary (₹/month)
                 <input
                   type="number"
                   placeholder="e.g. 18000"
                   value={form.current_fixed_salary}
                   onChange={e => setForm({ ...form, current_fixed_salary: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, fontWeight: 700, boxSizing: 'border-box' }}
+                  className="field font-medium"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Variable Pay Target Pool (₹/month)
                 <input
                   type="number"
                   placeholder="e.g. 1500"
                   value={form.current_variable_salary}
                   onChange={e => setForm({ ...form, current_variable_salary: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, fontWeight: 700, boxSizing: 'border-box' }}
+                  className="field font-medium"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Variable Pay Incentive Scheme
                 <select
                   value={form.variable_pay_scheme}
                   onChange={e => setForm({ ...form, variable_pay_scheme: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, background: 'white', boxSizing: 'border-box' }}
+                  className="field"
                 >
                   <option value="">None (Standard / Manual Variable %)</option>
                   {schemes.map(s => (
@@ -1137,28 +1112,28 @@ export default function EmployeesPage() {
             </div>
 
             {/* Statutory applicability */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginTop: 14 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600 }}>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3 mt-3">
+              <label className="flex items-center gap-2 text-sm text-ink">
                 <input
-                  type="checkbox"
+                  type="checkbox" className="accent-ink"
                   checked={form.pf_applicable}
                   onChange={e => setForm({ ...form, pf_applicable: e.target.checked })}
                 />
                 PF Applicable
               </label>
 
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600 }}>
+              <label className="flex items-center gap-2 text-sm text-ink">
                 <input
-                  type="checkbox"
+                  type="checkbox" className="accent-ink"
                   checked={form.esi_applicable}
                   onChange={e => setForm({ ...form, esi_applicable: e.target.checked })}
                 />
                 ESI Applicable
               </label>
 
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600 }}>
+              <label className="flex items-center gap-2 text-sm text-ink">
                 <input
-                  type="checkbox"
+                  type="checkbox" className="accent-ink"
                   checked={form.accommodation_provided || assetsForm.accommodation.enabled}
                   onChange={e => {
                     const checked = e.target.checked;
@@ -1175,40 +1150,40 @@ export default function EmployeesPage() {
           </div>
 
           {/* SECTION 5: Assets Issued & Allocation */}
-          <div style={{ marginBottom: 24 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#e0f2fe', padding: '6px 12px', borderRadius: 6, marginBottom: 14 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: '#0369a1' }}>
-                5. Assets Issued & Deposit Tracking
-              </div>
-              <span style={{ fontSize: 11, color: '#0284c7', fontWeight: 600 }}>
-                Uniforms, accommodation keys & equipment
+          <div className="mb-6">
+            <div className="flex justify-between items-center gap-3 border-b border-rule-soft pb-2 mb-4">
+              <h3 className="font-serif text-lg text-ink">
+                5. Assets Issued &amp; Deposit Tracking
+              </h3>
+              <span className="text-xs text-ink-muted">
+                Uniforms, accommodation keys &amp; equipment
               </span>
             </div>
 
             {/* Default Asset 1: Uniform */}
-            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: 14, marginBottom: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: assetsForm.uniform.enabled ? 12 : 0 }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700, color: '#1e293b', cursor: 'pointer' }}>
+            <div className="bg-page border border-rule-soft rounded-card p-4 mb-3">
+              <div className={`flex justify-between items-center ${assetsForm.uniform.enabled ? 'mb-3' : ''}`}>
+                <label className="flex items-center gap-2 text-sm font-medium text-ink cursor-pointer">
                   <input
-                    type="checkbox"
+                    type="checkbox" className="accent-ink"
                     checked={assetsForm.uniform.enabled}
                     onChange={e => setAssetsForm(prev => ({
                       ...prev,
                       uniform: { ...prev.uniform, enabled: e.target.checked }
                     }))}
                   />
-                  👕 Uniform Issued
+                  Uniform Issued
                 </label>
                 {assetsForm.uniform.enabled && (
-                  <span style={{ fontSize: 11, background: '#dcfce7', color: '#15803d', padding: '2px 8px', borderRadius: 12, fontWeight: 700 }}>
+                  <span className="pill pill-good text-2xs">
                     Status: Issued
                   </span>
                 )}
               </div>
 
               {assetsForm.uniform.enabled && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, paddingTop: 4 }}>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: '#475569' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3 pt-1">
+                  <label className="field-label">
                     Units / Sets
                     <input
                       type="number"
@@ -1219,11 +1194,11 @@ export default function EmployeesPage() {
                         uniform: { ...prev.uniform, units: e.target.value }
                       }))}
                       placeholder="e.g. 2"
-                      style={{ width: '100%', padding: '6px 9px', marginTop: 4, borderRadius: 4, border: '1px solid #cbd5e1', fontSize: 13, boxSizing: 'border-box' }}
+                      className="field"
                     />
                   </label>
 
-                  <label style={{ fontSize: 12, fontWeight: 600, color: '#475569' }}>
+                  <label className="field-label">
                     Size / Spec / Tag #
                     <input
                       type="text"
@@ -1233,11 +1208,11 @@ export default function EmployeesPage() {
                         uniform: { ...prev.uniform, asset_number: e.target.value }
                       }))}
                       placeholder="e.g. Size L (2 Shirts, 2 Aprons)"
-                      style={{ width: '100%', padding: '6px 9px', marginTop: 4, borderRadius: 4, border: '1px solid #cbd5e1', fontSize: 13, boxSizing: 'border-box' }}
+                      className="field"
                     />
                   </label>
 
-                  <label style={{ fontSize: 12, fontWeight: 600, color: '#475569' }}>
+                  <label className="field-label">
                     Deposit Amount (₹)
                     <input
                       type="number"
@@ -1247,11 +1222,11 @@ export default function EmployeesPage() {
                         uniform: { ...prev.uniform, deposit_amount: e.target.value }
                       }))}
                       placeholder="e.g. 500"
-                      style={{ width: '100%', padding: '6px 9px', marginTop: 4, borderRadius: 4, border: '1px solid #cbd5e1', fontSize: 13, boxSizing: 'border-box' }}
+                      className="field"
                     />
                   </label>
 
-                  <label style={{ fontSize: 12, fontWeight: 600, color: '#475569' }}>
+                  <label className="field-label">
                     Date Issued
                     <input
                       type="date"
@@ -1260,7 +1235,7 @@ export default function EmployeesPage() {
                         ...prev,
                         uniform: { ...prev.uniform, date_issued: e.target.value }
                       }))}
-                      style={{ width: '100%', padding: '6px 9px', marginTop: 4, borderRadius: 4, border: '1px solid #cbd5e1', fontSize: 13, boxSizing: 'border-box' }}
+                      className="field"
                     />
                   </label>
                 </div>
@@ -1268,11 +1243,11 @@ export default function EmployeesPage() {
             </div>
 
             {/* Default Asset 2: Accommodation */}
-            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: 14, marginBottom: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: assetsForm.accommodation.enabled ? 12 : 0 }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700, color: '#1e293b', cursor: 'pointer' }}>
+            <div className="bg-page border border-rule-soft rounded-card p-4 mb-3">
+              <div className={`flex justify-between items-center ${assetsForm.accommodation.enabled ? 'mb-3' : ''}`}>
+                <label className="flex items-center gap-2 text-sm font-medium text-ink cursor-pointer">
                   <input
-                    type="checkbox"
+                    type="checkbox" className="accent-ink"
                     checked={assetsForm.accommodation.enabled}
                     onChange={e => {
                       const checked = e.target.checked;
@@ -1283,18 +1258,18 @@ export default function EmployeesPage() {
                       setForm(prev => ({ ...prev, accommodation_provided: checked }));
                     }}
                   />
-                  🏠 Company Accommodation & Facility Keys
+                  Company Accommodation &amp; Facility Keys
                 </label>
                 {assetsForm.accommodation.enabled && (
-                  <span style={{ fontSize: 11, background: '#dcfce7', color: '#15803d', padding: '2px 8px', borderRadius: 12, fontWeight: 700 }}>
+                  <span className="pill pill-good text-2xs">
                     Status: Issued
                   </span>
                 )}
               </div>
 
               {assetsForm.accommodation.enabled && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, paddingTop: 4 }}>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: '#475569' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3 pt-1">
+                  <label className="field-label">
                     Room / Key / Bed #
                     <input
                       type="text"
@@ -1304,11 +1279,11 @@ export default function EmployeesPage() {
                         accommodation: { ...prev.accommodation, asset_number: e.target.value }
                       }))}
                       placeholder="e.g. Room 3B - Bed 2 (Key #08)"
-                      style={{ width: '100%', padding: '6px 9px', marginTop: 4, borderRadius: 4, border: '1px solid #cbd5e1', fontSize: 13, boxSizing: 'border-box' }}
+                      className="field"
                     />
                   </label>
 
-                  <label style={{ fontSize: 12, fontWeight: 600, color: '#475569' }}>
+                  <label className="field-label">
                     Units
                     <input
                       type="number"
@@ -1319,11 +1294,11 @@ export default function EmployeesPage() {
                         accommodation: { ...prev.accommodation, units: e.target.value }
                       }))}
                       placeholder="1"
-                      style={{ width: '100%', padding: '6px 9px', marginTop: 4, borderRadius: 4, border: '1px solid #cbd5e1', fontSize: 13, boxSizing: 'border-box' }}
+                      className="field"
                     />
                   </label>
 
-                  <label style={{ fontSize: 12, fontWeight: 600, color: '#475569' }}>
+                  <label className="field-label">
                     Deposit Amount (₹)
                     <input
                       type="number"
@@ -1333,11 +1308,11 @@ export default function EmployeesPage() {
                         accommodation: { ...prev.accommodation, deposit_amount: e.target.value }
                       }))}
                       placeholder="e.g. 2000"
-                      style={{ width: '100%', padding: '6px 9px', marginTop: 4, borderRadius: 4, border: '1px solid #cbd5e1', fontSize: 13, boxSizing: 'border-box' }}
+                      className="field"
                     />
                   </label>
 
-                  <label style={{ fontSize: 12, fontWeight: 600, color: '#475569' }}>
+                  <label className="field-label">
                     Date Issued
                     <input
                       type="date"
@@ -1346,7 +1321,7 @@ export default function EmployeesPage() {
                         ...prev,
                         accommodation: { ...prev.accommodation, date_issued: e.target.value }
                       }))}
-                      style={{ width: '100%', padding: '6px 9px', marginTop: 4, borderRadius: 4, border: '1px solid #cbd5e1', fontSize: 13, boxSizing: 'border-box' }}
+                      className="field"
                     />
                   </label>
                 </div>
@@ -1354,11 +1329,11 @@ export default function EmployeesPage() {
             </div>
 
             {/* Custom Assets List */}
-            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: 14 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: '#334155' }}>
-                  📦 Additional Custom Assets (Tools, Knives, POS Tablets, Locker Keys)
-                </div>
+            <div className="bg-page border border-rule-soft rounded-card p-4">
+              <div className="flex justify-between items-center mb-3 flex-wrap gap-3">
+                <h4 className="text-sm font-medium text-ink">
+                  Additional Custom Assets (Tools, Knives, POS Tablets, Locker Keys)
+                </h4>
                 <button
                   type="button"
                   onClick={() => setAssetsForm(prev => ({
@@ -1376,24 +1351,21 @@ export default function EmployeesPage() {
                       }
                     ]
                   }))}
-                  style={{
-                    background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe',
-                    padding: '4px 10px', borderRadius: 5, fontSize: 12, fontWeight: 700, cursor: 'pointer'
-                  }}
+                  className="btn-secondary text-xs"
                 >
                   + Add Custom Asset
                 </button>
               </div>
 
               {assetsForm.custom.length === 0 ? (
-                <p style={{ margin: 0, fontSize: 12, color: '#64748b', fontStyle: 'italic' }}>
+                <p className="text-xs text-ink-muted italic">
                   No extra custom assets added yet. Click "+ Add Custom Asset" above to issue knives, POS tabs, or tools.
                 </p>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div className="flex flex-col gap-3">
                   {assetsForm.custom.map((item, idx) => (
-                    <div key={item.id || idx} style={{ background: 'white', border: '1px solid #cbd5e1', borderRadius: 6, padding: 10, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr)) auto', gap: 8, alignItems: 'center' }}>
-                      <label style={{ fontSize: 11, fontWeight: 600, color: '#475569' }}>
+                    <div key={item.id || idx} className="bg-surface border border-rule rounded-card p-3 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))_auto] gap-2 items-center">
+                      <label className="field-label">
                         Asset Name *
                         <input
                           type="text"
@@ -1406,10 +1378,10 @@ export default function EmployeesPage() {
                               custom: prev.custom.map((c, i) => i === idx ? { ...c, name: val } : c)
                             }));
                           }}
-                          style={{ width: '100%', padding: '5px 8px', marginTop: 2, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 12, boxSizing: 'border-box' }}
+                          className="field text-2xs"
                         />
                       </label>
-                      <label style={{ fontSize: 11, fontWeight: 600, color: '#475569' }}>
+                      <label className="field-label">
                         Tag / Serial #
                         <input
                           type="text"
@@ -1422,10 +1394,10 @@ export default function EmployeesPage() {
                               custom: prev.custom.map((c, i) => i === idx ? { ...c, asset_number: val } : c)
                             }));
                           }}
-                          style={{ width: '100%', padding: '5px 8px', marginTop: 2, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 12, boxSizing: 'border-box' }}
+                          className="field text-2xs"
                         />
                       </label>
-                      <label style={{ fontSize: 11, fontWeight: 600, color: '#475569' }}>
+                      <label className="field-label">
                         Qty / Units
                         <input
                           type="number"
@@ -1439,10 +1411,10 @@ export default function EmployeesPage() {
                               custom: prev.custom.map((c, i) => i === idx ? { ...c, units: val } : c)
                             }));
                           }}
-                          style={{ width: '100%', padding: '5px 8px', marginTop: 2, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 12, boxSizing: 'border-box' }}
+                          className="field text-2xs"
                         />
                       </label>
-                      <label style={{ fontSize: 11, fontWeight: 600, color: '#475569' }}>
+                      <label className="field-label">
                         Deposit (₹)
                         <input
                           type="number"
@@ -1455,10 +1427,10 @@ export default function EmployeesPage() {
                               custom: prev.custom.map((c, i) => i === idx ? { ...c, deposit_amount: val } : c)
                             }));
                           }}
-                          style={{ width: '100%', padding: '5px 8px', marginTop: 2, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 12, boxSizing: 'border-box' }}
+                          className="field text-2xs"
                         />
                       </label>
-                      <label style={{ fontSize: 11, fontWeight: 600, color: '#475569' }}>
+                      <label className="field-label">
                         Date Issued
                         <input
                           type="date"
@@ -1470,10 +1442,10 @@ export default function EmployeesPage() {
                               custom: prev.custom.map((c, i) => i === idx ? { ...c, date_issued: val } : c)
                             }));
                           }}
-                          style={{ width: '100%', padding: '5px 8px', marginTop: 2, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 12, boxSizing: 'border-box' }}
+                          className="field text-2xs"
                         />
                       </label>
-                      <label style={{ fontSize: 11, fontWeight: 600, color: '#475569' }}>
+                      <label className="field-label">
                         Status
                         <select
                           value={item.status}
@@ -1484,7 +1456,7 @@ export default function EmployeesPage() {
                               custom: prev.custom.map((c, i) => i === idx ? { ...c, status: val } : c)
                             }));
                           }}
-                          style={{ width: '100%', padding: '5px 8px', marginTop: 2, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 12, background: 'white', boxSizing: 'border-box' }}
+                          className="field text-2xs"
                         >
                           <option value="Issued">Issued</option>
                           <option value="Returned">Returned</option>
@@ -1498,10 +1470,10 @@ export default function EmployeesPage() {
                           ...prev,
                           custom: prev.custom.filter((_, i) => i !== idx)
                         }))}
-                        style={{ background: '#fee2e2', border: '1px solid #fca5a5', color: '#991b1b', fontWeight: 800, cursor: 'pointer', fontSize: 14, padding: '6px 10px', borderRadius: 4, marginTop: 14 }}
+                        className="btn-quiet text-xs text-bad"
                         title="Remove custom asset"
                       >
-                        ✕
+                        Remove
                       </button>
                     </div>
                   ))}
@@ -1511,71 +1483,71 @@ export default function EmployeesPage() {
           </div>
 
           {/* SECTION 6: Bank & Payment Account Details */}
-          <div style={{ marginBottom: 24 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#374151', background: '#f3f4f6', padding: '6px 12px', borderRadius: 6, marginBottom: 14 }}>
-              6. Bank Details & Statutory Registration (Admin Confidential)
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+          <div className="mb-6">
+            <h3 className="font-serif text-lg text-ink border-b border-rule-soft pb-2 mb-4">
+              6. Bank Details &amp; Statutory Registration (Admin Confidential)
+            </h3>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
+              <label className="field-label">
                 Account Holder Name
                 <input
                   placeholder="As per bank passbook"
                   value={form.bank_account_holder_name}
                   onChange={e => setForm({ ...form, bank_account_holder_name: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                  className="field"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Bank Name
                 <input
                   placeholder="e.g. HDFC, SBI, Federal Bank"
                   value={form.bank_name}
                   onChange={e => setForm({ ...form, bank_name: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                  className="field"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Bank Account Number
                 <input
                   placeholder="Account number"
                   value={form.bank_account_number}
                   onChange={e => setForm({ ...form, bank_account_number: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, fontFamily: 'monospace', boxSizing: 'border-box' }}
+                  className="field font-mono"
                 />
               </label>
 
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+              <label className="field-label">
                 Bank IFSC Code
                 <input
                   placeholder="e.g. HDFC0001234"
                   value={form.bank_ifsc_code}
                   onChange={e => setForm({ ...form, bank_ifsc_code: e.target.value.toUpperCase() })}
-                  style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, fontFamily: 'monospace', boxSizing: 'border-box' }}
+                  className="field font-mono"
                 />
               </label>
 
               {form.pf_applicable && (
-                <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+                <label className="field-label">
                   PF Registration Number
                   <input
                     placeholder="PF Number"
                     value={form.pf_number}
                     onChange={e => setForm({ ...form, pf_number: e.target.value })}
-                    style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                    className="field"
                   />
                 </label>
               )}
 
               {form.esi_applicable && (
-                <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+                <label className="field-label">
                   ESI Registration Number
                   <input
                     placeholder="ESI Number"
                     value={form.esi_number}
                     onChange={e => setForm({ ...form, esi_number: e.target.value })}
-                    style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                    className="field"
                   />
                 </label>
               )}
@@ -1585,71 +1557,62 @@ export default function EmployeesPage() {
           {/* =========================================================================
               SECTION 7: ONBOARDING COMPLIANCE CLAUSES & COMPILED PDF DOWNLOAD
               ========================================================================= */}
-          <div style={{ marginBottom: 24, border: '1.5px solid #3b82f6', borderRadius: 8, padding: 18, background: '#f8fafc' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
+          <div className="mb-6 border border-rule rounded-card p-4 bg-page">
+            <div className="flex justify-between items-center flex-wrap gap-4 mb-4">
               <div>
-                <div style={{ fontSize: 16, fontWeight: 800, color: '#1e40af', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span>📜</span> 7. Onboarding Terms, Compliance Contract & Physical Signature Gate
-                </div>
-                <div style={{ fontSize: 12, color: '#475569', marginTop: 3 }}>
-                  Clauses are dynamically merged with live employee details, salary split, assets & policies.
-                </div>
+                <h3 className="font-serif text-lg text-ink">
+                  7. Onboarding Terms, Compliance Contract &amp; Physical Signature Gate
+                </h3>
+                <p className="text-xs text-ink-muted mt-1">
+                  Clauses are dynamically merged with live employee details, salary split, assets &amp; policies.
+                </p>
               </div>
 
               {/* Instant Download / Print Button */}
               <button
                 type="button"
                 onClick={handleDownloadPrintClick}
-                style={{
-                  background: '#1e40af', color: 'white', border: 'none',
-                  padding: '10px 20px', borderRadius: 6, fontWeight: 700, fontSize: 13,
-                  cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8,
-                  boxShadow: '0 2px 6px rgba(30,64,175,0.25)'
-                }}
+                className="btn-primary text-xs"
               >
-                <span>🖨️</span> Download / Print Compiled Agreement (PDF)
+                Download / Print Compiled Agreement (PDF)
               </button>
             </div>
 
             {/* Checklist of Auto-ticked Clauses */}
-            <div style={{ marginBottom: 18 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>
+            <div className="mb-6">
+              <div className="flex justify-between items-center mb-2 flex-wrap gap-2">
+                <div className="text-xs font-medium text-ink">
                   Select Policies & Clauses to Include in Agreement:
                 </div>
                 <a
                   href="/documents?category=onboarding_documentation"
                   target="_blank"
                   rel="noopener noreferrer"
-                  style={{ fontSize: 11, color: '#2563eb', textDecoration: 'none', fontWeight: 700, background: '#eff6ff', padding: '3px 8px', borderRadius: 4, border: '1px solid #bfdbfe' }}
+                  className="btn-quiet text-xs"
                 >
-                  ⚙️ View & Edit Master Clauses →
+                  View &amp; Edit Master Clauses →
                 </a>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 10 }}>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-2">
                 {clauseTemplates.map(c => {
                   const isSelected = !!selectedClauses[c.id];
                   return (
                     <label
                       key={c.id}
-                      style={{
-                        display: 'flex', alignItems: 'flex-start', gap: 8,
-                        background: isSelected ? 'white' : '#f1f5f9',
-                        padding: '8px 12px', borderRadius: 6,
-                        border: isSelected ? '1px solid #93c5fd' : '1px solid #cbd5e1',
-                        cursor: 'pointer', fontSize: 12
-                      }}
+                      className={`flex items-start gap-2 p-3 rounded-control border cursor-pointer text-xs ${
+                        isSelected ? 'bg-surface border-rule' : 'bg-page border-rule-soft opacity-70'
+                      }`}
                     >
                       <input
                         type="checkbox"
+                        className="accent-ink mt-0.5"
                         checked={isSelected}
                         onChange={e => setSelectedClauses(prev => ({ ...prev, [c.id]: e.target.checked }))}
-                        style={{ marginTop: 2 }}
                       />
                       <div>
-                        <strong style={{ color: isSelected ? '#1e293b' : '#64748b' }}>{c.name}</strong>
+                        <strong className={isSelected ? 'text-ink' : 'text-ink-muted'}>{c.name}</strong>
                         {c.default_applicable === 'assets_assigned' && (
-                          <span style={{ fontSize: 10, color: '#0369a1', marginLeft: 6, fontWeight: 600 }}>[Auto for Assets]</span>
+                          <span className="text-2xs text-ink-muted ml-2">[Auto for Assets]</span>
                         )}
                       </div>
                     </label>
@@ -1661,28 +1624,23 @@ export default function EmployeesPage() {
             {/* =========================================================================
                 PERMANENT, ALWAYS-VISIBLE SIGNED DOCUMENT UPLOAD & VERIFICATION CARD
                 ========================================================================= */}
-            <div style={{ background: '#ffffff', border: '1.5px solid #10b981', borderRadius: 8, padding: 16, boxShadow: '0 1px 4px rgba(16,185,129,0.08)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12, borderBottom: '1px solid #e2e8f0', paddingBottom: 8 }}>
-                <div style={{ fontSize: 14, fontWeight: 800, color: '#065f46', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span>✍️</span> Physical Signed Document Collection & Upload
-                </div>
-                <span style={{
-                  fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 12,
-                  background: isSignedCollected ? '#dcfce7' : '#fef3c7',
-                  color: isSignedCollected ? '#15803d' : '#b45309'
-                }}>
-                  {isSignedCollected ? '🟢 Signed Document Verified (Active)' : '🟡 Pending Physical Signature (Draft / Docs Pending)'}
+            <div className="bg-surface border border-rule rounded-card p-4">
+              <div className="flex justify-between items-center flex-wrap gap-3 mb-3 pb-2 border-b border-rule-soft">
+                <h4 className="font-serif text-lg text-ink">
+                  Physical Signed Document Collection &amp; Upload
+                </h4>
+                <span className={`pill text-2xs ${isSignedCollected ? 'pill-good' : 'pill-warn'}`}>
+                  {isSignedCollected ? 'Signed Document Verified (Active)' : 'Pending Physical Signature (Draft / Docs Pending)'}
                 </span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14, alignItems: 'start' }}>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-4 items-start">
                 {/* 1. File Upload Box */}
-                <div style={{ border: '2px dashed #93c5fd', borderRadius: 8, padding: 14, background: '#f8fafc', textAlign: 'center' }}>
-                  <div style={{ fontSize: 24, marginBottom: 4 }}>📄</div>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#1e3a8a', marginBottom: 4 }}>
+                <div className="border-2 border-dashed border-rule rounded-card p-3 bg-page text-center">
+                  <div className="text-xs font-medium text-ink mb-1">
                     Upload Scanned Signed Agreement
                   </div>
-                  <div style={{ fontSize: 11, color: '#64748b', marginBottom: 10 }}>
+                  <div className="text-2xs text-ink-muted mb-2">
                     Accepted: PDF, Scanned Photo (.jpg, .png)
                   </div>
                   <input
@@ -1695,39 +1653,39 @@ export default function EmployeesPage() {
                         setIsSignedCollected(true);
                       }
                     }}
-                    style={{ fontSize: 12, maxWidth: '100%' }}
+                    className="text-xs max-w-full"
                   />
                   {signedFile && (
-                    <div style={{ marginTop: 8, fontSize: 11, color: '#15803d', fontWeight: 700 }}>
-                      ✓ Selected: {signedFile.name} ({(signedFile.size / 1024).toFixed(1)} KB)
+                    <div className="mt-2 text-2xs text-good">
+                      Selected: {signedFile.name} ({(signedFile.size / 1024).toFixed(1)} KB)
                     </div>
                   )}
                 </div>
 
                 {/* 2. Verification Checkbox & Date */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13, fontWeight: 700, color: '#15803d', cursor: 'pointer', background: '#f0fdf4', border: '1px solid #bbf7d0', padding: 10, borderRadius: 6 }}>
+                <div className="flex flex-col gap-3">
+                  <label className="flex items-start gap-2 text-xs font-medium text-good cursor-pointer bg-good-wash border border-good/30 p-3 rounded-control">
                     <input
                       type="checkbox"
+                      className="accent-ink mt-0.5"
                       checked={isSignedCollected}
                       onChange={e => setIsSignedCollected(e.target.checked)}
-                      style={{ marginTop: 3 }}
                     />
                     <div>
-                      <span>Physical signature collected & verified on Day 1</span>
-                      <div style={{ fontSize: 11, fontWeight: 500, color: '#166534', marginTop: 2 }}>
+                      <span>Physical signature collected &amp; verified on Day 1</span>
+                      <div className="text-2xs font-normal text-ink-muted mt-1">
                         Tick this when candidate has physically signed and returned the agreement.
                       </div>
                     </div>
                   </label>
 
-                  <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
-                    Date Signed & Collected:
+                  <label className="field-label">
+                    Date Signed &amp; Collected:
                     <input
                       type="date"
                       value={signedDate}
                       onChange={e => setSignedDate(e.target.value)}
-                      style={{ width: '100%', padding: '6px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #cbd5e1', fontSize: 13, boxSizing: 'border-box' }}
+                      className="field"
                     />
                   </label>
                 </div>
@@ -1736,25 +1694,25 @@ export default function EmployeesPage() {
           </div>
 
           {/* SECTION 8: HR Notes */}
-          <div style={{ marginBottom: 24 }}>
-            <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
+          <div className="mb-6">
+            <label className="field-label">
               Onboarding / HR Notes
               <textarea
                 placeholder="Any special onboarding notes, equipment issued, or shift guidelines"
                 value={form.notes}
                 onChange={e => setForm({ ...form, notes: e.target.value })}
                 rows={2}
-                style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
+                className="field"
               />
             </label>
           </div>
 
           {/* Actions Footer with Draft vs Complete Buttons */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="flex justify-end gap-3 flex-wrap items-center">
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              style={{ background: '#f3f4f6', color: '#374151', border: '1px solid #d1d5db', padding: '10px 18px', borderRadius: 6, fontWeight: 600, cursor: 'pointer' }}
+              className="btn-secondary"
             >
               Cancel
             </button>
@@ -1762,23 +1720,16 @@ export default function EmployeesPage() {
               type="button"
               disabled={submitting}
               onClick={() => handleAdd(null, true)}
-              style={{
-                background: '#f8fafc', color: '#334155', border: '1px solid #cbd5e1',
-                padding: '10px 18px', borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: 'pointer'
-              }}
+              className="btn-secondary"
             >
-              💾 Save as Onboarding Draft
+              Save as Onboarding Draft
             </button>
             <button
               type="submit"
               disabled={submitting}
-              style={{
-                background: isSignedCollected ? '#15803d' : '#2563eb',
-                color: 'white', border: 'none',
-                padding: '10px 24px', borderRadius: 6, fontWeight: 700, fontSize: 14, cursor: 'pointer'
-              }}
+              className="btn-primary"
             >
-              {submitting ? 'Saving Employee & Uploading Scans...' : (isSignedCollected ? '✓ Complete & Activate Employee' : '💾 Save Employee Onboarding')}
+              {submitting ? 'Saving Employee & Uploading Scans...' : (isSignedCollected ? 'Complete & Activate Employee' : 'Save Employee Onboarding')}
             </button>
           </div>
         </form>
@@ -1788,75 +1739,67 @@ export default function EmployeesPage() {
           IN-PAGE MODAL PREVIEW FOR ONBOARDING AGREEMENT
           ========================================================================= */}
       {previewModalOpen && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0,0,0,0.65)', zIndex: 9999,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20
-        }}>
-          <div style={{
-            background: 'white', width: '100%', maxWidth: 840, maxHeight: '90vh',
-            borderRadius: 10, display: 'flex', flexDirection: 'column', overflow: 'hidden',
-            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.3)'
-          }}>
+        <div className="fixed inset-0 z-50 bg-ink/70 flex items-center justify-center p-5">
+          <div className="bg-surface w-full max-w-2xl max-h-[90vh] rounded-card flex flex-col overflow-hidden shadow-float">
             {/* Modal Top Bar */}
-            <div style={{ background: '#1e3a8a', color: 'white', padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div className="bg-ink text-white px-5 py-3 flex justify-between items-center gap-4">
               <div>
-                <div style={{ fontWeight: 800, fontSize: 16 }}>📋 Onboarding Compliance Agreement Preview</div>
-                <div style={{ fontSize: 12, opacity: 0.85 }}>{compiledDocData.name} ({compiledDocData.designation}) • Ready for Print / Physical Sign-off</div>
+                <div className="font-serif text-lg">Onboarding Compliance Agreement Preview</div>
+                <div className="text-xs text-white/80">{compiledDocData.name} ({compiledDocData.designation}) • Ready for Print / Physical Sign-off</div>
               </div>
-              <div style={{ display: 'flex', gap: 10 }}>
+              <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={triggerBrowserPrint}
-                  style={{ background: '#10b981', color: 'white', border: 'none', padding: '8px 16px', borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}
+                  className="btn-secondary text-xs"
                 >
-                  🖨️ Print Agreement / Save PDF
+                  Print Agreement / Save PDF
                 </button>
                 <button
                   type="button"
                   onClick={() => setPreviewModalOpen(false)}
-                  style={{ background: 'rgba(255,255,255,0.2)', color: 'white', border: 'none', padding: '8px 12px', borderRadius: 6, fontWeight: 700, cursor: 'pointer' }}
+                  className="btn text-xs text-white/80 hover:text-white hover:bg-white/10"
                 >
-                  ✕ Close
+                  Close
                 </button>
               </div>
             </div>
 
             {/* Modal Document Body */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: 32, background: '#f8fafc' }}>
-              <div style={{ background: 'white', border: '1px solid #e2e8f0', borderRadius: 6, padding: 32, boxShadow: '0 2px 4px rgba(0,0,0,0.05)', maxWidth: 720, margin: '0 auto' }}>
+            <div className="flex-1 overflow-y-auto p-8 bg-page">
+              <div className="bg-surface border border-rule rounded-card p-8 max-w-3xl mx-auto">
                 {/* Header */}
-                <div style={{ borderBottom: '2px solid #111', paddingBottom: 12, marginBottom: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                <div className="border-b-2 border-ink pb-3 mb-4 flex justify-between items-end">
                   <div>
-                    <div style={{ fontSize: 22, fontWeight: 'bold', fontFamily: 'Georgia, serif', color: '#111827' }}>ATELIER HOSPITALITY</div>
-                    <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: '#6b7280', fontWeight: 600 }}>Official Appointment & Onboarding Compliance Agreement</div>
+                    <div className="font-serif text-xl text-ink">ATELIER HOSPITALITY</div>
+                    <div className="text-2xs uppercase tracking-widest text-ink-muted mt-1">Official Appointment &amp; Onboarding Compliance Agreement</div>
                   </div>
-                  <div style={{ textAlign: 'right', fontSize: 11, color: '#6b7280', fontFamily: 'monospace' }}>
-                    <div>Ref Code: <strong>{compiledDocData.refCode}</strong></div>
+                  <div className="text-right text-2xs text-ink-muted font-mono">
+                    <div>Ref Code: <strong className="text-ink">{compiledDocData.refCode}</strong></div>
                     <div>Date: {compiledDocData.doj}</div>
                   </div>
                 </div>
 
                 {/* Summary Box */}
-                <div style={{ background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: 6, padding: 12, marginBottom: 20, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, fontSize: 12 }}>
-                  <div><span style={{ fontSize: 9, textTransform: 'uppercase', color: '#6b7280', fontWeight: 'bold', display: 'block' }}>Candidate Name</span><strong>{compiledDocData.name}</strong></div>
-                  <div><span style={{ fontSize: 9, textTransform: 'uppercase', color: '#6b7280', fontWeight: 'bold', display: 'block' }}>Designation</span><span>{compiledDocData.designation}</span></div>
-                  <div><span style={{ fontSize: 9, textTransform: 'uppercase', color: '#6b7280', fontWeight: 'bold', display: 'block' }}>Department</span><span>{compiledDocData.department}</span></div>
-                  <div><span style={{ fontSize: 9, textTransform: 'uppercase', color: '#6b7280', fontWeight: 'bold', display: 'block' }}>Date of Joining</span><span>{compiledDocData.doj}</span></div>
-                  <div><span style={{ fontSize: 9, textTransform: 'uppercase', color: '#6b7280', fontWeight: 'bold', display: 'block' }}>Fixed Salary (CTC)</span><span>{compiledDocData.fixedSalary}</span></div>
-                  <div><span style={{ fontSize: 9, textTransform: 'uppercase', color: '#6b7280', fontWeight: 'bold', display: 'block' }}>Variable Target</span><span>{compiledDocData.variableTarget}</span></div>
-                  <div><span style={{ fontSize: 9, textTransform: 'uppercase', color: '#6b7280', fontWeight: 'bold', display: 'block' }}>Employment Type</span><span style={{ textTransform: 'capitalize' }}>{compiledDocData.empType}</span></div>
-                  <div><span style={{ fontSize: 9, textTransform: 'uppercase', color: '#6b7280', fontWeight: 'bold', display: 'block' }}>Contact Phone</span><span>{compiledDocData.phone}</span></div>
+                <div className="bg-page border border-rule-soft rounded-card p-3 mb-5 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2 text-xs">
+                  <div><span className="block text-2xs uppercase tracking-wide text-ink-muted">Candidate Name</span><strong>{compiledDocData.name}</strong></div>
+                  <div><span className="block text-2xs uppercase tracking-wide text-ink-muted">Designation</span><span>{compiledDocData.designation}</span></div>
+                  <div><span className="block text-2xs uppercase tracking-wide text-ink-muted">Department</span><span>{compiledDocData.department}</span></div>
+                  <div><span className="block text-2xs uppercase tracking-wide text-ink-muted">Date of Joining</span><span>{compiledDocData.doj}</span></div>
+                  <div><span className="block text-2xs uppercase tracking-wide text-ink-muted">Fixed Salary (CTC)</span><span>{compiledDocData.fixedSalary}</span></div>
+                  <div><span className="block text-2xs uppercase tracking-wide text-ink-muted">Variable Target</span><span>{compiledDocData.variableTarget}</span></div>
+                  <div><span className="block text-2xs uppercase tracking-wide text-ink-muted">Employment Type</span><span className="capitalize">{compiledDocData.empType}</span></div>
+                  <div><span className="block text-2xs uppercase tracking-wide text-ink-muted">Contact Phone</span><span>{compiledDocData.phone}</span></div>
                 </div>
 
                 {/* Clauses */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div className="flex flex-col gap-4">
                   {compiledDocData.clauses.map(c => (
                     <div key={c.id}>
-                      <h4 style={{ fontFamily: 'Georgia, serif', fontSize: 13, fontWeight: 'bold', margin: '0 0 4px 0', color: '#111827', borderBottom: '1px solid #e5e7eb', paddingBottom: 2 }}>
+                      <h4 className="font-serif text-sm font-medium text-ink border-b border-rule-soft pb-1 mb-1">
                         {c.name}
                       </h4>
-                      <p style={{ margin: 0, lineHeight: 1.6, color: '#374151', fontSize: 11, whiteSpace: 'pre-wrap' }}>
+                      <p className="text-xs text-ink-soft leading-relaxed whitespace-pre-wrap">
                         {c.text}
                       </p>
                     </div>
@@ -1864,24 +1807,24 @@ export default function EmployeesPage() {
                 </div>
 
                 {/* Declaration */}
-                <div style={{ background: '#f9fafb', border: '1px solid #d1d5db', borderRadius: 6, padding: 12, margin: '24px 0 32px 0', fontSize: 11 }}>
-                  <div style={{ fontWeight: 'bold', marginBottom: 4 }}>Declaration & Acceptance:</div>
-                  <div style={{ color: '#374151', lineHeight: 1.5 }}>
-                    I, <strong>{compiledDocData.name}</strong>, acknowledge that I have read, understood, and received a copy of the above terms of employment, compensation breakdown, code of conduct, POSH guidelines, and asset allocation schedule. I unconditionally agree to abide by all the policies and procedures established by Atelier.
+                <div className="bg-page border border-rule rounded-card p-3 my-6 text-xs">
+                  <div className="font-medium text-ink mb-1">Declaration &amp; Acceptance:</div>
+                  <div className="text-ink-soft leading-relaxed">
+                    I, <strong className="text-ink">{compiledDocData.name}</strong>, acknowledge that I have read, understood, and received a copy of the above terms of employment, compensation breakdown, code of conduct, POSH guidelines, and asset allocation schedule. I unconditionally agree to abide by all the policies and procedures established by Atelier.
                   </div>
                 </div>
 
                 {/* Signatures */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 40, textAlign: 'center', marginTop: 30, paddingTop: 20, borderTop: '1px solid #ccc' }}>
+                <div className="grid grid-cols-2 gap-10 text-center mt-8 pt-5 border-t border-rule">
                   <div>
-                    <div style={{ borderBottom: '1px solid #000', paddingBottom: 40, marginBottom: 4 }}></div>
-                    <strong>{compiledDocData.name}</strong>
-                    <div style={{ fontSize: 9, color: '#6b7280', textTransform: 'uppercase' }}>Employee Signature & Date</div>
+                    <div className="border-b border-ink pb-10 mb-1"></div>
+                    <strong className="text-xs text-ink">{compiledDocData.name}</strong>
+                    <div className="text-2xs text-ink-muted uppercase">Employee Signature &amp; Date</div>
                   </div>
                   <div>
-                    <div style={{ borderBottom: '1px solid #000', paddingBottom: 40, marginBottom: 4 }}></div>
-                    <strong>Atelier Operations / HR</strong>
-                    <div style={{ fontSize: 9, color: '#6b7280', textTransform: 'uppercase' }}>Authorized Management Signatory & Date</div>
+                    <div className="border-b border-ink pb-10 mb-1"></div>
+                    <strong className="text-xs text-ink">Atelier Operations / HR</strong>
+                    <div className="text-2xs text-ink-muted uppercase">Authorized Management Signatory &amp; Date</div>
                   </div>
                 </div>
               </div>
@@ -1891,10 +1834,10 @@ export default function EmployeesPage() {
       )}
 
       {/* Employees Table List */}
-      <div style={{ background: 'white', borderRadius: 8, border: '1px solid #e5e7eb', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)', marginTop: 16 }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <div className="panel overflow-hidden mt-6">
+        <table className="w-full">
           <thead>
-            <tr style={{ textAlign: 'left', borderBottom: '2px solid #e5e7eb', background: '#f9fafb', fontSize: 12, textTransform: 'uppercase', color: '#6b7280' }}>
+            <tr>
               <th className="table-head">Employee</th>
               <th className="table-head">Designation</th>
               <th className="table-head">Department</th>
@@ -1911,38 +1854,38 @@ export default function EmployeesPage() {
                 return deptMatch && statusMatch;
               });
               if (visibleData.length === 0) return (
-                <tr><td colSpan={6} style={{ padding: 32, textAlign: 'center', color: '#6b7280' }}>No staff match the selected filters.</td></tr>
+                <tr><td colSpan={6} className="table-cell text-center text-ink-muted">No staff match the selected filters.</td></tr>
               );
               return visibleData.map(emp => (
-                <tr key={emp.employee_id} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                <tr key={emp.employee_id}>
                   <td className="table-cell">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <div style={{ width: 34, height: 34, borderRadius: '50%', background: '#eff6ff', color: '#1d4ed8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: 12 }}>
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-page text-ink-muted border border-rule flex items-center justify-center text-xs font-medium">
                         {emp.name.slice(0, 2).toUpperCase()}
                       </div>
                       <div>
-                        <div style={{ fontWeight: 700, color: '#111827' }}>{emp.name}</div>
-                        <div style={{ fontSize: 11, color: '#6b7280', fontFamily: 'monospace' }}>ID: {emp.employee_id}</div>
+                        <div className="text-sm font-medium text-ink">{emp.name}</div>
+                        <div className="text-2xs text-ink-muted font-mono">ID: {emp.employee_id}</div>
                       </div>
                     </div>
                   </td>
-                  <td className="table-cell" style={{ fontSize: 13, color: '#374151', fontWeight: 500 }}>{emp.designation || 'Staff'}</td>
-                  <td className="table-cell" style={{ fontSize: 13, color: '#374151' }}>{emp.department || 'Unassigned'}</td>
-                  <td className="table-cell" style={{ fontSize: 13, color: '#4b5563' }}>{emp.phone || '—'}</td>
+                  <td className="table-cell">{emp.designation || 'Staff'}</td>
+                  <td className="table-cell">{emp.department || 'Unassigned'}</td>
+                  <td className="table-cell">{emp.phone || '—'}</td>
                   <td className="table-cell">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <span className={emp.status === 'active' ? 'pill-good' : emp.status === 'on-notice' ? 'pill-warn' : 'pill-bad'} style={{ padding: '2px 8px', borderRadius: 12, fontSize: 11, fontWeight: 700 }}>
-                        {emp.status === 'active' ? '✓ ' : emp.status === 'on-notice' ? '⏳ ' : '🚪 '}{statusShortLabel(emp.status)}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={emp.status === 'active' ? 'pill-good' : emp.status === 'on-notice' ? 'pill-warn' : 'pill-bad'}>
+                        {statusShortLabel(emp.status)}
                       </span>
                       {emp.onboarding_status && (
-                        <span className={emp.onboarding_status === 'Active' ? 'pill-good' : 'pill-quiet'} style={{ padding: '1px 6px', borderRadius: 10, fontSize: 10, fontWeight: 600 }}>
+                        <span className={emp.onboarding_status === 'Active' ? 'pill-good' : 'pill-quiet'}>
                           {emp.onboarding_status}
                         </span>
                       )}
                     </div>
                   </td>
                   <td className="table-cell">
-                    <a href={`/employees/${emp.employee_id}`} className="btn-quiet" style={{ fontSize: 13, textDecoration: 'none' }}>View / Edit →</a>
+                    <a href={`/employees/${emp.employee_id}`} className="btn-quiet text-xs whitespace-nowrap">View / Edit →</a>
                   </td>
                 </tr>
               ));

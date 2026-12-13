@@ -258,7 +258,7 @@ export default function OnboardingDocumentPage() {
         }).eq('employee_id', id);
       }
 
-      notify(isSignedCollected ? '✓ Signed documentation verified! Onboarding gate cleared.' : 'Status updated.');
+      notify(isSignedCollected ? 'Signed documentation verified. Onboarding gate cleared.' : 'Status updated.');
       loadData();
     } catch (err) {
       setError(err.message || 'Failed to update signed status.');
@@ -269,17 +269,16 @@ export default function OnboardingDocumentPage() {
 
   if (loading) {
     return (
-      <div className="p-12 text-center text-ink-muted">
-        <div className="inline-block animate-spin text-2xl mb-3">⏳</div>
-        <p className="font-serif text-lg">Compiling customized onboarding documentation…</p>
+      <div className="py-12 text-center">
+        <p className="font-serif text-lg text-ink">Compiling customized onboarding documentation…</p>
       </div>
     );
   }
 
   if (!employee) {
     return (
-      <div className="p-12 text-center text-ink-muted">
-        <p className="font-serif text-lg text-red-600">Employee record not found.</p>
+      <div className="py-12 text-center">
+        <p className="font-serif text-lg text-bad">Employee record not found.</p>
         <a href="/employees" className="btn-secondary text-xs mt-3 inline-block">← Back to Employees</a>
       </div>
     );
@@ -295,47 +294,41 @@ export default function OnboardingDocumentPage() {
       <div className="print:hidden">
         {/* Breadcrumb & Navigation */}
         <div className="flex items-center justify-between gap-4 mb-4">
-          <a href={`/employees/${id}`} className="btn-quiet text-xs font-semibold text-ink-muted hover:text-ink">
+          <a href={`/employees/${id}`} className="btn-quiet text-xs text-ink-muted hover:text-ink">
             ← Back to {employee.name}'s Profile
           </a>
           <div className="text-2xs font-mono text-ink-muted">
-            Employee Ref: <span className="font-bold text-ink">{id}</span>
+            Employee Ref: <span className="font-medium text-ink">{id}</span>
           </div>
         </div>
 
         {/* Global Feedback Messages */}
         {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-800 rounded-control text-xs flex items-center justify-between">
-            <span>⚠️ {error}</span>
-            <button onClick={() => setError('')} className="text-red-600 font-bold ml-2">✕</button>
+          <div className="mb-4 p-3 bg-bad-wash border border-bad rounded-control text-xs text-bad flex items-center justify-between">
+            <span>{error}</span>
+            <button onClick={() => setError('')} className="text-bad font-medium ml-2">Dismiss</button>
           </div>
         )}
         {successMessage && (
-          <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-control text-xs flex items-center justify-between">
+          <div className="mb-4 p-3 bg-good-wash border border-good rounded-control text-xs text-good flex items-center justify-between">
             <span>{successMessage}</span>
-            <button onClick={() => setSuccessMessage('')} className="text-emerald-600 font-bold ml-2">✕</button>
+            <button onClick={() => setSuccessMessage('')} className="text-good font-medium ml-2">Dismiss</button>
           </div>
         )}
 
         {/* Header Summary Banner */}
-        <div className="panel panel-body bg-surface mb-6 p-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="font-mono text-2xs uppercase tracking-wider text-accent font-bold">Onboarding Compliance Package</span>
-                <span className={`text-3xs font-bold px-2 py-0.5 rounded-full border ${
-                  isSignedCollected
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                    : 'bg-amber-50 text-amber-800 border-amber-200'
-                }`}>
-                  {isSignedCollected ? '✓ Signed & Collected' : '⏳ Awaiting Physical Signature'}
+        <div className="panel panel-body mb-6">
+          <div className="page-head mb-0 items-start">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-2 flex-wrap">
+                <span className="text-2xs uppercase tracking-wide text-accent">Onboarding Compliance Package</span>
+                <span className={`pill text-2xs ${isSignedCollected ? 'pill-good' : 'pill-warn'}`}>
+                  {isSignedCollected ? 'Signed & Collected' : 'Awaiting Physical Signature'}
                 </span>
               </div>
-              <h1 className="font-serif text-2xl md:text-3xl font-bold text-ink">
-                Onboarding Documentation & Terms — {employee.name}
-              </h1>
-              <p className="text-xs text-ink-muted mt-1 max-w-2xl">
-                Customized compliance terms, salary breakdown, asset liabilities, and policies merged into a single printable document packet.
+              <h1 className="page-title">Onboarding Documentation &amp; Terms — {employee.name}</h1>
+              <p className="page-purpose">
+                Customized compliance terms, salary breakdown, asset liabilities, and policies merged into a single printable document packet
               </p>
             </div>
 
@@ -343,9 +336,9 @@ export default function OnboardingDocumentPage() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="btn-primary text-xs flex items-center gap-1.5 shadow-sm"
+                className="btn-primary text-xs"
               >
-                🖨️ Download / Print Combined Document
+                Download / Print Combined Document
               </button>
             </div>
           </div>
@@ -355,13 +348,13 @@ export default function OnboardingDocumentPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
 
           {/* Left Column (2 spans): Clause Applicability Configurator */}
-          <div className="lg:col-span-2 panel panel-body bg-surface">
-            <div className="flex justify-between items-center mb-4 pb-2 border-b border-rule-soft">
+          <div className="lg:col-span-2 panel panel-body">
+            <div className="flex justify-between items-start gap-4 mb-4 pb-2 border-b border-rule-soft">
               <div>
-                <h2 className="panel-title text-base font-bold text-ink">📑 Include / Exclude Clauses</h2>
-                <p className="text-2xs text-ink-muted">Pre-ticked based on {employee.name}'s department, salary, and issued assets.</p>
+                <h2 className="panel-title text-base">Include / Exclude Clauses</h2>
+                <p className="text-2xs text-ink-muted mt-1">Pre-ticked based on {employee.name}'s department, salary, and issued assets.</p>
               </div>
-              <span className="text-2xs font-bold bg-page px-2 py-1 rounded border border-rule-soft">
+              <span className="pill pill-quiet text-2xs">
                 {activeTemplates.length} of {templates.length} Clauses Included
               </span>
             </div>
@@ -373,23 +366,23 @@ export default function OnboardingDocumentPage() {
                 return (
                   <div
                     key={t.id}
-                    className={`border rounded-control p-3.5 transition-all ${
-                      isSelected ? 'bg-surface border-rule shadow-2xs' : 'bg-page/50 border-rule-soft opacity-60'
+                    className={`border rounded-control p-3.5 transition-colors ${
+                      isSelected ? 'bg-surface border-rule' : 'bg-page border-rule-soft opacity-60'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <label className="flex items-start gap-3 cursor-pointer flex-1">
                         <input
                           type="checkbox"
+                          className="accent-ink mt-1 rounded border-rule text-ink focus:ring-accent"
                           checked={isSelected}
                           onChange={e => setSelectedClauses(prev => ({ ...prev, [t.id]: e.target.checked }))}
-                          className="mt-1 rounded border-rule text-ink focus:ring-accent"
                         />
                         <div>
-                          <div className="text-xs font-bold text-ink flex items-center gap-2">
+                          <div className="text-xs font-medium text-ink flex items-center gap-2">
                             <span>{t.name}</span>
                             {t.default_applicable === 'assets_assigned' && (
-                              <span className="text-3xs px-1.5 py-0.2 rounded bg-sky-50 text-sky-800 border border-sky-200">
+                              <span className="text-2xs px-1.5 py-0.5 rounded-full bg-page text-ink-soft border border-rule">
                                 Auto-ticked for Assets
                               </span>
                             )}
@@ -406,9 +399,9 @@ export default function OnboardingDocumentPage() {
                         <button
                           type="button"
                           onClick={() => setEditingClauseId(isEditing ? null : t.id)}
-                          className="text-3xs text-accent font-semibold hover:underline shrink-0 pt-0.5"
+                          className="text-2xs text-accent font-medium hover:underline shrink-0 pt-0.5"
                         >
-                          {isEditing ? 'Done' : '✏️ Customise'}
+                          {isEditing ? 'Done' : 'Customise'}
                         </button>
                       )}
                     </div>
@@ -416,7 +409,7 @@ export default function OnboardingDocumentPage() {
                     {/* Inline Term Customizer */}
                     {isEditing && (
                       <div className="mt-3 pt-2.5 border-t border-rule-soft space-y-2">
-                        <label className="block text-3xs font-semibold uppercase text-ink-muted">
+                        <label className="block text-2xs font-medium uppercase text-ink-muted">
                           Customise text for {employee.name} (supports merge placeholders like <code className="text-ink">{'{{name}}'}</code>, <code className="text-ink">{'{{fixed_salary}}'}</code>)
                         </label>
                         <textarea
@@ -425,12 +418,12 @@ export default function OnboardingDocumentPage() {
                           onChange={e => setCustomClauseTexts(prev => ({ ...prev, [t.id]: e.target.value }))}
                           className="field text-xs font-mono"
                         />
-                        <div className="flex justify-between items-center text-3xs text-ink-muted">
+                        <div className="flex justify-between items-center text-2xs text-ink-muted">
                           <span>Live preview updates automatically in document below.</span>
                           <button
                             type="button"
                             onClick={() => setCustomClauseTexts(prev => ({ ...prev, [t.id]: t.clause_text }))}
-                            className="text-red-600 hover:underline"
+                            className="text-bad hover:underline"
                           >
                             Reset to Default Template
                           </button>
@@ -445,25 +438,23 @@ export default function OnboardingDocumentPage() {
 
           {/* Right Column (1 span): Signed & Collected Hard Gate Verification */}
           <div className="space-y-6">
-            <div className="panel panel-body bg-surface">
-              <div className="flex items-center justify-between mb-3 pb-2 border-b border-rule-soft">
-                <h2 className="panel-title text-base font-bold text-ink">✍️ Physical Signature Gate</h2>
-                <span className="text-3xs font-bold uppercase tracking-wider bg-red-100 text-red-900 px-2 py-0.5 rounded">
-                  Mandatory Gate
-                </span>
+            <div className="panel panel-body">
+              <div className="flex items-center justify-between gap-3 mb-3 pb-2 border-b border-rule-soft">
+                <h2 className="panel-title text-base">Physical Signature Gate</h2>
+                <span className="pill pill-bad text-2xs">Mandatory Gate</span>
               </div>
               <p className="text-xs text-ink-muted mb-4">
-                Onboarding cannot advance to <strong>Active</strong> status until this combined terms packet is physically signed, collected, and verified on file.
+                Onboarding cannot advance to <strong className="text-ink">Active</strong> status until this combined terms packet is physically signed, collected, and verified on file.
               </p>
 
               <form onSubmit={handleSaveSignedGate} className="space-y-4">
                 <div className="p-3.5 bg-page border border-rule-soft rounded-control space-y-3">
-                  <label className="flex items-center gap-2.5 text-xs font-bold text-ink cursor-pointer">
+                  <label className="flex items-center gap-2.5 text-xs font-medium text-ink cursor-pointer">
                     <input
                       type="checkbox"
+                      className="accent-ink w-4 h-4 rounded border-rule text-ink focus:ring-accent"
                       checked={isSignedCollected}
                       onChange={e => setIsSignedCollected(e.target.checked)}
-                      className="w-4 h-4 rounded border-rule text-ink focus:ring-accent"
                     />
                     <span>Mark as Signed & Collected</span>
                   </label>
@@ -493,9 +484,9 @@ export default function OnboardingDocumentPage() {
                             href={signedFileUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-2xs text-accent font-semibold mt-1.5 inline-block hover:underline"
+                            className="text-2xs text-accent font-medium mt-1.5 inline-block hover:underline"
                           >
-                            👁️ View Archived Signed Document →
+                            View Archived Signed Document →
                           </a>
                         )}
                       </div>
@@ -514,17 +505,16 @@ export default function OnboardingDocumentPage() {
             </div>
 
             {/* Quick Helper Tile */}
-            <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-card text-xs text-amber-900 space-y-2">
-              <div className="font-bold flex items-center gap-1.5">
-                <span>💡</span>
-                <span>How the Onboarding Gate Works:</span>
+            <div className="p-4 bg-warn-wash border border-warn/30 rounded-card text-xs text-ink-soft space-y-2">
+              <div className="font-medium">
+                How the Onboarding Gate Works:
               </div>
-              <ol className="list-decimal list-inside space-y-1 text-2xs text-amber-950">
+              <ol className="list-decimal list-inside space-y-1 text-2xs text-ink-muted">
                 <li>Review the pre-ticked clauses on the left.</li>
                 <li>Click <strong>"Download / Print Combined Document"</strong>.</li>
                 <li>Hand the printed document to <strong>{employee.name}</strong> on Day 1.</li>
                 <li>Collect physical signatures from employee and management.</li>
-                <li>Scan and upload the signed document above to clear the gate!</li>
+                <li>Scan and upload the signed document above to clear the gate.</li>
               </ol>
             </div>
           </div>
@@ -533,7 +523,7 @@ export default function OnboardingDocumentPage() {
         {/* Visual Separator */}
         <div className="flex items-center gap-3 my-8">
           <div className="h-px bg-rule flex-1"></div>
-          <span className="text-2xs font-bold uppercase tracking-wider text-ink-muted font-mono">
+          <span className="text-2xs uppercase tracking-wide text-ink-muted">
             Document Live Preview (What gets printed)
           </span>
           <div className="h-px bg-rule flex-1"></div>
@@ -543,58 +533,58 @@ export default function OnboardingDocumentPage() {
       {/* =========================================================================
           THE COMBINED DOCUMENT PACKET (Live onscreen preview + Print Layout)
           ========================================================================= */}
-      <div className="bg-white border border-rule shadow-md print:border-none print:shadow-none p-8 md:p-12 max-w-4xl mx-auto rounded-card print:rounded-none font-sans text-xs text-gray-900 leading-relaxed">
+      <div className="bg-surface border border-rule print:border-none p-8 md:p-12 max-w-4xl mx-auto rounded-card print:rounded-none font-sans text-sm text-ink leading-relaxed">
 
         {/* Document Formal Letterhead Header */}
-        <div className="border-b-2 border-gray-900 pb-4 mb-6 flex justify-between items-start">
+        <div className="border-b-2 border-ink pb-4 mb-6 flex justify-between items-start">
           <div>
-            <div className="font-serif text-2xl font-bold tracking-tight text-gray-900">
+            <div className="font-serif text-2xl font-medium tracking-tight text-ink">
               ATELIER HOSPITALITY
             </div>
-            <div className="text-3xs uppercase tracking-widest text-gray-500 font-semibold mt-0.5">
+            <div className="text-2xs uppercase tracking-widest text-ink-muted mt-1">
               Official Appointment & Onboarding Compliance Agreement
             </div>
           </div>
-          <div className="text-right text-3xs text-gray-500 font-mono">
-            <div>Ref Code: <strong className="text-gray-900">{id}</strong></div>
+          <div className="text-right text-2xs text-ink-muted font-mono">
+            <div>Ref Code: <strong className="text-ink">{id}</strong></div>
             <div>Date: {employee.date_of_joining || new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
           </div>
         </div>
 
         {/* Employee Summary Card */}
-        <div className="bg-gray-50 border border-gray-200 rounded p-4 mb-6">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-y-2 gap-x-4 text-xs">
+        <div className="bg-page border border-rule-soft rounded-card p-4 mb-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-y-2 gap-x-4 text-sm">
             <div>
-              <span className="text-3xs uppercase font-bold text-gray-500 block">Candidate Name</span>
-              <strong className="text-gray-900 text-sm">{employee.name}</strong>
+              <span className="text-2xs uppercase tracking-wide text-ink-muted block">Candidate Name</span>
+              <strong className="text-ink">{employee.name}</strong>
             </div>
             <div>
-              <span className="text-3xs uppercase font-bold text-gray-500 block">Designation</span>
-              <span className="font-semibold text-gray-900">{employee.designation || 'Staff'}</span>
+              <span className="text-2xs uppercase tracking-wide text-ink-muted block">Designation</span>
+              <span className="font-medium text-ink">{employee.designation || 'Staff'}</span>
             </div>
             <div>
-              <span className="text-3xs uppercase font-bold text-gray-500 block">Department</span>
-              <span className="font-semibold text-gray-900">{employee.department || 'General'}</span>
+              <span className="text-2xs uppercase tracking-wide text-ink-muted block">Department</span>
+              <span className="font-medium text-ink">{employee.department || 'General'}</span>
             </div>
             <div>
-              <span className="text-3xs uppercase font-bold text-gray-500 block">Date of Joining</span>
-              <span className="font-semibold text-gray-900">{employee.date_of_joining || '—'}</span>
+              <span className="text-2xs uppercase tracking-wide text-ink-muted block">Date of Joining</span>
+              <span className="font-medium text-ink">{employee.date_of_joining || '—'}</span>
             </div>
             <div>
-              <span className="text-3xs uppercase font-bold text-gray-500 block">Fixed Salary (CTC)</span>
-              <span className="font-semibold text-gray-900">₹{Number(employee.current_fixed_salary || 0).toLocaleString('en-IN')}/mo</span>
+              <span className="text-2xs uppercase tracking-wide text-ink-muted block">Fixed Salary (CTC)</span>
+              <span className="font-medium text-ink">₹{Number(employee.current_fixed_salary || 0).toLocaleString('en-IN')}/mo</span>
             </div>
             <div>
-              <span className="text-3xs uppercase font-bold text-gray-500 block">Variable Target</span>
-              <span className="font-semibold text-gray-900">₹{Number(employee.current_variable_salary || 0).toLocaleString('en-IN')}/mo</span>
+              <span className="text-2xs uppercase tracking-wide text-ink-muted block">Variable Target</span>
+              <span className="font-medium text-ink">₹{Number(employee.current_variable_salary || 0).toLocaleString('en-IN')}/mo</span>
             </div>
             <div>
-              <span className="text-3xs uppercase font-bold text-gray-500 block">Emergency Contact</span>
-              <span className="text-gray-900">{employee.emergency_contact_name || '—'}</span>
+              <span className="text-2xs uppercase tracking-wide text-ink-muted block">Emergency Contact</span>
+              <span className="text-ink">{employee.emergency_contact_name || '—'}</span>
             </div>
             <div>
-              <span className="text-3xs uppercase font-bold text-gray-500 block">Contact Phone</span>
-              <span className="font-mono text-gray-900">{employee.phone || '—'}</span>
+              <span className="text-2xs uppercase tracking-wide text-ink-muted block">Contact Phone</span>
+              <span className="font-mono text-ink">{employee.phone || '—'}</span>
             </div>
           </div>
         </div>
@@ -603,10 +593,10 @@ export default function OnboardingDocumentPage() {
         <div className="space-y-6 mb-8">
           {activeTemplates.map((t, idx) => (
             <div key={t.id} className="space-y-1.5">
-              <h3 className="font-serif text-sm font-bold text-gray-900 border-b border-gray-200 pb-1">
+              <h3 className="font-serif text-sm font-medium text-ink border-b border-rule-soft pb-1">
                 {t.name}
               </h3>
-              <p className="text-xs text-gray-800 leading-relaxed whitespace-pre-wrap">
+              <p className="text-sm text-ink-soft leading-relaxed whitespace-pre-wrap">
                 {renderMergedClause(customClauseTexts[t.id] || t.clause_text)}
               </p>
             </div>
@@ -616,27 +606,27 @@ export default function OnboardingDocumentPage() {
         {/* Assets & Liability Ledger Table (if assets assigned) */}
         {assets.length > 0 && (
           <div className="mb-8 space-y-2">
-            <h3 className="font-serif text-sm font-bold text-gray-900 border-b border-gray-200 pb-1">
+            <h3 className="font-serif text-sm font-medium text-ink border-b border-rule-soft pb-1">
               Issued Asset & Key Allocation Schedule
             </h3>
-            <table className="w-full text-2xs border border-gray-200 text-left">
-              <thead className="bg-gray-100 font-bold text-gray-700">
+            <table className="w-full text-left">
+              <thead>
                 <tr>
-                  <th className="p-1.5 border-b border-gray-300">Item Description</th>
-                  <th className="p-1.5 border-b border-gray-300">Tag / Size / Room #</th>
-                  <th className="p-1.5 border-b border-gray-300">Qty</th>
-                  <th className="p-1.5 border-b border-gray-300">Deposit (₹)</th>
-                  <th className="p-1.5 border-b border-gray-300">Status</th>
+                  <th className="table-head">Item Description</th>
+                  <th className="table-head">Tag / Size / Room #</th>
+                  <th className="table-head">Qty</th>
+                  <th className="table-head">Deposit (₹)</th>
+                  <th className="table-head">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
+              <tbody>
                 {assets.map(a => (
                   <tr key={a.id}>
-                    <td className="p-1.5 font-semibold">{a.name}</td>
-                    <td className="p-1.5 font-mono">{a.asset_number || '—'}</td>
-                    <td className="p-1.5">{a.units ?? 1}</td>
-                    <td className="p-1.5 font-semibold">{Number(a.deposit_amount) > 0 ? `₹${Number(a.deposit_amount).toLocaleString('en-IN')}` : '—'}</td>
-                    <td className="p-1.5 capitalize font-bold text-gray-700">{a.status || 'Issued'}</td>
+                    <td className="table-cell font-medium">{a.name}</td>
+                    <td className="table-cell font-mono">{a.asset_number || '—'}</td>
+                    <td className="table-cell">{a.units ?? 1}</td>
+                    <td className="table-cell font-medium">{Number(a.deposit_amount) > 0 ? `₹${Number(a.deposit_amount).toLocaleString('en-IN')}` : '—'}</td>
+                    <td className="table-cell capitalize font-medium text-ink-soft">{a.status || 'Issued'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -645,26 +635,26 @@ export default function OnboardingDocumentPage() {
         )}
 
         {/* Formal Acknowledgment Declaration */}
-        <div className="p-4 bg-gray-50 border border-gray-300 rounded mb-10 text-xs text-gray-800 leading-relaxed">
-          <p className="font-bold text-gray-900 mb-1">Declaration & Acceptance:</p>
+        <div className="p-4 bg-page border border-rule rounded-card mb-10 text-sm text-ink-soft leading-relaxed">
+          <p className="font-medium text-ink mb-1">Declaration & Acceptance:</p>
           <p>
-            I, <strong>{employee.name}</strong>, hereby acknowledge that I have read, understood, and received a copy of the
+            I, <strong className="text-ink">{employee.name}</strong>, hereby acknowledge that I have read, understood, and received a copy of the
             above terms of employment, compensation breakdown, code of conduct, POSH guidelines, and asset allocation schedule.
             I unconditionally agree to abide by all the policies and procedures established by Atelier.
           </p>
         </div>
 
         {/* Dual Signature Execution Block */}
-        <div className="pt-6 border-t border-gray-400 grid grid-cols-2 gap-16 text-center text-xs">
+        <div className="pt-6 border-t border-rule grid grid-cols-2 gap-16 text-center text-sm">
           <div>
-            <div className="border-b border-gray-400 pb-12 mb-2"></div>
-            <div className="font-bold text-gray-900">{employee.name}</div>
-            <div className="text-3xs text-gray-500 uppercase font-semibold">Employee Signature & Date</div>
+            <div className="border-b border-ink pb-12 mb-2"></div>
+            <div className="font-medium text-ink">{employee.name}</div>
+            <div className="text-2xs text-ink-muted uppercase">Employee Signature & Date</div>
           </div>
           <div>
-            <div className="border-b border-gray-400 pb-12 mb-2"></div>
-            <div className="font-bold text-gray-900">Atelier Hospitality Operations / HR</div>
-            <div className="text-3xs text-gray-500 uppercase font-semibold">Authorized Management Signatory & Date</div>
+            <div className="border-b border-ink pb-12 mb-2"></div>
+            <div className="font-medium text-ink">Atelier Hospitality Operations / HR</div>
+            <div className="text-2xs text-ink-muted uppercase">Authorized Management Signatory & Date</div>
           </div>
         </div>
       </div>
@@ -677,7 +667,7 @@ export default function OnboardingDocumentPage() {
           }
           body {
             background: white !important;
-            color: #111827 !important;
+            color: #1A1613 !important;
           }
           @page {
             margin: 12mm 15mm 12mm 15mm;

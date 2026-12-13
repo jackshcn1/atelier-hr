@@ -320,86 +320,90 @@ export default function BulkImport() {
   }
 
   return (
-    <div>
-      <h1>Bulk import / update employees</h1>
-      <p style={{ color: '#777' }}>
+    <div className="pb-10">
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">Bulk import / update employees</h1>
+          <p className="page-purpose">Bring a whole spreadsheet of people in, or update the ones already on file</p>
+        </div>
+      </div>
+
+      <p className="text-sm text-ink-soft max-w-prose mb-6">
         Rows with a new employee_id create a new employee (with starting salary history and deposits, same as adding
         one at a time). Rows with an employee_id that already exists UPDATE that employee instead — only cells you've
         filled in are changed, blank cells leave existing data alone. Salary itself is never touched here; use "Record
         salary change" on an employee's own page for that, so it stays properly logged with a reason.
       </p>
-      {error && <p style={{ color: 'crimson' }}>{error}</p>}
 
-      <div style={{ background: 'white', padding: 16, borderRadius: 8, marginBottom: 20, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-        <button onClick={downloadTemplate}>Download template</button>
-        <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFile} />
-        {rows.length > 0 && <button onClick={runValidation}>Validate</button>}
+      {error && (
+        <div className="panel bg-bad-wash border-bad rounded-card p-4 mb-6 text-sm text-bad">{error}</div>
+      )}
+
+      <div className="panel p-4 mb-6 flex items-center gap-3 flex-wrap">
+        <button onClick={downloadTemplate} className="btn-secondary">Download template</button>
+        <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFile} className="field max-w-xs" />
+        {rows.length > 0 && <button onClick={runValidation} className="btn-secondary">Validate</button>}
       </div>
 
       {rows.length > 0 && (
         <>
-          <table style={{ width: '100%', borderCollapse: 'collapse', background: 'white', fontSize: 13 }}>
-            <thead>
-              <tr style={{ textAlign: 'left', borderBottom: '2px solid #ddd' }}>
-                <th style={{ padding: 6 }}>employee_id</th><th>name</th><th>department</th><th>Mode</th><th>Issues / Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={i} style={{ borderBottom: '1px solid #eee', background: r._errors?.length > 0 ? '#fff5f5' : 'white' }}>
-                  <td style={{ padding: 6 }}>{r.employee_id}</td>
-                  <td>{r.name || r._deletedInfo?.name}</td>
-                  <td>{r.department}</td>
-                  <td>
-                    {r._mode === 'deleted' ? (
-                      <span style={{ color: '#e67e22' }}>⚠️ deleted</span>
-                    ) : (
-                      r._mode || '—'
-                    )}
-                  </td>
-                  <td>
-                    {r._mode === 'deleted' ? (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ color: '#c0392b' }}>{(r._errors || []).join('; ')}</span>
-                        <button
-                          onClick={() => restoreAndUpdate(r)}
-                          style={{
-                            padding: '4px 8px',
-                            fontSize: 12,
-                            background: '#27ae60',
-                            color: 'white',
-                            border: 'none',
-                            borderRadius: 4,
-                            cursor: 'pointer'
-                          }}
-                        >
-                          Restore & Update
-                        </button>
-                      </div>
-                    ) : (
-                      <span style={{ color: '#c0392b' }}>{(r._errors || []).join('; ')}</span>
-                    )}
-                  </td>
+          <div className="panel overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr>
+                  <th className="table-head">employee_id</th>
+                  <th className="table-head">name</th>
+                  <th className="table-head">department</th>
+                  <th className="table-head">Mode</th>
+                  <th className="table-head">Issues / Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <p style={{ color: '#777', marginTop: 8 }}>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i} className={r._errors?.length > 0 ? 'bg-bad-wash' : ''}>
+                    <td className="table-cell font-mono">{r.employee_id}</td>
+                    <td className="table-cell">{r.name || r._deletedInfo?.name}</td>
+                    <td className="table-cell">{r.department}</td>
+                    <td className="table-cell">
+                      {r._mode === 'deleted' ? (
+                        <span className="pill pill-warn">deleted</span>
+                      ) : (
+                        r._mode || '—'
+                      )}
+                    </td>
+                    <td className="table-cell">
+                      {r._mode === 'deleted' ? (
+                        <div className="flex items-center gap-3">
+                          <span className="text-bad">{(r._errors || []).join('; ')}</span>
+                          <button onClick={() => restoreAndUpdate(r)} className="btn-primary text-xs">
+                            Restore &amp; Update
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-bad">{(r._errors || []).join('; ')}</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-ink-muted mt-2">
             Rows with an issue are skipped entirely on import. Fix them in your file and re-upload if needed.
           </p>
-          <button onClick={runImport} disabled={importing} style={{ marginTop: 12, padding: '10px 20px' }}>
+          <button onClick={runImport} disabled={importing} className="btn-primary mt-3">
             {importing ? 'Importing…' : 'Import / update valid rows'}
           </button>
         </>
       )}
 
       {result && (
-        <div style={{ background: 'white', padding: 16, borderRadius: 8, marginTop: 20 }}>
-          <p><strong>{result.created} created, {result.updated} updated, {result.failed} failed, {result.skipped} skipped.</strong></p>
+        <div className="panel p-4 mt-6">
+          <p className="text-sm text-ink"><strong>{result.created} created, {result.updated} updated, {result.failed} failed, {result.skipped} skipped.</strong></p>
           {result.failedRows.length > 0 && (
-            <ul>{result.failedRows.map((f, i) => <li key={i} style={{ color: 'crimson' }}>{f.id}: {f.error}</li>)}</ul>
+            <ul className="mt-2 text-sm text-bad">{result.failedRows.map((f, i) => <li key={i}>{f.id}: {f.error}</li>)}</ul>
           )}
-          <p><a href="/employees">Go to employees →</a></p>
+          <p className="mt-3"><a href="/employees" className="text-sm text-accent hover:underline">Go to employees →</a></p>
         </div>
       )}
     </div>

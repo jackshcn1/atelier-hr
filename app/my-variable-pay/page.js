@@ -268,7 +268,7 @@ function MyVariablePayContent() {
 
   if (loading) {
     return (
-      <div className="py-24 text-center">
+      <div className="min-h-screen bg-page text-ink max-w-shell mx-auto px-6 py-16 lg:py-24">
         <p className="text-sm text-ink-muted">Loading your variable pay…</p>
       </div>
     );
@@ -276,9 +276,11 @@ function MyVariablePayContent() {
 
   if (!currentUser) {
     return (
-      <div className="panel panel-body max-w-md mx-auto text-center">
-        <p className="text-sm text-ink">Sign in to see your variable pay.</p>
-        <a href="/login" className="btn-primary mt-4">Sign in</a>
+      <div className="min-h-screen bg-page text-ink max-w-shell mx-auto px-6 py-16 lg:py-24">
+        <div className="panel panel-body max-w-md mx-auto text-center">
+          <p className="text-sm text-ink">Sign in to see your variable pay.</p>
+          <a href="/login" className="btn-primary mt-4">Sign in</a>
+        </div>
       </div>
     );
   }
@@ -288,14 +290,14 @@ function MyVariablePayContent() {
   const noData = !liveCalculation;
 
   return (
-    <div className="pb-20">
+    <div className="min-h-screen bg-page text-ink max-w-shell mx-auto px-6 py-16 lg:py-24">
       {/* Page head */}
       <div className="page-head">
         <div>
           <h1 className="page-title">Variable pay</h1>
           <p className="page-purpose">
-            How you are tracking against this cycle&rsquo;s targets. Updates each time the
-            nightly sync runs.
+            How you are tracking against this cycle&rsquo;s targets, updated each time the
+            nightly sync runs
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -416,11 +418,11 @@ function MyVariablePayContent() {
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-sm font-medium text-ink">{item.metric_name}</span>
-                              <span className="pill-quiet">{Math.round(Number(item.weight || 0) * 100)}% of target</span>
+                              <span className="pill pill-quiet">{Math.round(Number(item.weight || 0) * 100)}% of target</span>
                               {isProportional
-                                ? <span className="pill-quiet">Proportional</span>
-                                : <span className="pill-quiet">Hit or miss</span>}
-                              {metric.scope === 'team' && <span className="pill-quiet">Team-wide</span>}
+                                ? <span className="pill pill-quiet">Proportional</span>
+                                : <span className="pill pill-quiet">Hit or miss</span>}
+                              {metric.scope === 'team' && <span className="pill pill-quiet">Team-wide</span>}
                             </div>
                             <div className="mt-1 text-xs text-ink-muted">
                               Target {formatValue(item.target, metric.unit || item.unit)}
@@ -481,7 +483,11 @@ function MyVariablePayContent() {
 
 export default function MyVariablePayPage() {
   return (
-    <Suspense fallback={<div className="py-24 text-center text-sm text-ink-muted">Loading…</div>}>
+    <Suspense fallback={
+      <div className="min-h-screen bg-page text-ink max-w-shell mx-auto px-6 py-16 lg:py-24">
+        <p className="text-sm text-ink-muted">Loading…</p>
+      </div>
+    }>
       <MyVariablePayContent />
     </Suspense>
   );

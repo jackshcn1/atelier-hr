@@ -125,7 +125,7 @@ export default function PublicInterviewEvaluationPage() {
     return (
       <div className="min-h-screen bg-page text-ink flex items-center justify-center p-6">
         <div className="panel panel-body max-w-md w-full text-center">
-          <h1 className="font-serif text-2xl text-ink">Interview link not found</h1>
+          <h1 className="page-title text-2xl">Interview link not found</h1>
           <p className="text-sm text-ink-muted mt-2">{error}</p>
         </div>
       </div>
@@ -136,10 +136,10 @@ export default function PublicInterviewEvaluationPage() {
     return (
       <div className="min-h-screen bg-page text-ink flex items-center justify-center p-6">
         <div className="panel panel-body max-w-lg w-full text-center py-12 animate-settle">
-          <div className="w-12 h-12 rounded-full bg-good-wash text-good flex items-center justify-center mx-auto text-xl font-bold">
+          <div className="w-12 h-12 rounded-full bg-good-wash text-good flex items-center justify-center mx-auto text-xl font-medium">
             ✓
           </div>
-          <h1 className="font-serif text-3xl text-ink mt-4">Evaluation Submitted</h1>
+          <h1 className="page-title text-3xl mt-4">Evaluation Submitted</h1>
           <p className="text-sm text-ink-muted mt-2">
             Thank you, <strong>{interviewerName}</strong>. Your feedback for{' '}
             <strong>{candidate.first_name} {candidate.last_name || ''}</strong> has been securely
@@ -161,7 +161,7 @@ export default function PublicInterviewEvaluationPage() {
           <div className="text-xs uppercase tracking-widest text-ink-muted font-medium">
             Atelier Interview Assessment
           </div>
-          <h1 className="font-serif text-3xl sm:text-4xl text-ink mt-1.5">
+          <h1 className="page-title text-3xl sm:text-4xl mt-1.5">
             {candidate.first_name} {candidate.last_name || ''}
           </h1>
           <p className="text-sm text-ink-muted mt-1">
@@ -195,9 +195,9 @@ export default function PublicInterviewEvaluationPage() {
           {/* Section 2: Rating Criteria */}
           <div className="space-y-5 pt-4 border-t border-rule-soft">
             <div className="flex items-baseline justify-between">
-              <h2 className="font-serif text-lg text-ink">Evaluation Criteria</h2>
+              <h2 className="panel-title">Evaluation Criteria</h2>
               <div className="text-xs text-ink-muted">
-                Score: <strong className="text-ink text-sm">{averageScore}</strong> / 5.0
+                Score: <strong className="text-accent text-sm">{averageScore}</strong> / 5.0
               </div>
             </div>
 
@@ -209,7 +209,7 @@ export default function PublicInterviewEvaluationPage() {
                       <div className="text-sm font-medium text-ink">{c.label}</div>
                       <div className="text-2xs text-ink-muted">{c.desc}</div>
                     </div>
-                    <span className="text-xs font-semibold text-accent">
+                    <span className="text-xs font-medium text-ink">
                       {ratings[c.key]} / 5
                     </span>
                   </div>
@@ -223,7 +223,7 @@ export default function PublicInterviewEvaluationPage() {
                           key={star}
                           type="button"
                           onClick={() => handleRatingChange(c.key, star)}
-                          className={`py-2 rounded-control text-xs font-semibold border transition-all ${
+                          className={`py-2 rounded-control text-xs font-medium border transition-colors ${
                             isSelected
                               ? 'border-ink bg-ink text-white'
                               : 'border-rule bg-surface text-ink-muted hover:text-ink hover:bg-page'
@@ -241,7 +241,7 @@ export default function PublicInterviewEvaluationPage() {
 
           {/* Section 3: Salary Expectations & Current */}
           <div className="space-y-4 pt-4 border-t border-rule-soft">
-            <h2 className="font-serif text-lg text-ink">Compensation Disclosed</h2>
+            <h2 className="panel-title">Compensation Disclosed</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="field-label">Expected Salary (₹ / month)</label>
@@ -269,7 +269,7 @@ export default function PublicInterviewEvaluationPage() {
 
           {/* Section 4: Recommendation & Notes */}
           <div className="space-y-4 pt-4 border-t border-rule-soft">
-            <h2 className="font-serif text-lg text-ink">Overall Hiring Recommendation</h2>
+            <h2 className="panel-title">Overall Hiring Recommendation</h2>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[
@@ -282,9 +282,9 @@ export default function PublicInterviewEvaluationPage() {
                   key={opt.key}
                   type="button"
                   onClick={() => setRecommendation(opt.key)}
-                  className={`py-2.5 px-3 rounded-control text-xs font-semibold border transition-colors ${
+                  className={`py-2.5 px-3 rounded-control text-xs font-medium border transition-colors ${
                     recommendation === opt.key
-                      ? 'border-ink bg-ink text-white shadow-xs'
+                      ? 'border-ink bg-ink text-white'
                       : `bg-surface hover:bg-page ${opt.pill}`
                   }`}
                 >
@@ -310,7 +310,7 @@ export default function PublicInterviewEvaluationPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="btn-primary w-full justify-center py-3 text-sm font-semibold"
+              className="btn-primary w-full justify-center py-3 text-sm"
             >
               {submitting ? 'Submitting Evaluation…' : 'Submit Evaluation to HR'}
             </button>

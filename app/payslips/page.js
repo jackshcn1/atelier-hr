@@ -115,200 +115,209 @@ function PayslipsListContent() {
   const totalAmount = filteredItems.reduce((sum, i) => sum + Number(i.total_pay || i.net_pay || 0), 0);
 
   return (
-    <div>
-      {/* Header */}
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">Payslips Directory</h1>
-          <p className="page-purpose">
-            Search, view, and print official A4 salary payslips for all historical employee payouts.
+    <main className="min-h-screen bg-page text-ink">
+      <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
+        {/* Header */}
+        <div className="page-head">
+          <div>
+            <h1 className="page-title">Payslips Directory</h1>
+            <p className="page-purpose">
+              Search, view, and print official A4 salary payslips for all historical employee payouts
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <a href="/payroll/processing" className="btn-primary">
+              Salary Processing →
+            </a>
+          </div>
+        </div>
+
+        {error && (
+          <div className="panel bg-white border border-bad rounded-card p-4 mb-6 text-sm text-bad">
+            {error}
+          </div>
+        )}
+
+        {/* Search & Filter Toolbar */}
+        <div className="panel bg-white border border-rule-soft rounded-card p-4 mb-8 flex flex-wrap items-center gap-4 justify-between">
+          {/* Search Bar */}
+          <div className="flex-1 min-w-[280px]">
+            <input
+              type="text"
+              placeholder="Search Employee name, Payslip ID, Bank UTR ref..."
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              className="field w-full"
+            />
+          </div>
+
+          {/* Filters */}
+          <div className="flex flex-wrap items-center gap-3">
+            <select
+              value={selectedPeriod}
+              onChange={e => setSelectedPeriod(e.target.value)}
+              className="field w-auto text-sm"
+            >
+              <option value="all">All Pay Periods</option>
+              {uniquePeriods.map(p => (
+                <option key={p} value={p}>{p}</option>
+              ))}
+            </select>
+
+            <select
+              value={selectedStatus}
+              onChange={e => setSelectedStatus(e.target.value)}
+              className="field w-auto text-sm"
+            >
+              <option value="all">All Statuses</option>
+              <option value="paid">Paid Only</option>
+              <option value="pending">Pending Payment Only</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Quick Summary */}
+        <div className="flex flex-wrap items-end justify-between gap-6 mb-8">
+          <p className="text-sm text-ink-muted">
+            Showing <span className="font-medium text-ink">{filteredItems.length}</span> payslips
+            {searchQuery && <span> matching "<em>{searchQuery}</em>"</span>}
           </p>
-        </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <a
-            href="/payroll/processing"
-            className="btn-primary"
-            style={{ textDecoration: 'none' }}
-          >
-            💳 Salary Processing →
-          </a>
-        </div>
-      </div>
-
-      {error && (
-        <div style={{ background: '#fee2e2', border: '1px solid #f87171', color: '#991b1b', padding: 12, borderRadius: 6, marginBottom: 16 }}>
-          {error}
-        </div>
-      )}
-
-      {/* Search & Filter Toolbar */}
-      <div style={{ background: 'white', padding: 18, borderRadius: 8, boxShadow: '0 1px 3px rgba(0,0,0,0.08)', marginBottom: 20, display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-        {/* Search Bar */}
-        <div style={{ flex: 1, minWidth: 280 }}>
-          <input
-            type="text"
-            placeholder="🔍 Search Employee name, Payslip ID, Bank UTR ref..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            style={{ width: '100%', padding: '9px 14px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, boxSizing: 'border-box' }}
-          />
+          <div className="figure-tile w-64 text-right">
+            <div className="figure text-accent">
+              ₹{totalAmount.toLocaleString('en-IN')}
+            </div>
+            <div className="figure-label">Total value</div>
+          </div>
         </div>
 
-        {/* Filters */}
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <select
-            value={selectedPeriod}
-            onChange={e => setSelectedPeriod(e.target.value)}
-            style={{ padding: '8px 12px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, background: 'white' }}
-          >
-            <option value="all">All Pay Periods</option>
-            {uniquePeriods.map(p => (
-              <option key={p} value={p}>{p}</option>
-            ))}
-          </select>
+        {/* Payslips Table */}
+        {loading ? (
+          <div className="note text-center">Loading payslips directory...</div>
+        ) : filteredItems.length === 0 ? (
+          <div className="note text-center">No payslips found matching your search.</div>
+        ) : (
+          <div className="panel overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[58rem]">
+                <thead>
+                  <tr>
+                    <th className="table-head">Payslip ID</th>
+                    <th className="table-head">Employee Name</th>
+                    <th className="table-head">Department</th>
+                    <th className="table-head">Pay Period</th>
+                    <th className="table-head">Payment Date</th>
+                    <th className="table-head text-right">Net Paid</th>
+                    <th className="table-head">Bank Ref (UTR)</th>
+                    <th className="table-head">Status</th>
+                    <th className="table-head text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredItems.map(item => {
+                    const emp = employeesMap[item.employee_id] || {};
+                    const run = runsMap[item.payroll_run_id] || {};
+                    const isPaid = item.payment_status === 'processed';
+                    const periodText = run.period_start && run.period_end ? `${run.period_start} to ${run.period_end}` : run.period;
+                    const netPay = Number(item.total_pay || item.net_pay || 0);
 
-          <select
-            value={selectedStatus}
-            onChange={e => setSelectedStatus(e.target.value)}
-            style={{ padding: '8px 12px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, background: 'white' }}
-          >
-            <option value="all">All Statuses</option>
-            <option value="paid">Paid Only</option>
-            <option value="pending">Pending Payment Only</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Quick Summary Pill Bar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, fontSize: 13, color: '#4b5563' }}>
-        <div>
-          Showing <strong>{filteredItems.length}</strong> payslips
-          {searchQuery && <span> matching "<em>{searchQuery}</em>"</span>}
-        </div>
-        <div style={{ fontWeight: 'bold', color: '#111827' }}>
-          Total Value: <span style={{ color: '#059669' }}>₹{totalAmount.toLocaleString('en-IN')}</span>
-        </div>
-      </div>
-
-      {/* Payslips Table */}
-      {loading ? (
-        <div style={{ background: 'white', padding: 40, textAlign: 'center', borderRadius: 8, color: '#6b7280' }}>
-          Loading payslips directory...
-        </div>
-      ) : filteredItems.length === 0 ? (
-        <div style={{ background: 'white', padding: 40, textAlign: 'center', borderRadius: 8, color: '#6b7280' }}>
-          No payslips found matching your search.
-        </div>
-      ) : (
-        <div style={{ background: 'white', borderRadius: 8, boxShadow: '0 1px 3px rgba(0,0,0,0.08)', overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr style={{ textAlign: 'left', borderBottom: '2px solid #e5e7eb', background: '#f9fafb' }}>
-                <th style={{ padding: '10px 14px' }}>Payslip ID</th>
-                <th>Employee Name</th>
-                <th>Department</th>
-                <th>Pay Period</th>
-                <th>Payment Date</th>
-                <th>Net Paid</th>
-                <th>Bank Ref (UTR)</th>
-                <th>Status</th>
-                <th style={{ textAlign: 'right', paddingRight: 14 }}>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredItems.map(item => {
-                const emp = employeesMap[item.employee_id] || {};
-                const run = runsMap[item.payroll_run_id] || {};
-                const isPaid = item.payment_status === 'processed';
-                const periodText = run.period_start && run.period_end ? `${run.period_start} to ${run.period_end}` : run.period;
-                const netPay = Number(item.total_pay || item.net_pay || 0);
-
-                return (
-                  <tr key={item.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                    <td style={{ padding: '10px 14px', fontFamily: 'monospace', fontWeight: 'bold' }}>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        <span style={{ color: '#0369a1' }}>{item.payslip_number}</span>
-                        <button
-                          type="button"
-                          onClick={() => copyToClipboard(item.payslip_number, `list-ps-${item.id}`)}
-                          style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, padding: 0 }}
-                          title="Copy Payslip ID"
-                        >
-                          {copiedField === `list-ps-${item.id}` ? '✓' : '📋'}
-                        </button>
-                      </div>
-                    </td>
-
-                    <td style={{ fontWeight: 600, color: '#111827' }}>
-                      {emp.name || item.employee_id}
-                      <span style={{ display: 'block', fontSize: 11, color: '#6b7280', fontWeight: 'normal' }}>
-                        ID: {item.employee_id}
-                      </span>
-                    </td>
-
-                    <td style={{ color: '#4b5563' }}>{emp.department || '—'}</td>
-                    <td style={{ color: '#4b5563', fontSize: 12 }}>{periodText || '—'}</td>
-                    <td style={{ color: '#4b5563' }}>{item.salary_paid_date || '—'}</td>
-
-                    <td style={{ fontWeight: 'bold', color: '#059669' }}>
-                      ₹{netPay.toLocaleString('en-IN')}
-                    </td>
-
-                    <td style={{ fontFamily: 'monospace', color: '#374151', fontSize: 12 }}>
-                      {item.bank_reference_number ? (
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          <span>{item.bank_reference_number}</span>
+                    return (
+                      <tr key={item.id}>
+                        <td className="table-cell">
+                          <span className="block whitespace-nowrap font-mono text-xs text-accent">
+                            {item.payslip_number}
+                          </span>
                           <button
                             type="button"
-                            onClick={() => copyToClipboard(item.bank_reference_number, `list-ref-${item.id}`)}
-                            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, padding: 0 }}
-                            title="Copy Bank Ref"
+                            onClick={() => copyToClipboard(item.payslip_number, `list-ps-${item.id}`)}
+                            className="mt-0.5 block text-2xs text-ink-muted hover:text-accent transition-colors"
+                            title="Copy Payslip ID"
                           >
-                            {copiedField === `list-ref-${item.id}` ? '✓' : '📋'}
+                            {copiedField === `list-ps-${item.id}` ? 'Copied' : 'Copy'}
                           </button>
-                        </div>
-                      ) : (
-                        <span style={{ color: '#9ca3af' }}>—</span>
-                      )}
-                    </td>
+                        </td>
 
-                    <td>
-                      <span
-                        style={{
-                          padding: '3px 8px', borderRadius: 12, fontSize: 11, fontWeight: 'bold',
-                          background: isPaid ? '#dcfce7' : '#fef3c7',
-                          color: isPaid ? '#15803d' : '#b45309'
-                        }}
-                      >
-                        {isPaid ? '✓ Paid' : '⏳ Pending'}
-                      </span>
-                    </td>
+                        <td className="table-cell">
+                          <span className="block font-medium text-ink">
+                            {emp.name || item.employee_id}
+                          </span>
+                          <span className="block text-xs text-ink-muted">
+                            ID: {item.employee_id}
+                          </span>
+                        </td>
 
-                    <td style={{ textAlign: 'right', paddingRight: 14 }}>
-                      <a
-                        href={`/payslips/${encodeURIComponent(item.payslip_number || item.id)}`}
-                        style={{
-                          background: '#059669', color: 'white', padding: '5px 12px', borderRadius: 4,
-                          textDecoration: 'none', fontSize: 12, fontWeight: 600, display: 'inline-block'
-                        }}
-                      >
-                        📄 View / Print PDF
-                      </a>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+                        <td className="table-cell text-ink-soft">{emp.department || '—'}</td>
+                        <td className="table-cell text-xs text-ink-soft">
+                          {run.period_start && run.period_end ? (
+                            <>
+                              <span className="whitespace-nowrap">{run.period_start}</span> to{' '}
+                              <span className="whitespace-nowrap">{run.period_end}</span>
+                            </>
+                          ) : (
+                            periodText || '—'
+                          )}
+                        </td>
+                        <td className="table-cell whitespace-nowrap text-xs text-ink-soft">{item.salary_paid_date || '—'}</td>
+
+                        <td className="table-cell text-right font-medium text-ink">
+                          ₹{netPay.toLocaleString('en-IN')}
+                        </td>
+
+                        <td className="table-cell">
+                          {item.bank_reference_number ? (
+                            <>
+                              <span className="block font-mono text-xs text-ink-soft">
+                                {item.bank_reference_number}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => copyToClipboard(item.bank_reference_number, `list-ref-${item.id}`)}
+                                className="mt-0.5 block text-2xs text-ink-muted hover:text-accent transition-colors"
+                                title="Copy Bank Ref"
+                              >
+                                {copiedField === `list-ref-${item.id}` ? 'Copied' : 'Copy'}
+                              </button>
+                            </>
+                          ) : (
+                            <span className="text-ink-muted">—</span>
+                          )}
+                        </td>
+
+                        <td className="table-cell">
+                          <span className={`pill ${isPaid ? 'pill-good' : 'pill-warn'}`}>
+                            {isPaid ? 'Paid' : 'Pending'}
+                          </span>
+                        </td>
+
+                        <td className="table-cell text-right">
+                          <a
+                            href={`/payslips/${encodeURIComponent(item.payslip_number || item.id)}`}
+                            className="text-xs whitespace-nowrap text-ink-muted hover:text-accent transition-colors"
+                          >
+                            View / Print PDF
+                          </a>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    </main>
   );
 }
 
 export default function PayslipsPage() {
   return (
-    <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', color: '#6b7280' }}>Loading payslips directory...</div>}>
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-page text-ink max-w-shell mx-auto px-6 py-16 lg:py-24">
+          <div className="note text-center">Loading payslips directory...</div>
+        </div>
+      }
+    >
       <PayslipsListContent />
     </Suspense>
   );

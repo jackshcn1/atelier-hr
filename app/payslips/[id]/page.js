@@ -84,24 +84,28 @@ export default function PayslipViewPage() {
 
   if (loading) {
     return (
-      <div style={{ padding: 40, textAlign: 'center', color: '#6b7280', fontSize: 14 }}>
-        Loading payslip details...
-      </div>
+      <main className="min-h-screen bg-page text-ink">
+        <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
+          <p className="text-sm text-ink-muted">Loading payslip details...</p>
+        </div>
+      </main>
     );
   }
 
   if (error || !lineItem) {
     return (
-      <div style={{ padding: 30, maxWidth: 600, margin: '0 auto', textAlign: 'center' }}>
-        <div style={{ background: '#fee2e2', border: '1px solid #f87171', color: '#991b1b', padding: 16, borderRadius: 8 }}>
-          {error || 'Payslip not found.'}
+      <main className="min-h-screen bg-page text-ink">
+        <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
+          <div className="panel bg-white border border-bad rounded-card p-4 mb-6 text-sm text-bad">
+            {error || 'Payslip not found.'}
+          </div>
+          <div>
+            <a href="/payslips" className="btn-secondary">
+              ← Back to All Payslips
+            </a>
+          </div>
         </div>
-        <div style={{ marginTop: 16 }}>
-          <a href="/payslips" style={{ color: '#2563eb', fontWeight: 600, textDecoration: 'none' }}>
-            ← Back to All Payslips
-          </a>
-        </div>
-      </div>
+      </main>
     );
   }
 
@@ -120,333 +124,329 @@ export default function PayslipViewPage() {
   const bankNarration = `${cleanPayslip}${firstName}`;
 
   return (
-    <div style={{ paddingBottom: 40 }}>
-      {/* Top Action Bar (Hidden in Print) */}
-      <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, maxWidth: 800, margin: '0 auto 20px auto' }}>
-        <a href="/payslips" style={{ color: '#4b5563', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
-          ← Back to Payslips Directory
-        </a>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button
-            onClick={() => window.print()}
-            style={{
-              background: '#059669', color: 'white', border: 'none', padding: '8px 20px',
-              borderRadius: 6, fontWeight: 'bold', fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6
-            }}
-          >
-            🖨️ Print / Download PDF
+    <main className="min-h-screen bg-page text-ink">
+      <div className="payslip-frame max-w-shell mx-auto px-6 py-16 lg:py-24">
+        {/* Top Action Bar (Hidden in Print) */}
+        <div className="no-print mx-auto mb-8 flex max-w-[800px] flex-wrap items-center justify-between gap-4">
+          <a href="/payslips" className="btn-secondary text-xs">
+            ← Back to Payslips Directory
+          </a>
+          <button onClick={() => window.print()} className="btn-primary">
+            Print / Download PDF
           </button>
         </div>
-      </div>
 
-      {/* Printable A4 Payslip Container */}
-      <div
-        className="payslip-container"
-        style={{
-          width: '100%',
-          maxWidth: 800,
-          margin: '0 auto',
-          background: 'white',
-          border: '1px solid #d1d5db',
-          borderRadius: 8,
-          padding: '32px 36px',
-          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-          fontFamily: 'system-ui, -apple-system, sans-serif',
-          color: '#1f2937',
-          boxSizing: 'border-box'
-        }}
-      >
-        {/* Company Header */}
-        <div style={{ textAlign: 'center', borderBottom: '2px solid #1f2937', paddingBottom: 16, marginBottom: 20 }}>
-          <h1 style={{ margin: '0 0 4px 0', fontSize: 22, fontWeight: 800, color: '#111827', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-            Atelier Next Plate Innovations LLP
-          </h1>
-          <p style={{ margin: '0 0 3px 0', fontSize: 12, color: '#4b5563' }}>
-            Koluthara Towers, Pattom, Trivandrum 695004, Kerala
-          </p>
-          <p style={{ margin: 0, fontSize: 11, fontWeight: 600, color: '#374151' }}>
-            GSTIN: 32ACLFA9308E1ZL
-          </p>
-          <div style={{ marginTop: 10, display: 'inline-block', background: '#f3f4f6', padding: '3px 14px', borderRadius: 12, fontSize: 12, fontWeight: 'bold', color: '#1f2937' }}>
-            SALARY PAYSLIP
-          </div>
-        </div>
-
-        {/* Payslip & Pay Period Meta Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12, background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: 6, padding: '12px 16px', marginBottom: 20, fontSize: 12 }}>
-          <div>
-            <span style={{ color: '#6b7280', display: 'block', fontSize: 11 }}>Payslip Number</span>
-            <strong style={{ fontSize: 14, color: '#0369a1' }}>{lineItem.payslip_number || '—'}</strong>
-          </div>
-          <div>
-            <span style={{ color: '#6b7280', display: 'block', fontSize: 11 }}>Pay Period</span>
-            <strong style={{ fontSize: 13, color: '#111827' }}>
-              {payrollRun?.period_start && payrollRun?.period_end
-                ? `${payrollRun.period_start} to ${payrollRun.period_end}`
-                : payrollRun?.period || '—'}
-            </strong>
-          </div>
-          <div>
-            <span style={{ color: '#6b7280', display: 'block', fontSize: 11 }}>Payment Status & Date</span>
-            <strong style={{ fontSize: 12, color: lineItem.payment_status === 'processed' ? '#15803d' : '#b45309' }}>
-              {lineItem.payment_status === 'processed'
-                ? `PAID on ${lineItem.salary_paid_date || '—'}`
-                : 'PENDING PROCESSING'}
-            </strong>
-          </div>
-          <div>
-            <span style={{ color: '#6b7280', display: 'block', fontSize: 11 }}>Bank Reference / Narration</span>
-            <strong style={{ fontSize: 12, color: '#111827' }}>
-              {lineItem.bank_reference_number ? `Ref: ${lineItem.bank_reference_number}` : '—'}
-              <span style={{ color: '#6b7280', fontWeight: 'normal', marginLeft: 6 }}>({bankNarration})</span>
-            </strong>
-          </div>
-        </div>
-
-        {/* Employee & Bank Information Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16, border: '1px solid #e5e7eb', borderRadius: 6, padding: 14, marginBottom: 20, fontSize: 12 }}>
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 'bold', color: '#6b7280', textTransform: 'uppercase', marginBottom: 6 }}>
-              Employee Details
-            </div>
-            <div style={{ lineHeight: '1.7' }}>
-              <div><span style={{ color: '#6b7280' }}>Employee Name:</span> <strong style={{ color: '#111827' }}>{employee?.name || lineItem.employee_id}</strong></div>
-              <div><span style={{ color: '#6b7280' }}>Employee ID (Petpooja):</span> <strong style={{ color: '#111827' }}>{lineItem.employee_id}</strong></div>
-              <div><span style={{ color: '#6b7280' }}>Designation:</span> <strong>{employee?.designation || '—'}</strong></div>
-              <div><span style={{ color: '#6b7280' }}>Department:</span> <strong>{employee?.department || '—'}</strong></div>
-              <div><span style={{ color: '#6b7280' }}>Date of Joining:</span> <strong>{employee?.date_of_joining || '—'}</strong></div>
+        {/* Printable A4 Payslip Container */}
+        <div className="payslip-container mx-auto w-full max-w-[800px] rounded-card border border-rule bg-surface px-9 py-8 text-ink">
+          {/* Company Header */}
+          <div className="border-b-2 border-ink pb-4 text-center">
+            <h1 className="font-serif text-2xl tracking-tight text-ink">
+              Atelier Next Plate Innovations LLP
+            </h1>
+            <p className="mt-1 text-xs text-ink-soft">
+              Koluthara Towers, Pattom, Trivandrum 695004, Kerala
+            </p>
+            <p className="mt-1 text-xs font-medium text-ink-soft">
+              GSTIN: 32ACLFA9308E1ZL
+            </p>
+            <div className="mt-3">
+              <span className="pill pill-quiet">Salary Payslip</span>
             </div>
           </div>
 
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 'bold', color: '#6b7280', textTransform: 'uppercase', marginBottom: 6 }}>
-              Bank & Payment Account
-            </div>
-            <div style={{ lineHeight: '1.7' }}>
-              <div><span style={{ color: '#6b7280' }}>Account Holder:</span> <strong>{sensitiveInfo?.bank_account_holder_name || employee?.name || '—'}</strong></div>
-              <div><span style={{ color: '#6b7280' }}>Bank Name:</span> <strong>{sensitiveInfo?.bank_name || '—'}</strong></div>
-              <div><span style={{ color: '#6b7280' }}>Account Number:</span> <strong style={{ fontFamily: 'monospace', letterSpacing: 0.5 }}>{sensitiveInfo?.bank_account_number || '—'}</strong></div>
-              <div><span style={{ color: '#6b7280' }}>IFSC Code:</span> <strong style={{ fontFamily: 'monospace' }}>{sensitiveInfo?.bank_ifsc_code || '—'}</strong></div>
-            </div>
-          </div>
-        </div>
-
-        {/* Attendance & Hours Summary */}
-        <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '10px 14px', marginBottom: 20, fontSize: 12 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8, textAlign: 'center' }}>
-            <div>
-              <div style={{ fontSize: 10, color: '#64748b' }}>DAYS PRESENT</div>
-              <strong style={{ fontSize: 13, color: '#1e293b' }}>{lineItem.days_present ?? '—'}</strong>
-            </div>
-            <div>
-              <div style={{ fontSize: 10, color: '#64748b' }}>DAYS ABSENT</div>
-              <strong style={{ fontSize: 13, color: '#1e293b' }}>{lineItem.days_absent ?? '—'}</strong>
-            </div>
-            <div>
-              <div style={{ fontSize: 10, color: '#64748b' }}>PAID OFFS</div>
-              <strong style={{ fontSize: 13, color: '#1e293b' }}>{lineItem.offs_paid ?? '—'}</strong>
-            </div>
-            <div>
-              <div style={{ fontSize: 10, color: '#64748b' }}>TOTAL PAID DAYS</div>
-              <strong style={{ fontSize: 13, color: '#0369a1' }}>{lineItem.total_paid_days ?? '—'}</strong>
-            </div>
-            <div>
-              <div style={{ fontSize: 10, color: '#64748b' }}>EXPECTED HRS</div>
-              <strong style={{ fontSize: 13, color: '#1e293b' }}>{lineItem.expected_hours ?? '—'} h</strong>
-            </div>
-            <div>
-              <div style={{ fontSize: 10, color: '#64748b' }}>ACTUAL WORKED</div>
-              <strong style={{ fontSize: 13, color: '#1e293b' }}>{lineItem.actual_hours ?? '—'} h</strong>
+          {/* Payslip & Pay Period Meta Grid */}
+          <div className="mt-6 rounded-card border border-rule-soft bg-page px-4 py-3">
+            <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
+              <div>
+                <div className="text-2xs uppercase tracking-wide text-ink-muted">Payslip Number</div>
+                <div className="mt-0.5 font-mono text-sm font-medium text-accent">
+                  {lineItem.payslip_number || '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-2xs uppercase tracking-wide text-ink-muted">Pay Period</div>
+                <div className="mt-0.5 text-sm font-medium text-ink">
+                  {payrollRun?.period_start && payrollRun?.period_end
+                    ? `${payrollRun.period_start} to ${payrollRun.period_end}`
+                    : payrollRun?.period || '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-2xs uppercase tracking-wide text-ink-muted">Payment Status &amp; Date</div>
+                <div className={`mt-0.5 text-sm font-medium ${lineItem.payment_status === 'processed' ? 'text-good' : 'text-warn'}`}>
+                  {lineItem.payment_status === 'processed'
+                    ? `PAID on ${lineItem.salary_paid_date || '—'}`
+                    : 'PENDING PROCESSING'}
+                </div>
+              </div>
+              <div>
+                <div className="text-2xs uppercase tracking-wide text-ink-muted">Bank Reference / Narration</div>
+                <div className="mt-0.5 text-sm font-medium text-ink">
+                  {lineItem.bank_reference_number ? `Ref: ${lineItem.bank_reference_number}` : '—'}
+                  <span className="ml-2 font-normal text-ink-muted">({bankNarration})</span>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Earnings & Deductions Tables */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16, marginBottom: 20 }}>
-          {/* Earnings */}
-          <div style={{ border: '1px solid #e5e7eb', borderRadius: 6, overflow: 'hidden' }}>
-            <div style={{ background: '#f3f4f6', padding: '8px 12px', fontWeight: 'bold', fontSize: 12, borderBottom: '1px solid #e5e7eb' }}>
-              EARNINGS (₹)
+          {/* Employee & Bank Information Grid */}
+          <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="panel rounded-card">
+              <div className="border-b border-rule-soft px-4 py-2">
+                <h2 className="panel-title text-base">Employee Details</h2>
+              </div>
+              <div className="hairline-list">
+                <div className="flex items-baseline justify-between gap-4 px-4 py-2">
+                  <span className="text-xs text-ink-muted">Employee Name:</span>
+                  <span className="text-sm font-medium text-ink">{employee?.name || lineItem.employee_id}</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-4 px-4 py-2">
+                  <span className="text-xs text-ink-muted">Employee ID (Petpooja):</span>
+                  <span className="font-mono text-sm font-medium text-ink">{lineItem.employee_id}</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-4 px-4 py-2">
+                  <span className="text-xs text-ink-muted">Designation:</span>
+                  <span className="text-sm font-medium text-ink">{employee?.designation || '—'}</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-4 px-4 py-2">
+                  <span className="text-xs text-ink-muted">Department:</span>
+                  <span className="text-sm font-medium text-ink">{employee?.department || '—'}</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-4 px-4 py-2">
+                  <span className="text-xs text-ink-muted">Date of Joining:</span>
+                  <span className="text-sm font-medium text-ink">{employee?.date_of_joining || '—'}</span>
+                </div>
+              </div>
             </div>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-              <tbody>
-                <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
-                  <td style={{ padding: '7px 12px', color: '#4b5563' }}>Basic + DA</td>
-                  <td style={{ padding: '7px 12px', textAlign: 'right', fontWeight: 600 }}>₹{split.basic_da.toLocaleString('en-IN')}</td>
-                </tr>
+
+            <div className="panel rounded-card">
+              <div className="border-b border-rule-soft px-4 py-2">
+                <h2 className="panel-title text-base">Bank &amp; Payment Account</h2>
+              </div>
+              <div className="hairline-list">
+                <div className="flex items-baseline justify-between gap-4 px-4 py-2">
+                  <span className="text-xs text-ink-muted">Account Holder:</span>
+                  <span className="text-sm font-medium text-ink">{sensitiveInfo?.bank_account_holder_name || employee?.name || '—'}</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-4 px-4 py-2">
+                  <span className="text-xs text-ink-muted">Bank Name:</span>
+                  <span className="text-sm font-medium text-ink">{sensitiveInfo?.bank_name || '—'}</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-4 px-4 py-2">
+                  <span className="text-xs text-ink-muted">Account Number:</span>
+                  <span className="font-mono text-sm font-medium tracking-wide text-ink">{sensitiveInfo?.bank_account_number || '—'}</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-4 px-4 py-2">
+                  <span className="text-xs text-ink-muted">IFSC Code:</span>
+                  <span className="font-mono text-sm font-medium text-ink">{sensitiveInfo?.bank_ifsc_code || '—'}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Attendance & Hours Summary */}
+          <div className="mt-6 rounded-card border border-rule-soft bg-page px-4 py-3">
+            <div className="grid grid-cols-2 gap-4 text-center sm:grid-cols-3 lg:grid-cols-6">
+              <div>
+                <div className="text-2xs uppercase tracking-wide text-ink-muted">DAYS PRESENT</div>
+                <div className="mt-0.5 text-sm font-medium text-ink">{lineItem.days_present ?? '—'}</div>
+              </div>
+              <div>
+                <div className="text-2xs uppercase tracking-wide text-ink-muted">DAYS ABSENT</div>
+                <div className="mt-0.5 text-sm font-medium text-ink">{lineItem.days_absent ?? '—'}</div>
+              </div>
+              <div>
+                <div className="text-2xs uppercase tracking-wide text-ink-muted">PAID OFFS</div>
+                <div className="mt-0.5 text-sm font-medium text-ink">{lineItem.offs_paid ?? '—'}</div>
+              </div>
+              <div>
+                <div className="text-2xs uppercase tracking-wide text-ink-muted">TOTAL PAID DAYS</div>
+                <div className="mt-0.5 text-sm font-medium text-accent">{lineItem.total_paid_days ?? '—'}</div>
+              </div>
+              <div>
+                <div className="text-2xs uppercase tracking-wide text-ink-muted">EXPECTED HRS</div>
+                <div className="mt-0.5 text-sm font-medium text-ink">{lineItem.expected_hours ?? '—'} h</div>
+              </div>
+              <div>
+                <div className="text-2xs uppercase tracking-wide text-ink-muted">ACTUAL WORKED</div>
+                <div className="mt-0.5 text-sm font-medium text-ink">{lineItem.actual_hours ?? '—'} h</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Earnings & Deductions */}
+          <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {/* Earnings */}
+            <section className="panel overflow-hidden rounded-card">
+              <div className="border-b border-rule bg-page px-4 py-2 text-2xs font-medium uppercase tracking-wide text-ink-muted">
+                Earnings (₹)
+              </div>
+              <div className="hairline-list">
+                <div className="flex items-baseline justify-between gap-4 px-4 py-2.5">
+                  <span className="text-sm text-ink-soft">Basic + DA</span>
+                  <span className="text-sm font-medium text-ink tnum">₹{split.basic_da.toLocaleString('en-IN')}</span>
+                </div>
                 {split.hra > 0 && (
-                  <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
-                    <td style={{ padding: '7px 12px', color: '#4b5563' }}>HRA (House Rent Allowance)</td>
-                    <td style={{ padding: '7px 12px', textAlign: 'right', fontWeight: 600 }}>₹{split.hra.toLocaleString('en-IN')}</td>
-                  </tr>
+                  <div className="flex items-baseline justify-between gap-4 px-4 py-2.5">
+                    <span className="text-sm text-ink-soft">HRA (House Rent Allowance)</span>
+                    <span className="text-sm font-medium text-ink tnum">₹{split.hra.toLocaleString('en-IN')}</span>
+                  </div>
                 )}
                 {split.other_allowances > 0 && (
-                  <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
-                    <td style={{ padding: '7px 12px', color: '#4b5563' }}>Other Allowances</td>
-                    <td style={{ padding: '7px 12px', textAlign: 'right', fontWeight: 600 }}>₹{split.other_allowances.toLocaleString('en-IN')}</td>
-                  </tr>
+                  <div className="flex items-baseline justify-between gap-4 px-4 py-2.5">
+                    <span className="text-sm text-ink-soft">Other Allowances</span>
+                    <span className="text-sm font-medium text-ink tnum">₹{split.other_allowances.toLocaleString('en-IN')}</span>
+                  </div>
                 )}
                 {varAmt > 0 && (
-                  <>
-                    <tr style={{ borderBottom: lineItem.variable_breakdown?.length ? 'none' : '1px solid #f3f4f6' }}>
-                      <td style={{ padding: '7px 12px', color: '#4b5563' }}>
-                        Variable Pay ({lineItem.variable_percent || 0}% Target)
-                      </td>
-                      <td style={{ padding: '7px 12px', textAlign: 'right', fontWeight: 600 }}>₹{varAmt.toLocaleString('en-IN')}</td>
-                    </tr>
-                    {lineItem.variable_breakdown && Array.isArray(lineItem.variable_breakdown) && lineItem.variable_breakdown.length > 0 && (
-                      <tr style={{ borderBottom: '1px solid #f3f4f6', background: '#f8fafc' }}>
-                        <td colSpan="2" style={{ padding: '6px 12px 10px 18px', fontSize: 11 }}>
-                          <div style={{ color: '#0369a1', fontWeight: 700, marginBottom: 4 }}>
-                            Performance Criteria Breakdown:
-                          </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                            {lineItem.variable_breakdown.map((m, idx) => (
-                              <div key={m.metric_id || idx} style={{ display: 'flex', justifyContent: 'space-between', color: '#475569', fontSize: 11 }}>
-                                <span>
-                                  • {m.metric_name} ({Math.round(Number(m.weight || 0) * 100)}% wt):{' '}
-                                  <strong style={{ color: '#1e293b' }}>
-                                    {m.type === 'binary'
-                                      ? (m.attainmentRate >= 1 ? 'Achieved (100%)' : 'Missed (0%)')
-                                      : `${m.actual}${m.unit || ''} (${m.attainmentPct}%)`}
-                                  </strong>
-                                </span>
-                                <span style={{ fontWeight: 600, color: m.payoutAmount > 0 ? '#059669' : '#94a3b8' }}>
-                                  ₹{Number(m.payoutAmount || 0).toLocaleString('en-IN')}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </>
+                  <div className="flex items-baseline justify-between gap-4 px-4 py-2.5">
+                    <span className="text-sm text-ink-soft">
+                      Variable Pay ({lineItem.variable_percent || 0}% Target)
+                    </span>
+                    <span className="text-sm font-medium text-ink tnum">₹{varAmt.toLocaleString('en-IN')}</span>
+                  </div>
+                )}
+                {varAmt > 0 && lineItem.variable_breakdown && Array.isArray(lineItem.variable_breakdown) && lineItem.variable_breakdown.length > 0 && (
+                  <div className="bg-page px-4 py-3">
+                    <div className="text-2xs font-medium uppercase tracking-wide text-accent">
+                      Performance Criteria Breakdown
+                    </div>
+                    <div className="mt-2 flex flex-col gap-2">
+                      {lineItem.variable_breakdown.map((m, idx) => (
+                        <div key={m.metric_id || idx} className="flex items-baseline justify-between gap-4 text-xs">
+                          <span className="text-ink-soft">
+                            • {m.metric_name} ({Math.round(Number(m.weight || 0) * 100)}% wt):{' '}
+                            <span className="font-medium text-ink">
+                              {m.type === 'binary'
+                                ? (m.attainmentRate >= 1 ? 'Achieved (100%)' : 'Missed (0%)')
+                                : `${m.actual}${m.unit || ''} (${m.attainmentPct}%)`}
+                            </span>
+                          </span>
+                          <span className={`font-medium tnum ${m.payoutAmount > 0 ? 'text-good' : 'text-ink-muted'}`}>
+                            ₹{Number(m.payoutAmount || 0).toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 )}
                 {bonusAmt > 0 && (
-                  <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
-                    <td style={{ padding: '7px 12px', color: '#4b5563' }}>
+                  <div className="flex items-baseline justify-between gap-4 px-4 py-2.5">
+                    <span className="text-sm text-ink-soft">
                       Bonus {lineItem.bonus_description ? `(${lineItem.bonus_description})` : ''}
-                    </td>
-                    <td style={{ padding: '7px 12px', textAlign: 'right', fontWeight: 600, color: '#059669' }}>₹{bonusAmt.toLocaleString('en-IN')}</td>
-                  </tr>
+                    </span>
+                    <span className="text-sm font-medium text-good tnum">₹{bonusAmt.toLocaleString('en-IN')}</span>
+                  </div>
                 )}
-              </tbody>
-              <tfoot>
-                <tr style={{ background: '#f9fafb', borderTop: '2px solid #e5e7eb', fontWeight: 'bold' }}>
-                  <td style={{ padding: '8px 12px' }}>Total Gross Earnings</td>
-                  <td style={{ padding: '8px 12px', textAlign: 'right', color: '#111827' }}>
-                    ₹{(fixedPaid + varAmt + bonusAmt).toLocaleString('en-IN')}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 border-t border-rule bg-page px-4 py-2.5">
+                <span className="text-sm font-medium text-ink">Total Gross Earnings</span>
+                <span className="text-sm font-medium text-ink tnum">
+                  ₹{(fixedPaid + varAmt + bonusAmt).toLocaleString('en-IN')}
+                </span>
+              </div>
+            </section>
 
-          {/* Deductions */}
-          <div style={{ border: '1px solid #e5e7eb', borderRadius: 6, overflow: 'hidden' }}>
-            <div style={{ background: '#f3f4f6', padding: '8px 12px', fontWeight: 'bold', fontSize: 12, borderBottom: '1px solid #e5e7eb' }}>
-              DEDUCTIONS (₹)
-            </div>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-              <tbody>
+            {/* Deductions */}
+            <section className="panel overflow-hidden rounded-card">
+              <div className="border-b border-rule bg-page px-4 py-2 text-2xs font-medium uppercase tracking-wide text-ink-muted">
+                Deductions (₹)
+              </div>
+              <div className="hairline-list">
                 {deductionAmt > 0 && (
-                  <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
-                    <td style={{ padding: '7px 12px', color: '#4b5563' }}>
+                  <div className="flex items-baseline justify-between gap-4 px-4 py-2.5">
+                    <span className="text-sm text-ink-soft">
                       {lineItem.deduction_reason ? `Deduction (${lineItem.deduction_reason})` : 'Other Deductions'}
-                    </td>
-                    <td style={{ padding: '7px 12px', textAlign: 'right', fontWeight: 600, color: '#dc2626' }}>
+                    </span>
+                    <span className="text-sm font-medium text-bad tnum">
                       -₹{deductionAmt.toLocaleString('en-IN')}
-                    </td>
-                  </tr>
+                    </span>
+                  </div>
                 )}
                 {priorPayoutsAmt > 0 && (
-                  <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
-                    <td style={{ padding: '7px 12px', color: '#4b5563' }}>
+                  <div className="flex items-baseline justify-between gap-4 px-4 py-2.5">
+                    <span className="text-sm text-ink-soft">
                       Less: Prior Mid-term Payouts
-                    </td>
-                    <td style={{ padding: '7px 12px', textAlign: 'right', fontWeight: 600, color: '#dc2626' }}>
+                    </span>
+                    <span className="text-sm font-medium text-bad tnum">
                       -₹{priorPayoutsAmt.toLocaleString('en-IN')}
-                    </td>
-                  </tr>
+                    </span>
+                  </div>
                 )}
                 {deductionAmt === 0 && priorPayoutsAmt === 0 && (
-                  <tr>
-                    <td colSpan="2" style={{ padding: '16px 12px', textAlign: 'center', color: '#9ca3af', fontStyle: 'italic' }}>
-                      No deductions for this pay period.
-                    </td>
-                  </tr>
+                  <div className="px-4 py-6 text-center text-sm italic text-ink-muted">
+                    No deductions for this pay period.
+                  </div>
                 )}
-              </tbody>
-              <tfoot>
-                <tr style={{ background: '#f9fafb', borderTop: '2px solid #e5e7eb', fontWeight: 'bold' }}>
-                  <td style={{ padding: '8px 12px' }}>Total Deductions</td>
-                  <td style={{ padding: '8px 12px', textAlign: 'right', color: '#dc2626' }}>
-                    -₹{(deductionAmt + priorPayoutsAmt).toLocaleString('en-IN')}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 border-t border-rule bg-page px-4 py-2.5">
+                <span className="text-sm font-medium text-ink">Total Deductions</span>
+                <span className="text-sm font-medium text-bad tnum">
+                  -₹{(deductionAmt + priorPayoutsAmt).toLocaleString('en-IN')}
+                </span>
+              </div>
+            </section>
           </div>
-        </div>
 
-        {/* Net Salary Payable Highlight Box */}
-        <div style={{ background: '#ecfdf5', border: '2px solid #059669', borderRadius: 8, padding: '16px 20px', marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 'bold', color: '#047857', textTransform: 'uppercase' }}>
-              NET SALARY PAID
+          {/* Net Salary Payable */}
+          <div className="mt-6 rounded-card border border-rule bg-page px-6 py-5">
+            <div className="text-2xs uppercase tracking-wide text-ink-muted">
+              Net Salary Paid
             </div>
-            <div style={{ fontSize: 13, color: '#065f46', marginTop: 3, fontWeight: 500 }}>
-              {numberToWordsINR(netPay)}
-            </div>
-          </div>
-          <div style={{ textAlign: 'right' }}>
-            <span style={{ fontSize: 24, fontWeight: 800, color: '#047857' }}>
+            <div className="figure mt-2 text-accent">
               ₹{netPay.toLocaleString('en-IN')}
-            </span>
-          </div>
-        </div>
-
-        {/* Signatures & Computer generated note */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', paddingTop: 24, borderTop: '1px solid #e5e7eb', fontSize: 11, color: '#6b7280' }}>
-          <div>
-            <div>This is a computer-generated payslip and does not require a physical signature.</div>
-            <div style={{ marginTop: 4 }}>For questions regarding this statement, contact HR / Management.</div>
-          </div>
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ width: 140, borderTop: '1px solid #9ca3af', paddingTop: 4, fontWeight: 600, color: '#374151' }}>
-              Authorized Signatory
             </div>
-            <div style={{ fontSize: 10, color: '#9ca3af', marginTop: 2 }}>Atelier Next Plate Innovations LLP</div>
+            <div className="figure-label">{numberToWordsINR(netPay)}</div>
+          </div>
+
+          {/* Signatures & Computer generated note */}
+          <div className="mt-8 flex flex-wrap justify-between gap-6 border-t border-rule pt-6 text-xs text-ink-muted">
+            <div>
+              <div>This is a computer-generated payslip and does not require a physical signature.</div>
+              <div className="mt-1">For questions regarding this statement, contact HR / Management.</div>
+            </div>
+            <div className="text-center">
+              <div className="w-40 border-t border-rule pt-2 font-medium text-ink-soft">
+                Authorized Signatory
+              </div>
+              <div className="mt-1 text-2xs text-ink-muted">Atelier Next Plate Innovations LLP</div>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Print-specific Stylesheet */}
-      <style jsx global>{`
-        @media print {
-          body {
-            background: white !important;
-            color: black !important;
-            padding: 0 !important;
-            margin: 0 !important;
+        {/* Print-specific Stylesheet */}
+        <style jsx global>{`
+          @media print {
+            body {
+              background: white !important;
+              color: black !important;
+              padding: 0 !important;
+              margin: 0 !important;
+            }
+            nav, .no-print {
+              display: none !important;
+            }
+            main {
+              padding: 0 !important;
+              max-width: 100% !important;
+              margin: 0 !important;
+              min-height: 0 !important;
+              background: white !important;
+            }
+            .payslip-frame {
+              padding: 0 !important;
+              max-width: none !important;
+            }
+            .payslip-container {
+              border: none !important;
+              box-shadow: none !important;
+              padding: 20px !important;
+              max-width: 100% !important;
+              width: 100% !important;
+            }
           }
-          nav, .no-print {
-            display: none !important;
-          }
-          main {
-            padding: 0 !important;
-            max-width: 100% !important;
-            margin: 0 !important;
-          }
-          .payslip-container {
-            border: none !important;
-            box-shadow: none !important;
-            padding: 20px !important;
-            max-width: 100% !important;
-            width: 100% !important;
-          }
-        }
-      `}</style>
-    </div>
+        `}</style>
+      </div>
+    </main>
   );
 }

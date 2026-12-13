@@ -608,90 +608,83 @@ export default function PayrollPage() {
 
   return (
     <div>
-      <div className="page-head" style={{ marginBottom: 16 }}>
-        <div>
+      <div className="page-head">
+        <div className="min-w-0 flex-1">
           <h1 className="page-title">Payroll Calculation &amp; Adjustments</h1>
-          <p className="page-purpose">Process standard monthly payroll or ad-hoc mid-term payouts (with automatic prior payout deductions).</p>
+          <p className="page-purpose">Process standard monthly payroll or ad-hoc mid-term payouts (with automatic prior payout deductions)</p>
         </div>
-        <a href="/payroll/processing" className="btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}>
-          💳 Go to Salary Processing →
+        <a href="/payroll/processing" className="btn-primary shrink-0">
+          Go to Salary Processing →
         </a>
       </div>
 
       {error && (
-        <div style={{ background: '#fee2e2', border: '1px solid #f87171', color: '#991b1b', padding: 12, borderRadius: 6, marginBottom: 16 }}>
+        <div className="panel rounded-card border-bad bg-bad-wash px-4 py-3 mb-4 text-sm text-bad">
           {error}
         </div>
       )}
 
       {/* Mode Tabs */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+      <div className="flex flex-wrap gap-2 mb-4">
         <button
           onClick={() => { setPayrollMode('regular'); setResults([]); setActiveRunId(null); setSavedRun(null); checkAndLoadExistingRun(defaultCycle.start, defaultCycle.end); }}
-          style={{
-            padding: '8px 18px', borderRadius: 6, border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 13,
-            background: payrollMode === 'regular' ? '#1f2937' : '#e5e7eb', color: payrollMode === 'regular' ? 'white' : '#374151'
-          }}
+          className={`btn ${payrollMode === 'regular' ? 'btn-primary' : 'btn-secondary'}`}
         >
-          📅 Standard Monthly Payroll (Full Team)
+          Standard Monthly Payroll (Full Team)
         </button>
         <button
           onClick={() => { setPayrollMode('adhoc'); setResults([]); setActiveRunId(null); setSavedRun(null); }}
-          style={{
-            padding: '8px 18px', borderRadius: 6, border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 13,
-            background: payrollMode === 'adhoc' ? '#7c3aed' : '#e5e7eb', color: payrollMode === 'adhoc' ? 'white' : '#374151'
-          }}
+          className={`btn ${payrollMode === 'adhoc' ? 'btn-primary' : 'btn-secondary'}`}
         >
-          ⚡ Ad-hoc / Mid-term Payout (Single Employee)
+          Ad-hoc / Mid-term Payout (Single Employee)
         </button>
       </div>
 
       {/* Control Box */}
-      <div style={{ background: 'white', padding: 20, borderRadius: 8, boxShadow: '0 1px 3px rgba(0,0,0,0.08)', marginBottom: 20 }}>
+      <div className="panel panel-body mb-6">
         {payrollMode === 'regular' ? (
           /* Regular Mode Controls */
-          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, fontWeight: 500 }}>
-              Period start (Auto-prefilled: 20th)
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+            <label className="block">
+              <span className="field-label">Period start (Auto-prefilled: 20th)</span>
               <input
                 type="date"
                 value={periodStart}
                 onChange={e => { setPeriodStart(e.target.value); checkAndLoadExistingRun(e.target.value, periodEnd); }}
-                style={{ padding: '6px 10px', borderRadius: 4, border: '1px solid #ccc' }}
+                className="field"
               />
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, fontWeight: 500 }}>
-              Period end (Auto-prefilled: 19th)
+            <label className="block">
+              <span className="field-label">Period end (Auto-prefilled: 19th)</span>
               <input
                 type="date"
                 value={periodEnd}
                 onChange={e => { setPeriodEnd(e.target.value); checkAndLoadExistingRun(periodStart, e.target.value); }}
-                style={{ padding: '6px 10px', borderRadius: 4, border: '1px solid #ccc' }}
+                className="field"
               />
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, fontWeight: 500 }}>
-              Petpooja attendance file
-              <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFile} style={{ padding: '4px 0' }} />
+            <label className="block">
+              <span className="field-label">Petpooja attendance file</span>
+              <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFile} className="field" />
             </label>
-            <button
-              onClick={runRegularCalculation}
-              style={{
-                alignSelf: 'flex-end', background: '#1f2937', color: 'white', border: 'none',
-                padding: '8px 18px', borderRadius: 6, cursor: 'pointer', fontWeight: 600
-              }}
-            >
-              {results.length > 0 ? '🔄 Re-Calculate' : 'Calculate from File'}
-            </button>
+            <div className="flex items-end">
+              <button
+                onClick={runRegularCalculation}
+                className="btn-primary"
+              >
+                {results.length > 0 ? 'Re-Calculate' : 'Calculate from File'}
+              </button>
+            </div>
           </div>
         ) : (
           /* Ad-hoc Mode Controls */
-          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, fontWeight: 500, minWidth: 200 }}>
-              Select Employee for Mid-term Payout
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
+            <label className="block">
+              <span className="field-label">Select Employee for Mid-term Payout</span>
               <select
                 value={selectedAdhocEmpId}
                 onChange={e => setSelectedAdhocEmpId(e.target.value)}
-                style={{ padding: '6px 10px', borderRadius: 4, border: '1px solid #ccc', fontSize: 13 }}
+                className="field"
               >
                 <option value="">-- Choose Employee --</option>
                 {allEmployeesList.map(e => (
@@ -702,108 +695,122 @@ export default function PayrollPage() {
               </select>
             </label>
 
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, fontWeight: 500 }}>
-              From Date
+            <label className="block">
+              <span className="field-label">From Date</span>
               <input
                 type="date"
                 value={periodStart}
                 onChange={e => setPeriodStart(e.target.value)}
-                style={{ padding: '6px 10px', borderRadius: 4, border: '1px solid #ccc' }}
+                className="field"
               />
             </label>
 
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, fontWeight: 500 }}>
-              To Date
+            <label className="block">
+              <span className="field-label">To Date</span>
               <input
                 type="date"
                 value={periodEnd}
                 onChange={e => setPeriodEnd(e.target.value)}
-                style={{ padding: '6px 10px', borderRadius: 4, border: '1px solid #ccc' }}
+                className="field"
               />
             </label>
 
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, fontWeight: 500 }}>
-              Days to Pay
+            <label className="block">
+              <span className="field-label">Days to Pay</span>
               <input
                 type="number"
                 placeholder="Auto-calculated"
                 value={adhocDaysWorked}
                 onChange={e => setAdhocDaysWorked(e.target.value)}
-                style={{ width: 100, padding: '6px 10px', borderRadius: 4, border: '1px solid #ccc' }}
+                className="field"
               />
             </label>
 
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, fontWeight: 500, flex: 1, minWidth: 200 }}>
-              Ad-hoc Payout Reason / Note
+            <label className="block lg:col-span-2">
+              <span className="field-label">Ad-hoc Payout Reason / Note</span>
               <input
                 type="text"
                 placeholder="e.g. Emergency medical advance / mid-term travel"
                 value={adhocReason}
                 onChange={e => setAdhocReason(e.target.value)}
-                style={{ padding: '6px 10px', borderRadius: 4, border: '1px solid #ccc' }}
+                className="field"
               />
             </label>
 
-            <button
-              onClick={runAdhocCalculation}
-              style={{
-                alignSelf: 'flex-end', background: '#7c3aed', color: 'white', border: 'none',
-                padding: '8px 18px', borderRadius: 6, cursor: 'pointer', fontWeight: 600
-              }}
-            >
-              Calculate Ad-hoc Pay
-            </button>
+            <div className="flex items-end">
+              <button
+                onClick={runAdhocCalculation}
+                className="btn-primary"
+              >
+                Calculate Ad-hoc Pay
+              </button>
+            </div>
           </div>
         )}
 
         {activeRunId && (
-          <div style={{ marginTop: 12, background: '#f0fdf4', border: '1px solid #bbf7d0', padding: '8px 12px', borderRadius: 6, fontSize: 13, color: '#15803d', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>
-              📄 <strong>Loaded {payrollMode === 'adhoc' ? 'Ad-hoc' : 'Monthly'} Payroll Run #{activeRunId}</strong>. You can adjust numbers below and save anytime before payment processing.
+          <div className="mt-4 pt-4 border-t border-rule-soft flex flex-wrap items-center justify-between gap-3">
+            <span className="pill pill-good">
+              Loaded {payrollMode === 'adhoc' ? 'Ad-hoc' : 'Monthly'} Payroll Run #{activeRunId}
+            </span>
+            <span className="text-xs text-ink-muted">
+              You can adjust numbers below and save anytime before payment processing.
             </span>
             <button
               onClick={() => { setActiveRunId(null); setResults([]); }}
-              style={{ background: 'transparent', border: 'none', color: '#6b7280', textDecoration: 'underline', cursor: 'pointer', fontSize: 12 }}
+              className="btn-quiet text-xs"
             >
-              Clear & Start Fresh
+              Clear &amp; Start Fresh
             </button>
           </div>
         )}
       </div>
 
       {unmatchedCodes.length > 0 && (
-        <div style={{ background: '#fff3cd', border: '1px solid #ffe08a', borderRadius: 6, padding: 12, marginBottom: 16 }}>
-          <strong>⚠️ Unmatched Petpooja employee codes:</strong> {unmatchedCodes.join(', ')}
+        <div className="panel rounded-card border-warn bg-warn-wash px-4 py-3 mb-4 text-sm text-warn">
+          <strong>Unmatched Petpooja employee codes:</strong> {unmatchedCodes.join(', ')}
         </div>
       )}
 
       {/* Summary Table */}
       {loadingExisting ? (
-        <div style={{ background: 'white', padding: 40, textAlign: 'center', borderRadius: 8, color: '#6b7280' }}>
+        <div className="panel rounded-card p-12 text-center text-sm text-ink-muted">
           Checking for saved payroll data...
         </div>
       ) : results.length > 0 ? (
-        <div style={{ background: 'white', padding: 20, borderRadius: 8, boxShadow: '0 1px 3px rgba(0,0,0,0.08)', marginBottom: 24 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-            <h2 style={{ margin: 0, fontSize: 18 }}>
-              {payrollMode === 'adhoc' ? '⚡ Ad-hoc Payout Breakdown' : `📊 Monthly Payroll Summary (${results.length} Employees)`}
+        <div className="panel rounded-card p-6 mb-6">
+          <div className="flex flex-wrap items-end justify-between gap-4 mb-4">
+            <h2 className="panel-title">
+              {payrollMode === 'adhoc' ? 'Ad-hoc Payout Breakdown' : `Monthly Payroll Summary (${results.length} Employees)`}
             </h2>
-            <div style={{ fontSize: 16, fontWeight: 'bold', color: '#1f2937' }}>
-              Final Net Payout: <span style={{ color: '#059669' }}>₹{grandTotal.toLocaleString('en-IN')}</span>
+            <div className="figure-tile w-64 shrink-0 text-right">
+              <div className="figure">₹{grandTotal.toLocaleString('en-IN')}</div>
+              <div className="figure-label">Final Net Payout</div>
             </div>
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[96rem] text-sm">
               <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '2px solid #e5e7eb', background: '#f9fafb' }}>
-                  <th style={{ padding: '8px 6px' }}>Name</th>
-                  <th>Pres</th><th>Abs</th><th>Exp. hrs</th><th>Act. hrs</th><th>Eff. days</th>
-                  <th>Offs</th><th>Paid days</th><th>Per-day ₹</th>
-                  <th>Fixed ₹</th><th>Var %</th><th>Var ₹</th><th>Bonus ₹</th><th>Bonus desc</th>
-                  <th>Deduction ₹</th><th>Deduction reason</th>
-                  {payrollMode === 'regular' && <th>Less: Prior Ad-hoc Payouts ₹</th>}
-                  <th>Final Net Pay</th>
+                <tr className="bg-page">
+                  <th className="table-head">Name</th>
+                  <th className="table-head text-right">Pres</th>
+                  <th className="table-head text-right">Abs</th>
+                  <th className="table-head text-right">Exp. hrs</th>
+                  <th className="table-head text-right">Act. hrs</th>
+                  <th className="table-head text-right">Eff. days</th>
+                  <th className="table-head text-right">Offs</th>
+                  <th className="table-head text-right">Paid days</th>
+                  <th className="table-head text-right">Per-day ₹</th>
+                  <th className="table-head text-right">Fixed ₹</th>
+                  <th className="table-head text-right">Var %</th>
+                  <th className="table-head text-right">Var ₹</th>
+                  <th className="table-head text-right">Bonus ₹</th>
+                  <th className="table-head">Bonus desc</th>
+                  <th className="table-head text-right">Deduction ₹</th>
+                  <th className="table-head">Deduction reason</th>
+                  {payrollMode === 'regular' && <th className="table-head text-right">Less: Prior Ad-hoc Payouts ₹</th>}
+                  <th className="table-head text-right">Final Net Pay</th>
                 </tr>
               </thead>
               <tbody>
@@ -812,81 +819,77 @@ export default function PayrollPage() {
                   const rowTotal = r.fixedPay + varAmount + (r.bonusPay || 0) - (r.deductionAmount || 0) - (r.priorPayoutsDeduction || 0);
 
                   return (
-                    <tr key={r.employee_id} style={{ borderBottom: '1px solid #f3f4f6', background: r.joinedDuringPeriod ? '#fffbeb' : 'white' }}>
-                      <td style={{ padding: '8px 6px', fontWeight: 500 }}>
-                        {r.name}
-                        {r.joinedDuringPeriod && <span style={{ display: 'block', fontSize: 11, color: '#d97706' }}>⚠ mid-period joinee</span>}
+                    <tr key={r.employee_id} className={r.joinedDuringPeriod ? 'bg-warn-wash' : ''}>
+                      <td className="table-cell">
+                        <span className="font-medium">{r.name}</span>
+                        {r.joinedDuringPeriod && <span className="block text-2xs text-warn mt-0.5">Mid-period joinee</span>}
                         {r.priorPayoutsDeduction > 0 && (
-                          <span style={{ display: 'block', fontSize: 11, color: '#dc2626' }}>
-                            🏷️ Deducted ₹{r.priorPayoutsDeduction.toLocaleString('en-IN')} prior payout
+                          <span className="block text-2xs text-bad mt-0.5">
+                            Deducted ₹{r.priorPayoutsDeduction.toLocaleString('en-IN')} prior payout
                           </span>
                         )}
                       </td>
-                      <td>{r.daysPresent}</td>
-                      <td>{r.daysAbsent}</td>
-                      <td>{r.expectedHours}</td>
-                      <td>{r.totalHours}</td>
-                      <td>{r.effectiveDaysFromHours}</td>
-                      <td>{r.offsPaid}</td>
-                      <td>
-                        <input type="number" style={{ width: 50, padding: 2 }} value={r.override ?? r.totalPaidDays}
+                      <td className="table-cell text-right">{r.daysPresent}</td>
+                      <td className="table-cell text-right">{r.daysAbsent}</td>
+                      <td className="table-cell text-right">{r.expectedHours}</td>
+                      <td className="table-cell text-right">{r.totalHours}</td>
+                      <td className="table-cell text-right">{r.effectiveDaysFromHours}</td>
+                      <td className="table-cell text-right">{r.offsPaid}</td>
+                      <td className="table-cell text-right">
+                        <input type="number" className="field w-14 px-2 py-1 text-xs text-right" value={r.override ?? r.totalPaidDays}
                           onChange={e => overrideTotalPaidDays(r.employee_id, e.target.value)} />
                       </td>
-                      <td>₹{r.perDaySalary}</td>
-                      <td>₹{r.fixedPay}</td>
-                      <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                          <input type="number" style={{ width: 45, padding: 2 }} value={r.variablePercent || 0}
-                            onChange={e => updateVariablePay(r.employee_id, Number(e.target.value))} />%
+                      <td className="table-cell text-right">₹{r.perDaySalary}</td>
+                      <td className="table-cell text-right">₹{r.fixedPay}</td>
+                      <td className="table-cell text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <input type="number" className="field w-14 px-2 py-1 text-xs text-right" value={r.variablePercent || 0}
+                            onChange={e => updateVariablePay(r.employee_id, Number(e.target.value))} />
+                          <span className="text-xs text-ink-muted">%</span>
                           <button
                             type="button"
                             onClick={() => openMetricModal(r)}
                             title="Calculate Variable Pay using Role Metrics"
-                            style={{
-                              background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd',
-                              borderRadius: 4, padding: '2px 6px', fontSize: 11, cursor: 'pointer', fontWeight: 'bold'
-                            }}
+                            className="btn-secondary px-2 py-1 text-xs"
                           >
-                            🎯
+                            Calculate
                           </button>
                         </div>
                       </td>
-                      <td>
-                        <div>
-                          <strong>₹{varAmount.toLocaleString('en-IN')}</strong>
-                          {r.variable_breakdown && r.variable_breakdown.length > 0 && (
-                            <span
-                              style={{ display: 'block', fontSize: 10, color: '#059669', cursor: 'pointer', textDecoration: 'underline' }}
-                              onClick={() => openMetricModal(r)}
-                            >
-                              ({r.variable_breakdown.length} criteria applied)
-                            </span>
-                          )}
-                        </div>
+                      <td className="table-cell text-right">
+                        <span className="font-medium">₹{varAmount.toLocaleString('en-IN')}</span>
+                        {r.variable_breakdown && r.variable_breakdown.length > 0 && (
+                          <span
+                            className="block text-2xs text-good underline cursor-pointer"
+                            onClick={() => openMetricModal(r)}
+                          >
+                            ({r.variable_breakdown.length} criteria applied)
+                          </span>
+                        )}
                       </td>
-                      <td>
-                        <input type="number" style={{ width: 70, padding: 2 }} value={r.bonusPay || 0}
+                      <td className="table-cell text-right">
+                        <input type="number" className="field w-20 px-2 py-1 text-xs text-right" value={r.bonusPay || 0}
                           onChange={e => updateBonusPay(r.employee_id, e.target.value)} />
                       </td>
-                      <td>
-                        <input type="text" style={{ width: 100, padding: 2 }} value={r.bonusDescription || ''}
+                      <td className="table-cell">
+                        <input type="text" className="field w-32 px-2 py-1 text-xs" value={r.bonusDescription || ''}
                           onChange={e => updateBonusDescription(r.employee_id, e.target.value)} placeholder="e.g. Festival" />
                       </td>
-                      <td>
-                        <input type="number" style={{ width: 70, padding: 2 }} value={r.deductionAmount || 0}
+                      <td className="table-cell text-right">
+                        <input type="number" className="field w-20 px-2 py-1 text-xs text-right" value={r.deductionAmount || 0}
                           onChange={e => updateDeductionAmount(r.employee_id, e.target.value)} />
                       </td>
-                      <td>
-                        <input type="text" style={{ width: 100, padding: 2 }} value={r.deductionReason || ''}
+                      <td className="table-cell">
+                        <input type="text" className="field w-32 px-2 py-1 text-xs" value={r.deductionReason || ''}
                           onChange={e => updateDeductionReason(r.employee_id, e.target.value)} placeholder="e.g. Breakage" />
                       </td>
 
                       {/* Prior Ad-hoc Payouts Deduction column */}
                       {payrollMode === 'regular' && (
-                        <td>
+                        <td className="table-cell text-right">
                           <input
                             type="number"
-                            style={{ width: 75, padding: 2, color: '#dc2626', fontWeight: 600 }}
+                            className="field w-20 px-2 py-1 text-xs text-right text-bad font-medium"
                             value={r.priorPayoutsDeduction || 0}
                             onChange={e => updatePriorPayouts(r.employee_id, e.target.value)}
                             title={r.priorPayoutsNotes || 'Prior ad-hoc payouts auto-deducted'}
@@ -894,55 +897,48 @@ export default function PayrollPage() {
                         </td>
                       )}
 
-                      <td style={{ fontWeight: 'bold', color: '#059669' }}>₹{rowTotal.toLocaleString('en-IN')}</td>
+                      <td className="table-cell text-right font-medium text-good">₹{rowTotal.toLocaleString('en-IN')}</td>
                     </tr>
                   );
                 })}
               </tbody>
               <tfoot>
-                <tr style={{ borderTop: '2px solid #374151', background: '#f3f4f6', fontWeight: 'bold' }}>
-                  <td style={{ padding: '10px 6px' }} colSpan={payrollMode === 'regular' ? 17 : 16}>
+                <tr className="bg-page border-t border-rule">
+                  <td className="table-cell font-medium border-b-0" colSpan={payrollMode === 'regular' ? 17 : 16}>
                     SUM TOTAL PAYABLE
                   </td>
-                  <td style={{ color: '#059669', fontSize: 15 }}>₹{grandTotal.toLocaleString('en-IN')}</td>
+                  <td className="table-cell text-right font-medium text-good border-b-0">₹{grandTotal.toLocaleString('en-IN')}</td>
                 </tr>
               </tfoot>
             </table>
           </div>
 
-          <div style={{ marginTop: 20, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
             <button
               onClick={savePayrollRun}
               disabled={saving}
-              style={{
-                background: payrollMode === 'adhoc' ? '#7c3aed' : '#059669',
-                color: 'white', border: 'none', padding: '10px 24px',
-                borderRadius: 6, cursor: 'pointer', fontWeight: 'bold', fontSize: 14
-              }}
+              className="btn-primary"
             >
-              {saving ? 'Saving...' : activeRunId ? '💾 Save Updates to Payroll Run' : `💾 Save & Finalize ${payrollMode === 'adhoc' ? 'Ad-hoc' : 'Monthly'} Payroll`}
+              {saving ? 'Saving...' : activeRunId ? 'Save Updates to Payroll Run' : `Save & Finalize ${payrollMode === 'adhoc' ? 'Ad-hoc' : 'Monthly'} Payroll`}
             </button>
-            <span style={{ fontSize: 13, color: '#666' }}>
+            <span className="text-xs text-ink-muted">
               {payrollMode === 'adhoc' ? 'Finalizes this mid-term payment and generates a dedicated payslip number.' : 'Saves calculations and locks prior payout deductions.'}
             </span>
           </div>
 
           {savedRun && (
-            <div style={{ marginTop: 16, background: '#ecfdf5', border: '1px solid #10b981', padding: 16, borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+            <div className="mt-4 rounded-card border border-good bg-good-wash px-4 py-4 flex flex-wrap items-center justify-between gap-4">
               <div>
-                <strong style={{ color: '#065f46', fontSize: 15 }}>
-                  ✅ {savedRun.run_type === 'adhoc' ? 'Ad-hoc Payout' : 'Payroll Run'} #{savedRun.id} Saved Successfully!
-                </strong>
-                <p style={{ margin: '4px 0 0 0', color: '#047857', fontSize: 13 }}>
+                <p className="text-sm font-medium text-good">
+                  {savedRun.run_type === 'adhoc' ? 'Ad-hoc Payout' : 'Payroll Run'} #{savedRun.id} Saved Successfully
+                </p>
+                <p className="mt-1 text-xs text-good">
                   Period: {savedRun.period} • Total: ₹{(savedRun.total_amount || grandTotal).toLocaleString('en-IN')} • Ready for bank transfer.
                 </p>
               </div>
               <a
                 href={`/payroll/processing?runId=${savedRun.id}`}
-                style={{
-                  background: '#059669', color: 'white', padding: '10px 20px', borderRadius: 6,
-                  textDecoration: 'none', fontWeight: 'bold', fontSize: 14
-                }}
+                className="btn-secondary"
               >
                 Proceed to Payment Processing →
               </a>
@@ -953,110 +949,104 @@ export default function PayrollPage() {
 
       {/* Past Runs Table */}
       {pastRuns.length > 0 && (
-        <div style={{ background: 'white', padding: 20, borderRadius: 8, boxShadow: '0 1px 3px rgba(0,0,0,0.08)', marginTop: 24 }}>
-          <h2 style={{ fontSize: 16, margin: '0 0 12px 0' }}>Past Payroll & Ad-hoc Runs</h2>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr style={{ textAlign: 'left', borderBottom: '2px solid #eee' }}>
-                <th style={{ padding: 6 }}>Run ID</th>
-                <th>Type</th>
-                <th>Period</th>
-                <th>Notes / Reason</th>
-                <th>Saved Date</th>
-                <th>Total Amount</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pastRuns.map(run => (
-                <tr key={run.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                  <td style={{ padding: 6, fontWeight: 'bold' }}>#{run.id}</td>
-                  <td>
-                    <span style={{
-                      padding: '2px 8px', borderRadius: 12, fontSize: 11, fontWeight: 600,
-                      background: run.run_type === 'adhoc' ? '#f3e8ff' : '#e0f2fe',
-                      color: run.run_type === 'adhoc' ? '#7c3aed' : '#0369a1'
-                    }}>
-                      {run.run_type === 'adhoc' ? '⚡ Ad-hoc' : '📅 Monthly'}
-                    </span>
-                  </td>
-                  <td>{run.period_start && run.period_end ? `${run.period_start} to ${run.period_end}` : run.period}</td>
-                  <td style={{ color: '#666', fontSize: 12 }}>{run.notes || '—'}</td>
-                  <td>{run.generated_on ? new Date(run.generated_on).toLocaleDateString() : '—'}</td>
-                  <td style={{ fontWeight: 600, color: '#059669' }}>₹{(run.total_amount || 0).toLocaleString('en-IN')}</td>
-                  <td>
-                    <span style={{ padding: '2px 8px', borderRadius: 12, fontSize: 11, fontWeight: 600, background: '#e0f2fe', color: '#0369a1' }}>
-                      {run.status || 'finalized'}
-                    </span>
-                  </td>
-                  <td style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                    <button
-                      onClick={() => loadRunById(run.id)}
-                      style={{ background: 'none', border: 'none', color: '#4f46e5', fontWeight: 600, cursor: 'pointer', padding: 0 }}
-                    >
-                      ✏️ Edit
-                    </button>
-                    <a
-                      href={`/payroll/processing?runId=${run.id}`}
-                      style={{ color: '#059669', fontWeight: 600, textDecoration: 'none' }}
-                    >
-                      💳 Pay →
-                    </a>
-                    <button
-                      onClick={() => deletePayrollRun(run)}
-                      style={{ background: 'none', border: 'none', color: '#dc2626', fontWeight: 600, cursor: 'pointer', padding: 0 }}
-                      title="Delete this payroll run"
-                    >
-                      🗑️ Delete
-                    </button>
-                  </td>
+        <div className="panel rounded-card p-6 mt-8">
+          <h2 className="panel-title mb-4">Past Payroll &amp; Ad-hoc Runs</h2>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[56rem] text-sm">
+              <thead>
+                <tr className="bg-page">
+                  <th className="table-head">Run ID</th>
+                  <th className="table-head">Type</th>
+                  <th className="table-head">Period</th>
+                  <th className="table-head">Notes / Reason</th>
+                  <th className="table-head">Saved Date</th>
+                  <th className="table-head text-right">Total Amount</th>
+                  <th className="table-head">Status</th>
+                  <th className="table-head text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {pastRuns.map(run => (
+                  <tr key={run.id}>
+                    <td className="table-cell font-medium">#{run.id}</td>
+                    <td className="table-cell">
+                      <span className="pill pill-quiet">
+                        {run.run_type === 'adhoc' ? 'Ad-hoc' : 'Monthly'}
+                      </span>
+                    </td>
+                    <td className="table-cell whitespace-nowrap">
+                      {run.period_start && run.period_end ? `${run.period_start} to ${run.period_end}` : run.period}
+                    </td>
+                    <td className="table-cell text-xs text-ink-muted">{run.notes || '—'}</td>
+                    <td className="table-cell whitespace-nowrap">
+                      {run.generated_on ? new Date(run.generated_on).toLocaleDateString() : '—'}
+                    </td>
+                    <td className="table-cell text-right font-medium text-good">₹{(run.total_amount || 0).toLocaleString('en-IN')}</td>
+                    <td className="table-cell">
+                      <span className="pill pill-quiet">{run.status || 'finalized'}</span>
+                    </td>
+                    <td className="table-cell">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          onClick={() => loadRunById(run.id)}
+                          className="btn-quiet px-2 py-1 text-xs"
+                        >
+                          Edit
+                        </button>
+                        <a
+                          href={`/payroll/processing?runId=${run.id}`}
+                          className="btn-quiet px-2 py-1 text-xs"
+                        >
+                          Pay →
+                        </a>
+                        <button
+                          onClick={() => deletePayrollRun(run)}
+                          className="btn-quiet px-2 py-1 text-xs text-bad"
+                          title="Delete this payroll run"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {/* Variable Pay Attainment Calculator Modal */}
       {showMetricModal && selectedEmpForMetrics && activeSchemeObj && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0,0,0,0.5)', zIndex: 9999,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16
-        }}>
-          <div style={{
-            background: 'white', borderRadius: 8, padding: 24,
-            maxWidth: 780, width: '100%', maxHeight: '90vh', overflowY: 'auto',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16, borderBottom: '1px solid #e5e7eb', paddingBottom: 12 }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="panel rounded-card shadow-float p-6 max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-start mb-4 border-b border-rule-soft pb-4">
               <div>
-                <h2 style={{ margin: '0 0 4px 0', fontSize: 18, fontWeight: 800, color: '#111827' }}>
-                  🎯 Variable Pay Calculator — {selectedEmpForMetrics.name}
+                <h2 className="panel-title mb-1">
+                  Variable Pay Calculator — {selectedEmpForMetrics.name}
                 </h2>
-                <div style={{ fontSize: 13, color: '#6b7280' }}>
-                  Monthly Target Pool: <strong style={{ color: '#059669' }}>₹{Number(selectedEmpForMetrics.variableTarget || 0).toLocaleString('en-IN')}</strong> • Employee ID: <code>{selectedEmpForMetrics.employee_id}</code>
+                <div className="text-xs text-ink-muted">
+                  Monthly Target Pool: <span className="text-good font-medium">₹{Number(selectedEmpForMetrics.variableTarget || 0).toLocaleString('en-IN')}</span> • Employee ID: <code>{selectedEmpForMetrics.employee_id}</code>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowMetricModal(false)}
-                style={{ background: 'none', border: 'none', fontSize: 20, color: '#9ca3af', cursor: 'pointer', padding: 4 }}
+                className="btn-quiet text-lg px-2 py-1"
               >
                 ✕
               </button>
             </div>
 
             {/* Scheme Selector */}
-            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '10px 14px', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-              <label style={{ fontSize: 13, fontWeight: 700, color: '#334155' }}>
+            <div className="rounded-card border border-rule bg-page px-4 py-3 mb-4 flex items-center justify-between flex-wrap gap-3">
+              <span className="text-xs font-medium text-ink-muted">
                 Applied Variable Scheme:
-              </label>
+              </span>
               <select
                 value={selectedSchemeName}
                 onChange={e => setSelectedSchemeName(e.target.value)}
-                style={{ padding: '6px 12px', borderRadius: 4, border: '1px solid #cbd5e1', background: 'white', fontWeight: 600, fontSize: 13 }}
+                className="field w-auto"
               >
                 {schemes.map(s => (
                   <option key={s.name} value={s.name}>{s.display_name} ({s.department || 'All'})</option>
@@ -1065,7 +1055,7 @@ export default function PayrollPage() {
             </div>
 
             {/* Metrics Form Table */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
+            <div className="flex flex-col gap-3 mb-6">
               {(activeSchemeObj.metrics || []).map((metric) => {
                 const inputVal = metricInputValues[metric.id] ?? '';
                 const breakdownItem = (livePayoutCalc?.breakdown || []).find(b => b.metric_id === metric.id);
@@ -1074,30 +1064,26 @@ export default function PayrollPage() {
                 return (
                   <div
                     key={metric.id}
-                    style={{
-                      border: '1px solid #e2e8f0', borderRadius: 6, padding: '12px 14px',
-                      background: breakdownItem?.earnedWeightFraction > 0 ? '#f0fdf4' : '#fafafa',
-                      display: 'grid', gridTemplateColumns: '2fr 1.2fr 1fr 1fr', gap: 12, alignItems: 'center'
-                    }}
+                    className={`grid grid-cols-1 md:grid-cols-4 gap-4 items-center rounded-card border border-rule px-4 py-3 ${breakdownItem?.earnedWeightFraction > 0 ? 'bg-good-wash' : 'bg-surface'}`}
                   >
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: 13, color: '#1e293b' }}>
+                      <div className="text-sm font-medium text-ink">
                         {metric.name}
                       </div>
-                      <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
-                        Weight: <strong>{Math.round(Number(metric.weight || 0) * 100)}%</strong> • Target: {metric.target}{metric.unit || ''}
+                      <div className="text-2xs text-ink-muted mt-1">
+                        Weight: <span className="font-medium">{Math.round(Number(metric.weight || 0) * 100)}%</span> • Target: {metric.target}{metric.unit || ''}
                         {isProportional && metric.floor !== null && ` • Floor: ${metric.floor}`}
                         {isProportional && metric.ceiling !== null && ` • Ceiling: ${metric.ceiling}`}
                       </div>
                       {metric.comments && (
-                        <div style={{ fontSize: 11, color: '#94a3b8', fontStyle: 'italic', marginTop: 2 }}>
+                        <div className="text-2xs text-ink-muted italic mt-1">
                           {metric.comments}
                         </div>
                       )}
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', fontSize: 10, fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: 2 }}>
+                      <label className="block text-2xs uppercase tracking-wide text-ink-muted mb-1.5">
                         Actual Achieved ({metric.unit || 'units'})
                       </label>
                       <input
@@ -1106,26 +1092,20 @@ export default function PayrollPage() {
                         placeholder={`Target: ${metric.target}`}
                         value={inputVal}
                         onChange={e => handleMetricInputChange(metric.id, e.target.value === '' ? '' : Number(e.target.value))}
-                        style={{
-                          width: '100%', padding: '6px 8px', borderRadius: 4,
-                          border: '1px solid #94a3b8', fontSize: 13, fontWeight: 700, boxSizing: 'border-box'
-                        }}
+                        className="field text-sm"
                       />
                     </div>
 
-                    <div style={{ textAlign: 'center' }}>
-                      <div style={{ fontSize: 10, color: '#64748b', textTransform: 'uppercase' }}>Attainment</div>
-                      <div style={{
-                        fontSize: 13, fontWeight: 800,
-                        color: (breakdownItem?.attainmentRate || 0) >= 1 ? '#15803d' : (breakdownItem?.attainmentRate || 0) > 0 ? '#b45309' : '#dc2626'
-                      }}>
+                    <div className="text-center">
+                      <div className="text-2xs uppercase tracking-wide text-ink-muted">Attainment</div>
+                      <div className={`text-sm font-medium mt-1 ${(breakdownItem?.attainmentRate || 0) >= 1 ? 'text-good' : (breakdownItem?.attainmentRate || 0) > 0 ? 'text-warn' : 'text-bad'}`}>
                         {breakdownItem?.attainmentPct || 0}%
                       </div>
                     </div>
 
-                    <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: 10, color: '#64748b', textTransform: 'uppercase' }}>Earned Payout</div>
-                      <div style={{ fontSize: 14, fontWeight: 800, color: (breakdownItem?.payoutAmount || 0) > 0 ? '#059669' : '#64748b' }}>
+                    <div className="text-right">
+                      <div className="text-2xs uppercase tracking-wide text-ink-muted">Earned Payout</div>
+                      <div className={`text-sm font-medium mt-1 ${(breakdownItem?.payoutAmount || 0) > 0 ? 'text-good' : 'text-ink-muted'}`}>
                         ₹{Number(breakdownItem?.payoutAmount || 0).toLocaleString('en-IN')}
                       </div>
                     </div>
@@ -1136,20 +1116,17 @@ export default function PayrollPage() {
 
             {/* Live Totals Card */}
             {livePayoutCalc && (
-              <div style={{
-                background: '#ecfdf5', border: '1.5px solid #10b981', borderRadius: 8,
-                padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20
-              }}>
+              <div className="rounded-card border border-good bg-good-wash px-4 py-3 flex justify-between items-center mb-6">
                 <div>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#065f46', textTransform: 'uppercase' }}>
-                    Calculated Attainment & Payout
+                  <div className="text-2xs font-medium uppercase tracking-wide text-good">
+                    Calculated Attainment &amp; Payout
                   </div>
-                  <div style={{ fontSize: 13, color: '#047857', marginTop: 2 }}>
-                    Overall Attainment: <strong>{livePayoutCalc.totalEarnedPct}%</strong> of ₹{Number(selectedEmpForMetrics.variableTarget || 0).toLocaleString('en-IN')} pool
+                  <div className="text-xs text-good mt-1">
+                    Overall Attainment: <span className="font-medium">{livePayoutCalc.totalEarnedPct}%</span> of ₹{Number(selectedEmpForMetrics.variableTarget || 0).toLocaleString('en-IN')} pool
                   </div>
                 </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: 22, fontWeight: 900, color: '#065f46' }}>
+                <div className="text-right">
+                  <div className="text-xl font-medium text-good">
                     ₹{livePayoutCalc.totalPayoutAmount.toLocaleString('en-IN')}
                   </div>
                 </div>
@@ -1157,26 +1134,20 @@ export default function PayrollPage() {
             )}
 
             {/* Modal Actions */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+            <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowMetricModal(false)}
-                style={{
-                  background: '#f3f4f6', color: '#374151', border: '1px solid #d1d5db',
-                  padding: '8px 16px', borderRadius: 6, fontWeight: 600, fontSize: 13, cursor: 'pointer'
-                }}
+                className="btn-secondary"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={applyCalculatedVariable}
-                style={{
-                  background: '#059669', color: 'white', border: 'none',
-                  padding: '8px 20px', borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: 'pointer'
-                }}
+                className="btn-primary"
               >
-                ✓ Apply {livePayoutCalc?.totalEarnedPct || 0}% (₹{livePayoutCalc?.totalPayoutAmount.toLocaleString('en-IN') || 0}) to Payroll
+                Apply {livePayoutCalc?.totalEarnedPct || 0}% (₹{livePayoutCalc?.totalPayoutAmount.toLocaleString('en-IN') || 0}) to Payroll
               </button>
             </div>
           </div>

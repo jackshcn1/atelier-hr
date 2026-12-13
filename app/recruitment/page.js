@@ -10,10 +10,10 @@ const HARD_REJECT_REASONS = ['Language', 'No-show', 'Not Competent', 'Salary Mis
 const STAGES = [
   { id: 'applied', label: 'Applied', tone: 'pill-quiet' },
   { id: 'interview_scheduled', label: 'Interview Scheduled', tone: 'pill-warn' },
-  { id: 'interview_completed', label: 'Interview Completed', tone: 'pill bg-accent/15 text-accent' },
+  { id: 'interview_completed', label: 'Interview Completed', tone: 'pill-quiet' },
   { id: 'offered', label: 'Offer Extended', tone: 'pill-good' },
-  { id: 'accepted', label: 'Accepted / Hired', tone: 'pill-good font-bold' },
-  { id: 'talent_pool', label: 'Talent Pool', tone: 'pill bg-purple-100 text-purple-800' },
+  { id: 'accepted', label: 'Accepted / Hired', tone: 'pill-good' },
+  { id: 'talent_pool', label: 'Talent Pool', tone: 'pill-quiet' },
   { id: 'rejected', label: 'Rejected', tone: 'pill-bad' }
 ];
 
@@ -682,26 +682,26 @@ function RecruitmentContent() {
       {/* Header */}
       <div className="page-head">
         <div>
-          <h1 className="page-title">Recruitment & pipeline</h1>
+          <h1 className="page-title">Recruitment &amp; pipeline</h1>
           <p className="page-purpose">
-            Track headcount needs, manage candidate stages, collect interviewer ratings, and log salary negotiations.
+            Track headcount needs, manage candidate stages, collect interviewer ratings, and log salary negotiations
           </p>
         </div>
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           <a href="/settings/job-descriptions" className="btn-quiet text-xs">
             Job descriptions
           </a>
-          <button
-            onClick={() => setShowCandidateModal(true)}
-            className="btn-primary"
-          >
-            + Add candidate
-          </button>
           <button
             onClick={() => setShowListingModal(true)}
             className="btn-secondary"
           >
             + New headcount need
+          </button>
+          <button
+            onClick={() => setShowCandidateModal(true)}
+            className="btn-primary"
+          >
+            + Add candidate
           </button>
         </div>
       </div>
@@ -720,27 +720,27 @@ function RecruitmentContent() {
 
       {/* KPI Tiles */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-        <div className="panel p-4">
-          <div className="text-2xs font-medium uppercase tracking-wide text-ink-muted">Open Headcount</div>
-          <div className="text-2xl font-serif mt-1 text-ink">{stats.openListings}</div>
+        <div className="panel figure-tile px-4 py-3">
+          <div className="text-2xs uppercase tracking-wide text-ink-muted">Open Headcount</div>
+          <div className="figure mt-1">{stats.openListings}</div>
         </div>
-        <div className="panel p-4">
-          <div className="text-2xs font-medium uppercase tracking-wide text-accent">Active in Pipeline</div>
-          <div className="text-2xl font-serif mt-1 text-accent">{stats.activeCands}</div>
+        <div className="panel figure-tile px-4 py-3">
+          <div className="text-2xs uppercase tracking-wide text-ink-muted">Active in Pipeline</div>
+          <div className="figure mt-1 text-accent">{stats.activeCands}</div>
         </div>
-        <div className="panel p-4">
-          <div className="text-2xs font-medium uppercase tracking-wide text-good">Offers Pending</div>
-          <div className="text-2xl font-serif mt-1 text-good">{stats.offeredCount}</div>
+        <div className="panel figure-tile px-4 py-3">
+          <div className="text-2xs uppercase tracking-wide text-ink-muted">Offers Pending</div>
+          <div className="figure mt-1">{stats.offeredCount}</div>
         </div>
-        <div className="panel p-4">
-          <div className="text-2xs font-medium uppercase tracking-wide text-ink-muted">Talent Pool (Retained)</div>
-          <div className="text-2xl font-serif mt-1 text-ink">{stats.talentPoolCount}</div>
+        <div className="panel figure-tile px-4 py-3">
+          <div className="text-2xs uppercase tracking-wide text-ink-muted">Talent Pool (Retained)</div>
+          <div className="figure mt-1">{stats.talentPoolCount}</div>
         </div>
       </div>
 
       {/* Navigation Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-4 mb-6">
-        <div className="flex gap-2">
+        <div className="flex gap-1.5">
           {[
             { id: 'pipeline', label: `Active Pipeline (${stats.activeCands})` },
             { id: 'listings', label: `Headcount Needs (${jobListings.length})` },
@@ -750,7 +750,9 @@ function RecruitmentContent() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={activeTab === tab.id ? 'btn-primary text-xs' : 'btn-secondary text-xs'}
+              className={`text-xs px-3 py-1.5 rounded-control transition-colors ${
+                activeTab === tab.id ? 'bg-page text-ink font-medium border border-rule' : 'text-ink-muted hover:text-ink border border-transparent'
+              }`}
             >
               {tab.label}
             </button>
@@ -765,7 +767,7 @@ function RecruitmentContent() {
               placeholder="Search candidate name, ID, phone..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="field text-xs py-1.5"
+              className="field text-xs"
             />
           </div>
         )}
@@ -775,13 +777,13 @@ function RecruitmentContent() {
       {activeTab === 'pipeline' && (
         <div className="space-y-6">
           {/* Filters Bar */}
-          <div className="panel p-3.5 flex flex-wrap gap-3 items-center">
+          <div className="panel p-4 flex flex-wrap gap-3 items-center">
             <div className="flex items-center gap-2">
               <span className="text-xs text-ink-muted font-medium">Headcount:</span>
               <select
                 value={selectedListingFilter}
                 onChange={e => setSelectedListingFilter(e.target.value)}
-                className="field w-auto min-w-[12rem] text-xs py-1"
+                className="field w-auto min-w-[12rem] text-xs"
               >
                 <option value="all">All Open Positions</option>
                 {jobListings.map(l => (
@@ -797,7 +799,7 @@ function RecruitmentContent() {
               <select
                 value={selectedStageFilter}
                 onChange={e => setSelectedStageFilter(e.target.value)}
-                className="field w-auto min-w-[10rem] text-xs py-1"
+                className="field w-auto min-w-[10rem] text-xs"
               >
                 <option value="all">All Stages</option>
                 {STAGES.filter(s => s.id !== 'talent_pool' && s.id !== 'rejected').map(s => (
@@ -825,13 +827,13 @@ function RecruitmentContent() {
                   <div
                     key={cand.id}
                     onClick={() => setSelectedCandidate(cand)}
-                    className="panel p-5 cursor-pointer hover:border-accent/40 transition-colors flex flex-col justify-between"
+                    className="panel p-5 cursor-pointer hover:bg-page/60 transition-colors flex flex-col justify-between"
                   >
                     <div>
                       {/* Top serial + source badge */}
                       <div className="flex items-center justify-between gap-2 mb-2">
                         <span className="font-mono text-2xs text-ink-muted">{cand.serial}</span>
-                        <span className="pill-quiet text-2xs font-medium">
+                        <span className="pill-quiet text-2xs">
                         {cand.source === 'Internal referral'
                           ? `Referred by ${employees.find(e => e.employee_id === cand.referred_by_employee_id)?.name || 'staff member'}`
                           : cand.source === 'Other' && cand.source_details
@@ -841,7 +843,7 @@ function RecruitmentContent() {
                       </div>
 
                       {/* Name */}
-                      <h3 className="font-serif text-lg text-ink font-semibold">
+                      <h3 className="font-serif text-lg text-ink font-medium">
                         {cand.first_name} {cand.last_name || ''}
                       </h3>
                       <div className="text-xs text-ink-muted mt-0.5">
@@ -854,9 +856,9 @@ function RecruitmentContent() {
                           const listing = jobListings.find(l => l.id === m.job_listing_id);
                           const stageObj = STAGES.find(s => s.id === m.stage);
                           return (
-                            <div key={m.id} className="text-2xs rounded border border-rule px-2 py-1 bg-page flex items-center gap-1.5">
+                            <div key={m.id} className="text-2xs rounded-control border border-rule px-2 py-1 bg-page flex items-center gap-1.5">
                               <span className="font-medium text-ink">{listing?.designation || 'Position'}</span>
-                              <span className={stageObj?.tone || 'pill-quiet'}>{stageObj?.label || m.stage}</span>
+                              <span className="text-ink-muted">{stageObj?.label || m.stage}</span>
                             </div>
                           );
                         })}
@@ -867,7 +869,7 @@ function RecruitmentContent() {
                     <div className="mt-5 pt-3 border-t border-rule-soft flex items-center justify-between text-xs">
                       <div>
                         {avgScore ? (
-                          <span className="pill-good font-semibold">★ {avgScore} / 5.0</span>
+                          <span className="pill-good">{avgScore} / 5.0</span>
                         ) : (
                           <span className="text-2xs text-ink-muted">No evaluations yet</span>
                         )}
@@ -895,9 +897,9 @@ function RecruitmentContent() {
                           className="btn-secondary text-2xs py-1"
                           title="Edit candidate details"
                         >
-                          ✏️ Edit
+                          Edit
                         </button>
-                        <span className="text-accent font-medium hover:underline text-2xs uppercase tracking-wide cursor-pointer" onClick={e => { e.stopPropagation(); setSelectedCandidate(cand); }}>
+                        <span className="text-2xs text-ink-muted underline hover:text-accent cursor-pointer" onClick={e => { e.stopPropagation(); setSelectedCandidate(cand); }}>
                           View Details →
                         </span>
                       </div>
@@ -914,22 +916,22 @@ function RecruitmentContent() {
       {activeTab === 'listings' && (
         <div className="space-y-6">
           <div className="panel overflow-hidden">
-            <div className="p-4 border-b border-rule bg-page/40 flex justify-between items-center">
-              <h2 className="font-serif text-lg text-ink">Headcount Positions (One row = One Need)</h2>
+            <div className="p-4 border-b border-rule bg-page flex justify-between items-center">
+              <h2 className="panel-title">Headcount Positions (One row = One Need)</h2>
               <span className="text-xs text-ink-muted">Total Positions: {jobListings.length}</span>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left">
                 <thead>
-                  <tr className="border-b border-rule bg-page/50">
+                  <tr className="bg-page">
                     <th key="Actions" className="table-head">Actions</th>
                 {['Serial', 'Designation', 'Department', 'Offered Budget', 'Max Ceiling', 'Platforms', 'Status', 'Candidates', 'Opened On'].map(h => (
                       <th key={h} className="table-head">{h}</th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-rule-soft">
+                <tbody>
                   {jobListings.map(listing => {
                     const mappedCount = mappings.filter(m => m.job_listing_id === listing.id).length;
                     const isFilled = listing.status === 'filled';
@@ -938,7 +940,7 @@ function RecruitmentContent() {
                     return (
                       <tr key={listing.id} className="hover:bg-page/40 transition-colors">
                         <td className="table-cell font-mono font-medium text-ink">{listing.serial}</td>
-                        <td className="table-cell font-semibold text-ink">{listing.designation}</td>
+                        <td className="table-cell font-medium text-ink">{listing.designation}</td>
                         <td className="table-cell text-ink-muted">{listing.department || 'All'}</td>
                         <td className="table-cell whitespace-nowrap text-ink">
                           ₹{Number(listing.offered_fixed_salary || 0).toLocaleString('en-IN')}
@@ -963,7 +965,7 @@ function RecruitmentContent() {
                             <span className="pill-warn">Open</span>
                           )}
                         </td>
-                        <td className="table-cell font-semibold text-ink">{mappedCount}</td>
+                        <td className="table-cell font-medium text-ink">{mappedCount}</td>
                         <td className="table-cell text-ink-muted">{listing.listing_date}</td>
                         <td className="table-cell">
                           <button
@@ -986,7 +988,7 @@ function RecruitmentContent() {
                             className="btn-secondary text-2xs py-1"
                             title="Edit headcount"
                           >
-                            ✏️ Edit
+                            Edit
                           </button>
                         </td>
                       </tr>
@@ -1003,22 +1005,22 @@ function RecruitmentContent() {
       {(activeTab === 'talent_pool' || activeTab === 'rejected') && (
         <div className="space-y-4">
           <div className="panel overflow-hidden">
-            <div className="p-4 border-b border-rule bg-page/40 flex justify-between items-center">
-              <h2 className="font-serif text-lg text-ink">
+            <div className="p-4 border-b border-rule bg-page flex justify-between items-center">
+              <h2 className="panel-title">
                 {activeTab === 'talent_pool' ? 'Talent Pool (Runner-ups & Future Leads)' : 'Hard Rejected Candidates'}
               </h2>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left">
                 <thead>
-                  <tr className="border-b border-rule bg-page/50">
+                  <tr className="bg-page">
                     {['Serial', 'Candidate Name', 'Source', 'Phone', 'Avg Score', 'Expected Salary', activeTab === 'rejected' ? 'Reject Reason' : 'Action'].map(h => (
                       <th key={h} className="table-head">{h}</th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-rule-soft">
+                <tbody>
                   {filteredCandidates.map(cand => {
                     const candEvals = evaluations.filter(e => e.candidate_id === cand.id);
                     const avgScore = candEvals.length > 0
@@ -1032,10 +1034,10 @@ function RecruitmentContent() {
                         className="hover:bg-page/40 transition-colors cursor-pointer"
                       >
                         <td className="table-cell font-mono text-ink-muted">{cand.serial}</td>
-                        <td className="table-cell font-semibold text-ink">{cand.first_name} {cand.last_name || ''}</td>
+                        <td className="table-cell font-medium text-ink">{cand.first_name} {cand.last_name || ''}</td>
                         <td className="table-cell text-ink-muted">{cand.source}</td>
                         <td className="table-cell text-ink">{cand.phone || '—'}</td>
-                        <td className="table-cell font-semibold text-accent">{avgScore}</td>
+                        <td className="table-cell font-medium text-ink">{avgScore}</td>
                         <td className="table-cell text-ink">
                           {cand.expected_fixed_salary ? `₹${Number(cand.expected_fixed_salary).toLocaleString('en-IN')}` : '—'}
                         </td>
@@ -1067,7 +1069,7 @@ function RecruitmentContent() {
       {/* MODAL: ADD HEADCOUNT NEED (JOB LISTING) */}
       {showListingModal && (
         <div className="fixed inset-0 bg-ink/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="panel panel-body max-w-lg w-full bg-surface shadow-2xl animate-settle max-h-[90vh] overflow-y-auto">
+          <div className="panel panel-body max-w-lg w-full shadow-float animate-settle max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-baseline border-b border-rule-soft pb-3 mb-5">
               <h2 className="panel-title">{editingListingId ? 'Edit Headcount Position' : 'Add Headcount Position'}</h2>
               <button onClick={() => setShowListingModal(false)} className="text-ink-muted hover:text-ink">✕</button>
@@ -1188,7 +1190,7 @@ function RecruitmentContent() {
                                   : [...prev.platforms_tagged, p]
                               }));
                             }}
-                            className="rounded border-rule text-ink focus:ring-accent"
+                            className="rounded-control border-rule text-ink accent-ink focus:ring-accent"
                           />
                           <span>{p}</span>
                         </label>
@@ -1198,7 +1200,7 @@ function RecruitmentContent() {
                             value={newListingForm.other_platform_name || ''}
                             onChange={e => setNewListingForm(prev => ({ ...prev, other_platform_name: e.target.value }))}
                             placeholder="Specify other platform"
-                            className="field text-xs py-1"
+                            className="field text-xs"
                           />
                         )}
                       </div>
@@ -1238,7 +1240,7 @@ function RecruitmentContent() {
                   <select
                     value={newListingForm.new_spend_platform || ''}
                     onChange={e => setNewListingForm(p => ({ ...p, new_spend_platform: e.target.value }))}
-                    className="field w-32 text-xs py-1.5"
+                    className="field w-32 text-xs"
                   >
                     <option value="">Select platform</option>
                     {['Indeed','OLX','LinkedIn','Instagram','Newspaper','Other'].map(p => (
@@ -1251,7 +1253,7 @@ function RecruitmentContent() {
                     placeholder="Amount ₹"
                     value={newListingForm.new_spend_amount || ''}
                     onChange={e => setNewListingForm(p => ({ ...p, new_spend_amount: e.target.value }))}
-                    className="field w-28 text-xs py-1.5"
+                    className="field w-28 text-xs"
                   />
                   <button
                     type="button"
@@ -1319,7 +1321,7 @@ function RecruitmentContent() {
       {/* MODAL: ADD CANDIDATE */}
       {showCandidateModal && (
         <div className="fixed inset-0 bg-ink/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="panel panel-body max-w-lg w-full bg-surface shadow-2xl animate-settle max-h-[90vh] overflow-y-auto">
+          <div className="panel panel-body max-w-lg w-full shadow-float animate-settle max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-baseline border-b border-rule-soft pb-3 mb-5">
               <h2 className="panel-title">Add Candidate to Pipeline</h2>
               <button onClick={() => setShowCandidateModal(false)} className="text-ink-muted hover:text-ink">✕</button>
@@ -1448,7 +1450,7 @@ function RecruitmentContent() {
                                 : [...prev.mapped_listing_ids, listing.id]
                             }));
                           }}
-                          className="rounded border-rule text-ink focus:ring-accent"
+                          className="rounded-control border-rule text-ink accent-ink focus:ring-accent"
                         />
                         <span><strong>{listing.serial}</strong> · {listing.designation} ({listing.department})</span>
                       </label>
@@ -1464,7 +1466,7 @@ function RecruitmentContent() {
                   type="file"
                   accept=".pdf,.doc,.docx"
                   onChange={e => setCvFile(e.target.files?.[0] || null)}
-                  className="field text-xs py-1"
+                  className="field text-xs"
                 />
               </div>
 
@@ -1484,7 +1486,7 @@ function RecruitmentContent() {
       {/* DRAWER / MODAL: CANDIDATE PROFILE, EVALUATIONS & OFFERS */}
       {selectedCandidate && (
         <div className="fixed inset-0 bg-ink/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="panel panel-body max-w-3xl w-full bg-surface shadow-2xl animate-settle max-h-[92vh] overflow-y-auto">
+          <div className="panel panel-body max-w-3xl w-full shadow-float animate-settle max-h-[92vh] overflow-y-auto">
             {/* Header */}
             <div className="flex justify-between items-start border-b border-rule-soft pb-4 mb-5">
               <div>
@@ -1498,7 +1500,7 @@ function RecruitmentContent() {
                       : selectedCandidate.source}
                   </span>
                 </div>
-                <h2 className="font-serif text-2xl text-ink font-semibold mt-1">
+                <h2 className="font-serif text-2xl text-ink mt-1">
                   {selectedCandidate.first_name} {selectedCandidate.last_name || ''}
                 </h2>
                 <div className="text-xs text-ink-muted mt-0.5">
@@ -1515,7 +1517,7 @@ function RecruitmentContent() {
 
             <div className="space-y-6 text-xs">
               {/* Shareable Evaluation Link Box */}
-              <div className="panel p-4 bg-page border-rule">
+              <div className="panel p-4 bg-page">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="font-medium text-ink">Shareable Interviewer Evaluation Form</div>
@@ -1527,7 +1529,7 @@ function RecruitmentContent() {
                     onClick={() => copyInterviewerLink(selectedCandidate.public_token)}
                     className="btn-secondary text-xs"
                   >
-                    {copiedLink ? '✓ Link Copied' : '🔗 Copy Evaluation Link'}
+                    {copiedLink ? '✓ Link Copied' : 'Copy Evaluation Link'}
                   </button>
                 </div>
               </div>
@@ -1543,7 +1545,7 @@ function RecruitmentContent() {
                     return (
                       <div key={m.id} className="panel p-4 flex flex-wrap items-center justify-between gap-3">
                         <div>
-                          <div className="font-semibold text-sm text-ink">
+                          <div className="font-medium text-sm text-ink">
                             {listing?.designation} <span className="text-ink-muted font-normal">({listing?.serial})</span>
                           </div>
                           <div className="text-2xs text-ink-muted mt-0.5">
@@ -1559,7 +1561,7 @@ function RecruitmentContent() {
                             <select
                               value={m.stage}
                               onChange={e => handleUpdateStage(selectedCandidate.id, m.job_listing_id, e.target.value)}
-                              className="field w-auto text-xs py-1"
+                              className="field w-auto text-xs"
                             >
                               <option value="applied">Applied</option>
                               <option value="interview_scheduled">Interview Scheduled</option>
@@ -1590,7 +1592,7 @@ function RecruitmentContent() {
                   {evaluations.filter(e => e.candidate_id === selectedCandidate.id).length > 0 && (
                     <div className="text-xs">
                       Average Score:{' '}
-                      <strong className="text-good font-semibold">
+                      <strong className="text-good font-medium">
                         {(
                           evaluations.filter(e => e.candidate_id === selectedCandidate.id)
                             .reduce((s, e) => s + Number(e.overall_score), 0) /
@@ -1609,13 +1611,13 @@ function RecruitmentContent() {
                 ) : (
                   <div className="space-y-3">
                     {evaluations.filter(e => e.candidate_id === selectedCandidate.id).map(ev => (
-                      <div key={ev.id} className="panel p-3.5 space-y-2">
+                      <div key={ev.id} className="panel p-4 space-y-2">
                         <div className="flex justify-between items-baseline">
-                          <span className="font-semibold text-ink text-xs">{ev.interviewer_name}</span>
-                          <span className="pill-good font-semibold">★ {ev.overall_score} / 5.0</span>
+                          <span className="font-medium text-ink text-xs">{ev.interviewer_name}</span>
+                          <span className="pill-good">{ev.overall_score} / 5.0</span>
                         </div>
                         {ev.notes && (
-                          <div className="text-2xs text-ink bg-page p-2 rounded border border-rule-soft">
+                          <div className="text-2xs text-ink bg-page p-2 rounded-control border border-rule-soft">
                             &ldquo;{ev.notes}&rdquo;
                           </div>
                         )}
@@ -1658,10 +1660,10 @@ function RecruitmentContent() {
                 ) : (
                   <div className="space-y-3">
                     {offers.filter(o => o.candidate_id === selectedCandidate.id).map(off => (
-                      <div key={off.id} className="panel p-3.5">
+                      <div key={off.id} className="panel p-4">
                         <div className="flex justify-between items-baseline mb-2">
-                          <span className="font-semibold text-ink">Current Offer:</span>
-                          <span className="font-bold text-good">
+                          <span className="font-medium text-ink">Current Offer:</span>
+                          <span className="font-medium text-good">
                             ₹{Number(off.offered_fixed_salary).toLocaleString('en-IN')} Fixed + ₹{Number(off.offered_variable_salary).toLocaleString('en-IN')} Var
                           </span>
                         </div>
@@ -1705,11 +1707,11 @@ function RecruitmentContent() {
                     }}
                     className="btn-secondary text-xs"
                   >
-                    ✏️ Edit Candidate
+                    Edit Candidate
                   </button>
                   <button
                     onClick={() => handleMoveToTalentPool(selectedCandidate)}
-                    className="btn-secondary text-xs text-purple-700"
+                    className="btn-secondary text-xs text-ink-soft"
                   >
                     Move to Talent Pool
                   </button>
@@ -1738,7 +1740,7 @@ function RecruitmentContent() {
       {/* MODAL: HARD REJECT WITH STRUCTURED REASON */}
       {showRejectModal && (
         <div className="fixed inset-0 bg-ink/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="panel panel-body max-w-md w-full bg-surface shadow-2xl animate-settle">
+          <div className="panel panel-body max-w-md w-full shadow-float animate-settle">
             <h2 className="panel-title text-bad">Confirm Hard Rejection</h2>
             <p className="text-xs text-ink-muted mt-1 mb-4">
               Hard rejection removes the candidate permanently from consideration and logs a structured reason.
@@ -1783,7 +1785,7 @@ function RecruitmentContent() {
       {/* MODAL: SALARY REVISION */}
       {showOfferModal && (
         <div className="fixed inset-0 bg-ink/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="panel panel-body max-w-md w-full bg-surface shadow-2xl animate-settle">
+          <div className="panel panel-body max-w-md w-full shadow-float animate-settle">
             <h2 className="panel-title">Log Offer Revision</h2>
             <p className="text-xs text-ink-muted mt-1 mb-4">
               Maintains an audit trail of negotiation revisions for this candidate.

@@ -19,30 +19,36 @@ export default function WorkCertificate() {
     : `since ${employee.date_of_joining}`;
 
   return (
-    <div>
-      <div className="no-print" style={{ marginBottom: 16 }}>
-        <a href={`/employees/${id}`}>← Back to employee</a>{' '}
-        <button onClick={() => window.print()} style={{ marginLeft: 16, padding: '6px 14px' }}>Print</button>
+    <div className="pb-16">
+      <div className="no-print page-head">
+        <div>
+          <h1 className="page-title">Certificate of Employment</h1>
+          <p className="page-purpose">For {employee.name}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <a href={`/employees/${id}`} className="btn-secondary">← Back to employee</a>
+          <button onClick={() => window.print()} className="btn-primary">Print</button>
+        </div>
       </div>
 
-      <div style={{ background: 'white', padding: 32, maxWidth: 700, margin: '0 auto' }}>
-        <h1 style={{ textAlign: 'center' }}>Atelier</h1>
-        <h2 style={{ textAlign: 'center', fontWeight: 'normal' }}>Certificate of Employment</h2>
+      <div className="bg-surface border border-rule rounded-card p-8 max-w-2xl mx-auto">
+        <h1 className="text-center font-serif text-2xl text-ink">Atelier</h1>
+        <h2 className="text-center font-serif text-lg text-ink-soft">Certificate of Employment</h2>
 
-        <p style={{ marginTop: 40, lineHeight: 1.8 }}>
-          This is to certify that <strong>{employee.name}</strong> was employed with Atelier
-          as <strong>{employee.designation}</strong> in the {employee.department} department,
+        <p className="mt-10 text-sm leading-relaxed text-ink-soft">
+          This is to certify that <strong className="text-ink">{employee.name}</strong> was employed with Atelier
+          as <strong className="text-ink">{employee.designation}</strong> in the {employee.department} department,
           {' '}{period}.
         </p>
 
-        <p style={{ lineHeight: 1.8 }}>
+        <p className="mt-4 text-sm leading-relaxed text-ink-soft">
           During this period, {employee.name.split(' ')[0]}'s conduct and performance were found to be satisfactory.
           We wish them the very best in their future endeavors.
         </p>
 
-        <p style={{ marginTop: 60 }}>Date: _____________________</p>
+        <p className="mt-16 text-sm text-ink-soft">Date: _____________________</p>
 
-        <div style={{ marginTop: 60 }}>
+        <div className="mt-16 text-sm text-ink-soft">
           _____________________<br />
           Authorized signatory, Atelier
         </div>

@@ -23,54 +23,56 @@ export default function AllEmployeesPage() {
   );
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-        <a href="/employees" style={{ color: '#4b5563', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
-          ← Back to active employees
-        </a>
-        <a href="/orgchart" style={{ fontSize: 13, color: '#2563eb', textDecoration: 'none', fontWeight: 700, background: '#eff6ff', padding: '5px 12px', borderRadius: 6, border: '1px solid #bfdbfe' }}>
-          👥 View Organization Chart →
-        </a>
+    <div className="pb-10">
+      <div className="page-head">
+        <div className="flex-1 min-w-0">
+          <h1 className="page-title">All employees (all-time record)</h1>
+          <p className="page-purpose">
+            Every employee ever added, active first then past — useful for rehire checks and reference calls
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <a href="/employees" className="btn-secondary">← Back to active employees</a>
+          <a href="/orgchart" className="btn-primary">View Organization Chart →</a>
+        </div>
       </div>
-      <h1>All employees (all-time record)</h1>
-      <p style={{ color: '#777' }}>
-        Every employee ever added, active first then past — useful for rehire checks and reference calls.
-      </p>
+
       <input placeholder="Search by name or designation…" value={search}
         onChange={e => setSearch(e.target.value)}
-        style={{ padding: 8, width: '100%', marginBottom: 16, boxSizing: 'border-box' }} />
+        className="field max-w-md mb-6" />
 
-      <table style={{ width: '100%', borderCollapse: 'collapse', background: 'white' }}>
-        <thead>
-          <tr style={{ textAlign: 'left', borderBottom: '2px solid #ddd' }}>
-            <th style={{ padding: 8 }}>Name</th>
-            <th>Designation</th>
-            <th>Department</th>
-            <th>Status</th>
-            <th>Exit reason</th>
-            <th>Joined</th>
-            <th>Left</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {filtered.map(emp => (
-            <tr key={emp.employee_id} style={{
-              borderBottom: '1px solid #eee',
-              opacity: hasLeft(emp.status) ? 0.65 : 1
-            }}>
-              <td style={{ padding: 8 }}>{emp.name}</td>
-              <td>{emp.designation}</td>
-              <td>{emp.department}</td>
-              <td>{emp.status}</td>
-              <td>{emp.exit_reason ? emp.exit_reason.replace('_', ' ') : '—'}</td>
-              <td>{emp.date_of_joining}</td>
-              <td>{emp.date_of_leaving || '—'}</td>
-              <td><a href={`/employees/${emp.employee_id}`}>View →</a></td>
+      <div className="panel overflow-x-auto">
+        <table className="w-full">
+          <thead>
+            <tr>
+              <th className="table-head">Name</th>
+              <th className="table-head">Designation</th>
+              <th className="table-head">Department</th>
+              <th className="table-head">Status</th>
+              <th className="table-head">Exit reason</th>
+              <th className="table-head">Joined</th>
+              <th className="table-head">Left</th>
+              <th className="table-head"></th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {filtered.map(emp => (
+              <tr key={emp.employee_id} className={hasLeft(emp.status) ? 'opacity-60' : ''}>
+                <td className="table-cell">{emp.name}</td>
+                <td className="table-cell">{emp.designation}</td>
+                <td className="table-cell">{emp.department}</td>
+                <td className="table-cell">{emp.status}</td>
+                <td className="table-cell">{emp.exit_reason ? emp.exit_reason.replace('_', ' ') : '—'}</td>
+                <td className="table-cell whitespace-nowrap">{emp.date_of_joining}</td>
+                <td className="table-cell whitespace-nowrap">{emp.date_of_leaving || '—'}</td>
+                <td className="table-cell">
+                  <a href={`/employees/${emp.employee_id}`} className="btn-quiet text-xs whitespace-nowrap">View →</a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
