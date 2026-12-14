@@ -198,7 +198,7 @@ begin
 
   return v_rows;
 end;
-$function$
+$function$;
 
 -- ---------------------------------------------------------------------
 -- 2. The two copies are no longer kept in step — they are one copy now
