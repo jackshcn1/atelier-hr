@@ -3,6 +3,7 @@ import { useState } from 'react';
 import * as XLSX from 'xlsx';
 import { createClient } from '../../../lib/supabaseClient';
 import { computeSalarySplit } from '../../../lib/salarySplit';
+import { saveSalary } from '../../../lib/employeeSalary';
 import { syncEmployeeAccess } from '../../../lib/employeeAccess';
 
 // Fields that live on the main employees table and are safe for anyone
@@ -18,6 +19,10 @@ const CORE_FIELDS = [
   'previous_work_history', 'education_history', 'notes',
   'update_salaries'  // When true, force updates of salary fields even if blank
 ];
+
+// **The salary is not a field of the employee's record any more.** It has a
+// table of its own, and these two columns of the sheet are written there.
+const SALARY_FIELDS = ['current_fixed_salary', 'current_variable_salary'];
 
 // Fields that only an admin can write — routed to employee_sensitive_info.
 // Included in the template so a full migration can capture everything in
@@ -232,10 +237,15 @@ export default function BulkImport() {
 
       if (r._mode === 'create') {
         const employeeRow = { employee_id: id };
+        // The salary is written to the table of its own, so it is kept out
+        // of the row that goes to the employee's own record.
+        const newFixed = Number(r.current_fixed_salary) || 0;
+        const newVariable = Number(r.current_variable_salary) || 0;
         CORE_FIELDS.forEach(f => {
           if (f === 'employee_id' || isBlank(r[f])) return;
+          if (SALARY_FIELDS.includes(f)) return;
           if (['pf_applicable', 'esi_applicable', 'accommodation_provided'].includes(f)) employeeRow[f] = toBool(r[f]);
-          else if (['standard_hours_per_day', 'current_fixed_salary', 'current_variable_salary'].includes(f)) employeeRow[f] = Number(r[f]) || 0;
+          else if (f === 'standard_hours_per_day') employeeRow[f] = Number(r[f]) || 0;
           else if (f !== 'reporting_manager_id') employeeRow[f] = r[f];
         });
         if (!employeeRow.standard_hours_per_day) employeeRow.standard_hours_per_day = 10;
@@ -245,11 +255,13 @@ export default function BulkImport() {
         if (insertError) { failed++; failedRows.push({ id, error: insertError.message }); continue; }
         created++;
 
-        const fixedSalary = employeeRow.current_fixed_salary || 0;
+        await saveSalary(supabase, id, { fixed: newFixed, variable: newVariable });
+
+        const fixedSalary = newFixed;
         if (fixedSalary > 0) {
           const split = computeSalarySplit(fixedSalary, payrollSettings);
           await supabase.from('salary_history').insert([{
-            employee_id: id, fixed: fixedSalary, variable: employeeRow.current_variable_salary || 0, ...split,
+            employee_id: id, fixed: fixedSalary, variable: newVariable, ...split,
             effective_from: employeeRow.date_of_joining || new Date().toISOString().slice(0, 10),
             reason: 'Bulk import — starting salary'
           }]);
@@ -278,17 +290,37 @@ export default function BulkImport() {
           // The update_salaries flag can be 'TRUE', 'YES', '1', or boolean true
           const updateSalariesEnabled = r.update_salaries === true || r.update_salaries === 'TRUE' || r.update_salaries === 'YES' || r.update_salaries === '1';
           const shouldUpdate = r[f] !== undefined && r[f] !== null && r[f] !== '';
-          const isSalaryField = ['current_fixed_salary', 'current_variable_salary'].includes(f);
+          const isSalaryField = SALARY_FIELDS.includes(f);
 
           if (shouldUpdate || (updateSalariesEnabled && isSalaryField)) {
+            if (SALARY_FIELDS.includes(f)) return; // the salary has its own table
             if (['pf_applicable', 'esi_applicable', 'accommodation_provided'].includes(f)) updateRow[f] = toBool(r[f]);
-            else if (['standard_hours_per_day', 'current_fixed_salary', 'current_variable_salary'].includes(f)) updateRow[f] = Number(r[f]);
+            else if (f === 'standard_hours_per_day') updateRow[f] = Number(r[f]);
             else updateRow[f] = r[f];
           }
         });
         if (Object.keys(updateRow).length > 0) {
           const { error: updateError } = await supabase.from('employees').update(updateRow).eq('employee_id', id);
           if (updateError) { failed++; failedRows.push({ id, error: updateError.message }); continue; }
+        }
+
+        // **The salary is written to the table of its own.** With the flag
+        // on, a blank cell in the sheet means zero — the sheet is the whole
+        // salary. With the flag off, only the halves that are on the sheet
+        // change, and the other half stays as it was.
+        const forceSalaryUpdate = r.update_salaries === true || r.update_salaries === 'TRUE' || r.update_salaries === 'YES' || r.update_salaries === '1';
+        const fixedGiven = !isBlank(r.current_fixed_salary);
+        const variableGiven = !isBlank(r.current_variable_salary);
+        if (forceSalaryUpdate) {
+          await saveSalary(supabase, id, {
+            fixed: Number(r.current_fixed_salary) || 0,
+            variable: Number(r.current_variable_salary) || 0,
+          });
+        } else if (fixedGiven || variableGiven) {
+          await saveSalary(supabase, id, {
+            ...(fixedGiven ? { fixed: Number(r.current_fixed_salary) || 0 } : {}),
+            ...(variableGiven ? { variable: Number(r.current_variable_salary) || 0 } : {}),
+          });
         }
         updated++;
       }

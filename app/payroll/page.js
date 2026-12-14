@@ -5,6 +5,7 @@ import { createClient } from '../../lib/supabaseClient';
 import { parseHours, daysInPeriod, calculateEmployeePayroll } from '../../lib/payroll';
 import { computeEmployeeVariablePayout } from '../../lib/variablePayCalculator';
 import { EMPLOYED_STATUSES } from '../../lib/employmentStatus';
+import { attachSalary, salaryText, EMPLOYEE_DIRECTORY_COLUMNS } from '../../lib/employeeSalary';
 
 function getDefaultPayrollCycle() {
   const today = new Date();
@@ -86,8 +87,14 @@ export default function PayrollPage() {
   }
 
   async function loadEmployees() {
-    const { data } = await supabase.from('employees').select('employee_id, name, designation, department, current_fixed_salary, current_variable_salary').in('status', EMPLOYED_STATUSES).is('deleted_at', null);
-    if (data) setAllEmployeesList(data);
+    // **The salary is not a field of the employee's record.** It is read from
+    // the table of its own, and only a super admin may read it — so the
+    // payroll sheet is a super admin's page, and it says so when it is not.
+    const { data } = await supabase.from('employees').select('employee_id, name, designation, department').in('status', EMPLOYED_STATUSES).is('deleted_at', null);
+    if (data) {
+      await attachSalary(supabase, data);
+      setAllEmployeesList(data);
+    }
   }
 
   async function loadPastRuns() {
@@ -246,7 +253,10 @@ export default function PayrollPage() {
       byCode[code].push({ status: r['Status'], hours: parseHours(String(r['Total Working Hours'])) });
     });
 
-    const { data: employees } = await supabase.from('employees').select('*').in('status', EMPLOYED_STATUSES).is('deleted_at', null);
+    const { data: employees } = await supabase.from('employees').select(EMPLOYEE_DIRECTORY_COLUMNS).in('status', EMPLOYED_STATUSES).is('deleted_at', null);
+    // The salary is read from the table of its own — a super admin reads
+    // every employee's, and nobody else reads another person's.
+    await attachSalary(supabase, employees || []);
 
     // Fetch prior ad-hoc processed payouts for this period range to automatically deduct
     const { data: adhocRuns } = await supabase.from('payroll_runs').select('id, period_start, period_end, notes').eq('run_type', 'adhoc');
@@ -689,7 +699,7 @@ export default function PayrollPage() {
                 <option value="">-- Choose Employee --</option>
                 {allEmployeesList.map(e => (
                   <option key={e.employee_id} value={e.employee_id}>
-                    {e.name} (ID: {e.employee_id} • ₹{(e.current_fixed_salary || 0).toLocaleString('en-IN')})
+                    {e.name} (ID: {e.employee_id} • {salaryText(e.current_fixed_salary)})
                   </option>
                 ))}
               </select>

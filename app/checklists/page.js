@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { createClient } from '../../lib/supabaseClient';
 import { EMPLOYED_STATUSES } from '../../lib/employmentStatus';
+import { EMPLOYEE_DIRECTORY_COLUMNS } from '../../lib/employeeSalary';
 import { syncChecklistRuns, formatDelayString } from '../../lib/checklistScheduler';
 
 function ChecklistsHubContent() {
@@ -74,7 +75,7 @@ function ChecklistsHubContent() {
       const privileged = profile?.is_super_admin || profile?.role === 'admin' || profile?.role === 'super_admin' || profile?.role === 'department_head' || profile?.role === 'hr_manager' || profile?.permissions?.manage_track_record || profile?.permissions?.manage_documents;
       setIsManager(!!privileged);
 
-      const { data: emp } = await supabase.from('employees').select('*').ilike('email', user.email).maybeSingle();
+      const { data: emp } = await supabase.from('employees').select(EMPLOYEE_DIRECTORY_COLUMNS).ilike('email', user.email).maybeSingle();
       setCurrentEmployee(emp);
     }
 

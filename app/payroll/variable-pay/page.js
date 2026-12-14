@@ -8,6 +8,7 @@ import {
   parseDeliverySales, parseFeedbackForm, parseCounterSales
 } from '../../../lib/variablePayParsers';
 import { computeEmployeeVariablePayout } from '../../../lib/variablePayCalculator';
+import { attachSalary } from '../../../lib/employeeSalary';
 
 // The 14 approved kitchen categories. Kept here as a safe default; the
 // authoritative list lives in kitchen_menu_categories and is loaded on mount.
@@ -138,11 +139,16 @@ export default function VariablePayPage() {
       setError('');
       const [schemesRes, empRes, catRes] = await Promise.all([
         supabase.from('variable_pay_schemes').select('*').eq('is_active', true).order('id'),
-        supabase.from('employees').select('employee_id, name, designation, department, current_variable_salary, variable_pay_scheme').is('deleted_at', null).in('status', ['active', 'on-notice']),
+        supabase.from('employees').select('employee_id, name, designation, department, variable_pay_scheme').is('deleted_at', null).in('status', ['active', 'on-notice']),
         supabase.from('kitchen_menu_categories').select('category').eq('counts_toward_prep_time', true)
       ]);
       setSchemes(schemesRes.data || []);
-      setEmployees(empRes.data || []);
+      // The variable pool is the salary, and the salary is read from the
+      // table of its own — a super admin reads every pool, and nobody else
+      // reads another person's.
+      const empRows = empRes.data || [];
+      await attachSalary(supabase, empRows);
+      setEmployees(empRows);
       if (catRes.data?.length) setKitchenCategories(catRes.data.map(c => c.category));
 
       const p = await loadPeriod(periodStart, periodEnd);

@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../lib/supabaseClient';
+import { saveSalary } from '../../lib/employeeSalary';
 import { syncEmployeeAccess } from '../../lib/employeeAccess';
 
 const SOURCES = ['Indeed', 'OLX', 'LinkedIn', 'Instagram', 'Newspaper', 'Walk-in', 'Internal referral', 'Other'];
@@ -435,8 +436,6 @@ function RecruitmentContent() {
         employment_type: 'full-time',
         date_of_joining: today,
         status: 'active',
-        current_fixed_salary: acceptedFixed,
-        current_variable_salary: acceptedVar,
         recruitment_cost: (listing.marketing_spends || []).reduce((s, x) => s + Number(x.amount || 0), 0),
         created_at: new Date().toISOString()
       };
@@ -451,6 +450,9 @@ function RecruitmentContent() {
         // If insert errors due to employee_id conflict or constraint, report notice
         setMessage(`✓ Candidate accepted and listing marked filled. (Manual onboarding step: ${empErr.message})`);
       } else {
+        // **The salary is written to the table of its own**, the one the app
+        // reads it from now on.
+        await saveSalary(supabase, newEmpId, { fixed: acceptedFixed, variable: acceptedVar });
         // Record starting salary history entry
         await supabase.from('salary_history').insert([{
           employee_id: createdEmp.employee_id,

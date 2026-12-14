@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '../../../lib/supabaseClient';
 import { hasLeft } from '../../../lib/employmentStatus';
+import { EMPLOYEE_DIRECTORY_COLUMNS } from '../../../lib/employeeSalary';
 
 export default function AllEmployeesPage() {
   const supabase = createClient();
@@ -9,7 +10,7 @@ export default function AllEmployeesPage() {
   const [search, setSearch] = useState('');
 
   useEffect(() => {
-    supabase.from('employees').select('*').is('deleted_at', null).order('name').then(({ data }) => {
+    supabase.from('employees').select(EMPLOYEE_DIRECTORY_COLUMNS).is('deleted_at', null).order('name').then(({ data }) => {
       if (!data) return;
       // still employed first, then the ones who have gone; alphabetical within each group
       const order = { active: 0, 'on-notice': 1, exited: 2, left: 3, terminated: 4 };

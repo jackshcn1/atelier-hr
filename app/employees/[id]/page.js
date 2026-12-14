@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { createClient } from '../../../lib/supabaseClient';
 import { computeSalarySplit } from '../../../lib/salarySplit';
+import { attachSalary, salaryText, saveSalary, SALARY_NOT_VISIBLE, EMPLOYEE_DIRECTORY_COLUMNS } from '../../../lib/employeeSalary';
 import { syncEmployeeAccess } from '../../../lib/employeeAccess';
 import {
   carriesLeavingDate,
@@ -112,7 +113,12 @@ export default function EmployeeDetail() {
   const cropCanvasRef = useRef(null);
 
   async function load() {
-    const { data: emp } = await supabase.from('employees').select('*').eq('employee_id', id).single();
+    const { data: emp } = await supabase.from('employees').select(EMPLOYEE_DIRECTORY_COLUMNS).eq('employee_id', id).single();
+    // **The salary is put on afterwards, and only where the reader may see
+    // it.** A super admin sees it; anybody else sees their own and nobody
+    // else's. Where it is not visible the field is left null, so the page
+    // can say so rather than print a figure that is not theirs to see.
+    if (emp) await attachSalary(supabase, [emp]);
     setEmployee(emp);
     if (emp) {
       setManagerEdit(emp.reporting_manager_id || '');
@@ -210,6 +216,12 @@ export default function EmployeeDetail() {
     (viewerProfile.permissions && typeof viewerProfile.permissions === 'object' && viewerProfile.permissions.edit_salary === true)
   ) : false;
 
+  // **Whether this reader may see this employee's salary.** The salary is
+  // left null where the reader is not allowed to see it, and every employee
+  // has a row on file, so a null here means "not yours to see" and not "no
+  // salary on record". A person reading their own record sees their own.
+  const salaryVisible = employee?.current_fixed_salary !== null && employee?.current_fixed_salary !== undefined;
+
   useEffect(() => { load(); }, [id]);
 
   function notify(msg) {
@@ -239,10 +251,10 @@ export default function EmployeeDetail() {
     }]);
     if (error) { setError(error.message); return; }
 
-    await supabase.from('employees').update({
-      current_fixed_salary: newSalary.fixed,
-      current_variable_salary: newSalary.variable
-    }).eq('employee_id', id);
+    // **The salary is written to its own table.** The employee's own record
+    // does not carry it any more, and the page reads it from there too, so
+    // there is one place the figure lives and one place it is read from.
+    await saveSalary(supabase, id, { fixed: newSalary.fixed, variable: newSalary.variable });
 
     await supabase.from('audit_log').insert([{
       actor: actorEmail,
@@ -677,7 +689,7 @@ export default function EmployeeDetail() {
   const TABS = [
     { id: 'overview', label: 'Job & Hierarchy' },
     { id: 'personal', label: 'Personal & ID' },
-    { id: 'compensation', label: 'Compensation & Slips', badge: `₹${Number(employee.current_fixed_salary || 0).toLocaleString('en-IN')}` },
+    { id: 'compensation', label: 'Compensation & Slips', badge: salaryText(employee.current_fixed_salary) },
     { id: 'assets', label: 'Assets & Facilities', count: assets.length },
     { id: 'compliance', label: 'Compliance & Training' },
     { id: 'notes', label: 'Notes & Record', count: trackRecord.length }
@@ -1466,7 +1478,7 @@ export default function EmployeeDetail() {
             <div className="panel panel-body">
               <div className="text-2xs font-medium uppercase tracking-wide text-ink-muted mb-1">Fixed Monthly Salary</div>
               <div className="font-serif text-2xl font-medium text-ink">
-                ₹{Number(employee.current_fixed_salary || 0).toLocaleString('en-IN')}
+                {salaryText(employee.current_fixed_salary)}
               </div>
               <div className="text-2xs text-ink-muted mt-1">Gross fixed CTC per month</div>
             </div>
@@ -1474,7 +1486,7 @@ export default function EmployeeDetail() {
             <div className="panel panel-body">
               <div className="text-2xs font-medium uppercase tracking-wide text-ink-muted mb-1">Variable Pay Target</div>
               <div className="font-serif text-2xl font-medium text-accent">
-                ₹{Number(employee.current_variable_salary || 0).toLocaleString('en-IN')}
+                {salaryText(employee.current_variable_salary)}
               </div>
               <div className="text-2xs text-ink-muted mt-1">Monthly incentive pool at 100%</div>
             </div>
@@ -1521,7 +1533,9 @@ export default function EmployeeDetail() {
               )}
             </div>
 
-            {salaryHistory.length === 0 ? (
+            {!salaryVisible ? (
+              <p className="text-sm text-ink-muted italic py-3">{SALARY_NOT_VISIBLE}</p>
+            ) : salaryHistory.length === 0 ? (
               <p className="text-sm text-ink-muted italic py-3">No historical salary revisions logged.</p>
             ) : (
               <div className="overflow-x-auto">
@@ -2587,11 +2601,11 @@ export default function EmployeeDetail() {
           <div className="grid grid-cols-3 gap-4 p-3 bg-page border border-rule-soft rounded-card mb-2 text-xs">
             <div>
               <div className="text-2xs uppercase text-ink-muted font-medium">Current Fixed CTC</div>
-              <div className="text-base font-medium text-ink">₹{Number(employee.current_fixed_salary || 0).toLocaleString('en-IN')} / mo</div>
+              <div className="text-base font-medium text-ink">{salaryText(employee.current_fixed_salary)} / mo</div>
             </div>
             <div>
               <div className="text-2xs uppercase text-ink-muted font-medium">Variable Pay Pool Target</div>
-              <div className="text-base font-medium text-ink">₹{Number(employee.current_variable_salary || 0).toLocaleString('en-IN')} / mo</div>
+              <div className="text-base font-medium text-ink">{salaryText(employee.current_variable_salary)} / mo</div>
             </div>
             <div>
               <div className="text-2xs uppercase text-ink-muted font-medium">Assigned Incentive Scheme</div>

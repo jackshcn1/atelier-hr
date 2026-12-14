@@ -3,6 +3,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { createClient } from '../../../../lib/supabaseClient';
 import { computeSalarySplit } from '../../../../lib/salarySplit';
+import { attachSalary, salaryText, EMPLOYEE_DIRECTORY_COLUMNS } from '../../../../lib/employeeSalary';
 
 export default function OnboardingDocumentPage() {
   const { id } = useParams();
@@ -91,7 +92,7 @@ export default function OnboardingDocumentPage() {
     setError('');
     try {
       const [empRes, sensRes, assetsRes, depsRes, tmplRes, ackRes, setRes, polRes] = await Promise.all([
-        supabase.from('employees').select('*').eq('employee_id', id).single(),
+        supabase.from('employees').select(EMPLOYEE_DIRECTORY_COLUMNS).eq('employee_id', id).single(),
         supabase.from('employee_sensitive_info').select('*').eq('employee_id', id).maybeSingle(),
         supabase.from('employee_assets').select('*').eq('employee_id', id),
         supabase.from('employee_deposits').select('*').eq('employee_id', id),
@@ -103,6 +104,10 @@ export default function OnboardingDocumentPage() {
 
       if (empRes.error) throw new Error(empRes.error.message);
       const emp = empRes.data;
+      // **The salary is put on afterwards, and only where the reader may see
+      // it.** The offer letter and the appointment letter both carry it, so
+      // this page must not show a figure the reader is not allowed to see.
+      if (emp) await attachSalary(supabase, [emp]);
       setEmployee(emp);
       setSensitiveInfo(sensRes.data || null);
       const assetList = assetsRes.data || [];
@@ -195,8 +200,8 @@ export default function OnboardingDocumentPage() {
       '{{department}}': employee.department || 'General Hospitality',
       '{{doj}}': employee.date_of_joining || 'Immediate',
       '{{employment_type}}': employee.employment_type || 'full-time',
-      '{{fixed_salary}}': `₹${Number(employee.current_fixed_salary || 0).toLocaleString('en-IN')}`,
-      '{{variable_scheme}}': `Target: ₹${Number(employee.current_variable_salary || 0).toLocaleString('en-IN')}/month (${employee.variable_pay_scheme || 'Standard Scheme'})`,
+      '{{fixed_salary}}': salaryText(employee.current_fixed_salary),
+      '{{variable_scheme}}': `Target: ${salaryText(employee.current_variable_salary)}/month (${employee.variable_pay_scheme || 'Standard Scheme'})`,
       '{{salary_split}}': splitText,
       '{{assets_list}}': formattedAssets,
       '{{pf_esi_status}}': pfEsiText,
@@ -572,11 +577,11 @@ export default function OnboardingDocumentPage() {
             </div>
             <div>
               <span className="text-2xs uppercase tracking-wide text-ink-muted block">Fixed Salary (CTC)</span>
-              <span className="font-medium text-ink">₹{Number(employee.current_fixed_salary || 0).toLocaleString('en-IN')}/mo</span>
+              <span className="font-medium text-ink">{salaryText(employee.current_fixed_salary)}/mo</span>
             </div>
             <div>
               <span className="text-2xs uppercase tracking-wide text-ink-muted block">Variable Target</span>
-              <span className="font-medium text-ink">₹{Number(employee.current_variable_salary || 0).toLocaleString('en-IN')}/mo</span>
+              <span className="font-medium text-ink">{salaryText(employee.current_variable_salary)}/mo</span>
             </div>
             <div>
               <span className="text-2xs uppercase tracking-wide text-ink-muted block">Emergency Contact</span>

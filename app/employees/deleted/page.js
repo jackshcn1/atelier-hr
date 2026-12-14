@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { createClient } from '../../../lib/supabaseClient';
+import { EMPLOYEE_DIRECTORY_COLUMNS } from '../../../lib/employeeSalary';
 
 export default function DeletedEmployees() {
   const supabase = createClient();
@@ -8,7 +9,7 @@ export default function DeletedEmployees() {
   const [error, setError] = useState('');
 
   async function load() {
-    const { data, error } = await supabase.from('employees').select('*').not('deleted_at', 'is', null).order('deleted_at', { ascending: false });
+    const { data, error } = await supabase.from('employees').select(EMPLOYEE_DIRECTORY_COLUMNS).not('deleted_at', 'is', null).order('deleted_at', { ascending: false });
     if (error) setError(error.message + ' (only admins can view deleted employees)');
     else setEmployees(data);
   }

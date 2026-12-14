@@ -2,6 +2,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { createClient } from '../../lib/supabaseClient';
 import { computeSalarySplit } from '../../lib/salarySplit';
+import { saveSalary, EMPLOYEE_DIRECTORY_COLUMNS } from '../../lib/employeeSalary';
 import { syncEmployeeAccess } from '../../lib/employeeAccess';
 import { isEmployed, statusShortLabel } from '../../lib/employmentStatus';
 
@@ -166,7 +167,7 @@ export default function EmployeesPage() {
 
   async function load() {
     const [all, depts, desigs, schemeData, depSetData, tmplData, pSetData] = await Promise.all([
-      supabase.from('employees').select('*').is('deleted_at', null).order('name'),
+      supabase.from('employees').select(EMPLOYEE_DIRECTORY_COLUMNS).is('deleted_at', null).order('name'),
       supabase.from('departments').select('name').order('name'),
       supabase.from('designations').select('*').order('name'),
       supabase.from('variable_pay_schemes').select('name, display_name').eq('is_active', true),
@@ -490,8 +491,6 @@ export default function EmployeesPage() {
         esi_applicable: !!form.esi_applicable,
         accommodation_provided: isAccommodationActive,
         uniform_deposit_applicable: assetsForm.uniform.enabled ? 'true' : 'false',
-        current_fixed_salary: Number(form.current_fixed_salary) || 0,
-        current_variable_salary: Number(form.current_variable_salary) || 0,
         variable_pay_scheme: form.variable_pay_scheme || null,
         onboarding_status: calcOnboardingStatus,
         status: 'active'
@@ -503,6 +502,13 @@ export default function EmployeesPage() {
         setSubmitting(false);
         return;
       }
+
+      // **The salary goes to the table of its own**, the one the app reads it
+      // from now on. It is not a field of the employee's record any more.
+      await saveSalary(supabase, cleanId, {
+        fixed: Number(form.current_fixed_salary) || 0,
+        variable: Number(form.current_variable_salary) || 0,
+      });
 
       // 5. Insert into employee_sensitive_info table
       const hasSensitive = form.id_proof_number || idFrontUrl || idBackUrl || form.pf_number || form.esi_number || form.bank_account_number || form.bank_account_holder_name || form.bank_name || form.bank_ifsc_code;

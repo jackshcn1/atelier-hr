@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { createClient } from '../../lib/supabaseClient';
 import { summariseExitClearance, calculateGratuity } from '../../lib/exitClearance';
 import { computeSalarySplit } from '../../lib/salarySplit';
+import { attachSalary, EMPLOYEE_DIRECTORY_COLUMNS } from '../../lib/employeeSalary';
 import { syncEmployeeAccess } from '../../lib/employeeAccess';
 import { hasLeft } from '../../lib/employmentStatus';
 
@@ -49,13 +50,17 @@ function ExitClearanceInner() {
   async function load() {
     setLoading(true);
     const [{ data: emp }, { data: rec }, { data: deps }, { data: assetRows }, { data: pSet }] = await Promise.all([
-      supabase.from('employees').select('*').eq('employee_id', id).maybeSingle(),
+      supabase.from('employees').select(EMPLOYEE_DIRECTORY_COLUMNS).eq('employee_id', id).maybeSingle(),
       supabase.from('exit_records').select('*').eq('employee_id', id).maybeSingle(),
       supabase.from('employee_deposits').select('*').eq('employee_id', id),
       supabase.from('employee_assets').select('*').eq('employee_id', id).order('created_at', { ascending: false }),
       supabase.from('payroll_settings').select('*').eq('id', 1).maybeSingle()
     ]);
 
+    // The gratuity is worked out of the salary, and the salary is read from
+    // the table of its own — a super admin reads it, and nobody else reads
+    // another person's.
+    if (emp) await attachSalary(supabase, [emp]);
     setEmployee(emp || null);
     setRecord(rec || null);
     setDeposits(deps || []);

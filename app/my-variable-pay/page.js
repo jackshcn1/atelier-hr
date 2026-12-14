@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { createClient } from '../../lib/supabaseClient';
 import { computeEmployeeVariablePayout } from '../../lib/variablePayCalculator';
+import { attachSalary, EMPLOYEE_DIRECTORY_COLUMNS } from '../../lib/employeeSalary';
 
 function getDefaultPayrollCycle() {
   const today = new Date();
@@ -136,10 +137,15 @@ function MyVariablePayContent() {
     if (targetEmpId) {
       const { data: ownEmp } = await supabase
         .from('employees')
-        .select('*')
+        .select(EMPLOYEE_DIRECTORY_COLUMNS)
         .eq('employee_id', targetEmpId)
         .maybeSingle();
-      if (ownEmp) setMyEmployee(ownEmp);
+      // The pool is the salary, and the salary is read from the table of its
+      // own. This is the person's own row, so they see their own pool.
+      if (ownEmp) {
+        await attachSalary(supabase, [ownEmp]);
+        setMyEmployee(ownEmp);
+      }
     }
 
     // Admins and managers legitimately need the full roster for the switcher.
@@ -147,10 +153,11 @@ function MyVariablePayContent() {
     if (privileged) {
       const { data: eList } = await supabase
         .from('employees')
-        .select('*')
+        .select(EMPLOYEE_DIRECTORY_COLUMNS)
         .is('deleted_at', null)
         .order('name');
       const empRows = eList || [];
+      await attachSalary(supabase, empRows);
       setAllEmployees(empRows);
 
       // If the admin doesn't have their own employee record with variable pay,

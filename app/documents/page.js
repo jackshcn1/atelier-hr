@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { createClient } from '../../lib/supabaseClient';
+import { attachSalary, salaryText } from '../../lib/employeeSalary';
 
 const BASE_CATEGORIES = [
   { id: 'all', label: 'All Resources' },
@@ -89,9 +90,13 @@ function DocumentsHubContent() {
       if (user.email || profile?.employee_id) {
         const { data: emp } = await supabase
           .from('employees')
-          .select('employee_id, name, designation, department, variable_pay_scheme, current_fixed_salary, current_variable_salary')
+          .select('employee_id, name, designation, department, variable_pay_scheme')
           .or(`email.ilike.${user.email || ''},employee_id.eq.${profile?.employee_id || '0'}`)
           .maybeSingle();
+        // **The salary is read from the table of its own.** This is the
+        // person's own record, so the split shown on the document is their
+        // own split and nobody else's.
+        if (emp) await attachSalary(supabase, [emp]);
         setEmployeeRecord(emp || null);
       }
     }
@@ -595,7 +600,7 @@ function DocumentsHubContent() {
                       <p className="text-sm text-ink-muted mt-2 max-w-2xl">
                         {employeeRecord ? (
                           <>
-                            Tailored for <strong className="text-ink">{employeeRecord.name}</strong> ({employeeRecord.designation || 'Staff'} · {employeeRecord.department || 'General'}). Includes live Fixed vs Variable split ratio, assigned scheme metrics (<strong>{employeeRecord.variable_pay_scheme || 'Standard Scheme'}</strong>), target pool of <strong>₹{Number(employeeRecord.current_variable_salary || 0).toLocaleString('en-IN')}/mo</strong>, and benchmark rules.
+                            Tailored for <strong className="text-ink">{employeeRecord.name}</strong> ({employeeRecord.designation || 'Staff'} · {employeeRecord.department || 'General'}). Includes live Fixed vs Variable split ratio, assigned scheme metrics (<strong>{employeeRecord.variable_pay_scheme || 'Standard Scheme'}</strong>), target pool of <strong>{salaryText(employeeRecord.current_variable_salary)}/mo</strong>, and benchmark rules.
                           </>
                         ) : (
                           'View and print your customized variable incentive policy document showing exact percentage weights, maximum rupee earnings per metric, benchmark targets, and governance guidelines.'

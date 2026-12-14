@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { createClient } from '../../../../lib/supabaseClient';
+import { EMPLOYEE_DIRECTORY_COLUMNS } from '../../../../lib/employeeSalary';
 
 export default function WorkCertificate() {
   const { id } = useParams();
@@ -9,7 +10,7 @@ export default function WorkCertificate() {
   const [employee, setEmployee] = useState(null);
 
   useEffect(() => {
-    supabase.from('employees').select('*').eq('employee_id', id).single().then(({ data }) => setEmployee(data));
+    supabase.from('employees').select(EMPLOYEE_DIRECTORY_COLUMNS).eq('employee_id', id).single().then(({ data }) => setEmployee(data));
   }, [id]);
 
   if (!employee) return <p>Loading…</p>;

@@ -4,6 +4,7 @@ import { useParams } from 'next/navigation';
 import { createClient } from '../../../lib/supabaseClient';
 import { numberToWordsINR } from '../../../lib/numberToWords';
 import { computeSalarySplit } from '../../../lib/salarySplit';
+import { EMPLOYEE_DIRECTORY_COLUMNS } from '../../../lib/employeeSalary';
 
 export default function PayslipViewPage() {
   const params = useParams();
@@ -58,7 +59,7 @@ export default function PayslipViewPage() {
     // Fetch employee
     const { data: emp } = await supabase
       .from('employees')
-      .select('*')
+      .select(EMPLOYEE_DIRECTORY_COLUMNS)
       .eq('employee_id', item.employee_id)
       .single();
     setEmployee(emp);

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { createClient } from '../../../../lib/supabaseClient';
 import { computeSalarySplit } from '../../../../lib/salarySplit';
+import { attachSalary, salaryText, saveSalary, EMPLOYEE_DIRECTORY_COLUMNS } from '../../../../lib/employeeSalary';
 
 const RATING_LABELS = {
   5: 'Outstanding',
@@ -51,10 +52,12 @@ export default function EmployeeAppraisalPage() {
   async function load() {
     setLoading(true);
     const [{ data: emp }, { data: list }, { data: desig }] = await Promise.all([
-      supabase.from('employees').select('*').eq('employee_id', id).maybeSingle(),
+      supabase.from('employees').select(EMPLOYEE_DIRECTORY_COLUMNS).eq('employee_id', id).maybeSingle(),
       supabase.from('employee_appraisals').select('*').eq('employee_id', id).order('appraisal_date', { ascending: false }),
       supabase.from('designations').select('name').order('name'),
     ]);
+    // The salary is put on afterwards, and only where the reader may see it.
+    if (emp) await attachSalary(supabase, [emp]);
     setEmployee(emp || null);
     setAppraisals(list || []);
     setDesignations((desig || []).map(d => d.name));
@@ -95,10 +98,12 @@ export default function EmployeeAppraisalPage() {
         const prevFixed = Number(employee?.current_fixed_salary || 0);
         const prevVariable = Number(employee?.current_variable_salary || 0);
 
-        await supabase.from('employees').update({
-          current_fixed_salary: Number(form.new_fixed),
-          current_variable_salary: Number(form.new_variable || 0),
-        }).eq('employee_id', id);
+        // **The salary is written to its own table**, which is where it is
+        // read from now on too.
+        await saveSalary(supabase, id, {
+          fixed: Number(form.new_fixed),
+          variable: Number(form.new_variable || 0),
+        });
 
         await supabase.from('audit_log').insert([{
           actor: user?.email || 'unknown',
@@ -241,13 +246,13 @@ export default function EmployeeAppraisalPage() {
             <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
               <label className="field-label">
                 New fixed salary
-                <input type="number" required value={form.new_fixed} placeholder={String(employee.current_fixed_salary || 0)}
+                <input type="number" required value={form.new_fixed} placeholder={salaryText(employee.current_fixed_salary).replace('₹', '')}
                   onChange={e => setForm({ ...form, new_fixed: e.target.value })}
                   className="field" />
               </label>
               <label className="field-label">
                 New variable salary
-                <input type="number" value={form.new_variable} placeholder={String(employee.current_variable_salary || 0)}
+                <input type="number" value={form.new_variable} placeholder={salaryText(employee.current_variable_salary).replace('₹', '')}
                   onChange={e => setForm({ ...form, new_variable: e.target.value })}
                   className="field" />
               </label>
@@ -259,8 +264,8 @@ export default function EmployeeAppraisalPage() {
               </label>
             </div>
             <p className="text-2xs text-ink-muted mt-2">
-              Currently ₹{Number(employee.current_fixed_salary || 0).toLocaleString('en-IN')} fixed +
-              ₹{Number(employee.current_variable_salary || 0).toLocaleString('en-IN')} variable. This writes a dated
+              Currently {salaryText(employee.current_fixed_salary)} fixed +
+              {salaryText(employee.current_variable_salary)} variable. This writes a dated
               salary history row and is recorded in the audit trail.
             </p>
           </div>

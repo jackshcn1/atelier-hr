@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { createClient } from '../../../lib/supabaseClient';
+import { attachSalary, salaryText, EMPLOYEE_DIRECTORY_COLUMNS } from '../../../lib/employeeSalary';
 
 function VariableTargetPolicyContent() {
   const supabase = createClient();
@@ -58,10 +59,15 @@ function VariableTargetPolicyContent() {
       // Fetch all employees if manager
       const { data: empList } = await supabase
         .from('employees')
-        .select('*')
+        .select(EMPLOYEE_DIRECTORY_COLUMNS)
         .is('deleted_at', null)
         .order('name');
-      setAllEmployees(empList || []);
+      const empRows = empList || [];
+      // The fixed and the variable are salaries. They are read from the table
+      // of their own — a super admin reads every employee's, and an ordinary
+      // employee reads only their own.
+      await attachSalary(supabase, empRows);
+      setAllEmployees(empRows);
 
       // Resolve which employee to display
       let selectedEmp = null;
@@ -96,6 +102,11 @@ function VariableTargetPolicyContent() {
     if (!targetEmployee) return null;
 
     const scheme = schemes.find(s => s.name === targetEmployee.variable_pay_scheme) || schemes[0] || null;
+    // **Whether the reader may see this employee's salary.** Every figure on
+    // this document is worked out of it, so when it is not visible none of
+    // them is printed — a figure of zero on a money page is a wrong figure.
+    const salaryVisible = targetEmployee.current_fixed_salary !== null
+      && targetEmployee.current_fixed_salary !== undefined;
     const fixedMonthly = Number(targetEmployee.current_fixed_salary || 0);
     const variablePoolMonthly = Number(targetEmployee.current_variable_salary || 0);
     const totalMonthlyCTC = fixedMonthly + variablePoolMonthly;
@@ -137,6 +148,7 @@ function VariableTargetPolicyContent() {
     return {
       employee: targetEmployee,
       scheme,
+      salaryVisible,
       fixedMonthly,
       variablePoolMonthly,
       totalMonthlyCTC,
@@ -267,7 +279,7 @@ function VariableTargetPolicyContent() {
               1. Monthly CTC Breakdown & Fixed vs Variable Ratio
             </h2>
             <span className="text-2xs text-ink-muted text-right">
-              Total Potential CTC: ₹{docModel.totalMonthlyCTC.toLocaleString('en-IN')}/mo (₹{docModel.annualCTC.toLocaleString('en-IN')}/year)
+              Total Potential CTC: {docModel.salaryVisible ? `₹${docModel.totalMonthlyCTC.toLocaleString('en-IN')}/mo (₹${docModel.annualCTC.toLocaleString('en-IN')}/year)` : '—'}
             </span>
           </div>
 
@@ -280,7 +292,7 @@ function VariableTargetPolicyContent() {
               <div className="figure-tile">
                 <div className="text-2xs uppercase tracking-wide text-ink-muted">Fixed Monthly CTC</div>
                 <div className="figure mt-1">
-                  ₹{docModel.fixedMonthly.toLocaleString('en-IN')}
+                  {docModel.salaryVisible ? `₹${docModel.fixedMonthly.toLocaleString('en-IN')}` : '—'}
                 </div>
                 <div className="text-xs text-ink-muted mt-1">{docModel.fixedRatio}% of total target earnings</div>
               </div>
@@ -290,7 +302,7 @@ function VariableTargetPolicyContent() {
               <div className="figure-tile">
                 <div className="text-2xs uppercase tracking-wide text-ink-muted">Monthly Variable Pool (100%)</div>
                 <div className="figure mt-1">
-                  ₹{docModel.variablePoolMonthly.toLocaleString('en-IN')}
+                  {docModel.salaryVisible ? `₹${docModel.variablePoolMonthly.toLocaleString('en-IN')}` : '—'}
                 </div>
                 <div className="text-xs text-ink-muted mt-1">{docModel.variableRatio}% performance weighting</div>
               </div>
@@ -429,7 +441,7 @@ function VariableTargetPolicyContent() {
                   ₹{t.amount.toLocaleString('en-IN')} <span className="text-xs text-ink-muted font-normal">/ month</span>
                 </div>
                 <div className="text-xs text-ink-muted mt-1">
-                  Total Monthly Earnings: <strong className="text-ink">₹{(docModel.fixedMonthly + t.amount).toLocaleString('en-IN')}</strong>
+                  Total Monthly Earnings: <strong className="text-ink">{docModel.salaryVisible ? `₹${(docModel.fixedMonthly + t.amount).toLocaleString('en-IN')}` : '—'}</strong>
                 </div>
               </div>
             ))}

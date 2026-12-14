@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../lib/supabaseClient';
+import { EMPLOYEE_DIRECTORY_COLUMNS } from '../../lib/employeeSalary';
 
 export default function MyPayslipsPage() {
   const supabase = createClient();
@@ -35,7 +36,7 @@ export default function MyPayslipsPage() {
     // 2. Find employee record matching this email
     const { data: emp, error: empErr } = await supabase
       .from('employees')
-      .select('*')
+      .select(EMPLOYEE_DIRECTORY_COLUMNS)
       .ilike('email', userEmail)
       .maybeSingle();
 

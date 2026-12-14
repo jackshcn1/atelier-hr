@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { createClient } from '../../../../lib/supabaseClient';
 import { computeEmployeeVariablePayout } from '../../../../lib/variablePayCalculator';
+import { attachSalary, EMPLOYEE_DIRECTORY_COLUMNS } from '../../../../lib/employeeSalary';
 
 // Format a cycle range as "20 Aug – 19 Sep", showing the year only when the
 // cycle straddles two years.
@@ -78,10 +79,15 @@ export default function VariablePayAttainmentPage() {
     if (active) setPeriodId(active.id);
 
     const [{ data: eList }, { data: sList }] = await Promise.all([
-      supabase.from('employees').select('*').is('deleted_at', null).order('name'),
+      supabase.from('employees').select(EMPLOYEE_DIRECTORY_COLUMNS).is('deleted_at', null).order('name'),
       supabase.from('variable_pay_schemes').select('*').eq('is_active', true),
     ]);
-    setEmployees(eList || []);
+    // The pool is the salary, and the salary is read from the table of its
+    // own — a super admin reads every pool, and nobody else reads another
+    // person's.
+    const empRows = eList || [];
+    await attachSalary(supabase, empRows);
+    setEmployees(empRows);
     setSchemes(sList || []);
 
     if (active) await loadPeriodData(active.id, periodRows);

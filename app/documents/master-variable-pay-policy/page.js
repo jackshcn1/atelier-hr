@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, Suspense } from 'react';
 import { createClient } from '../../../lib/supabaseClient';
+import { attachSalary } from '../../../lib/employeeSalary';
 
 function MasterVariablePayDocContent() {
   const supabase = createClient();
@@ -52,11 +53,17 @@ function MasterVariablePayDocContent() {
 
       const [{ data: schemeList }, { data: empList }] = await Promise.all([
         supabase.from('variable_pay_schemes').select('*').order('id', { ascending: true }),
-        supabase.from('employees').select('name, designation, department, variable_pay_scheme, current_fixed_salary, current_variable_salary').is('deleted_at', null).in('status', ['active', 'on-notice'])
+        supabase.from('employees').select('employee_id, name, designation, department, variable_pay_scheme').is('deleted_at', null).in('status', ['active', 'on-notice'])
       ]);
 
+      // The pools are salaries, and the salary is read from the table of its
+      // own — a super admin reads every pool, and nobody else reads another
+      // person's.
+      const empRows = empList || [];
+      await attachSalary(supabase, empRows);
+
       setSchemes(schemeList || []);
-      setEmployees(empList || []);
+      setEmployees(empRows);
     } catch (err) {
       setError(err.message || 'Failed to load schemes master data.');
     } finally {
@@ -87,6 +94,12 @@ function MasterVariablePayDocContent() {
       </div>
     );
   }
+
+  // **The pools are salaries.** A reader who may not see the salaries is
+  // not shown a pool of zero — a wrong figure on a money page is worse than
+  // no figure at all.
+  const poolsVisible = employees.length === 0
+    || employees.some(e => e.current_variable_salary !== null && e.current_variable_salary !== undefined);
 
   return (
     <div className="pb-20 max-w-5xl mx-auto px-4 sm:px-6">
@@ -164,7 +177,7 @@ function MasterVariablePayDocContent() {
             <div className="figure-tile">
               <div className="text-2xs uppercase tracking-wide text-ink-muted">Staff on Variable Schemes</div>
               <div className="figure mt-1">
-                {employees.filter(e => Number(e.current_variable_salary || 0) > 0).length}
+                {poolsVisible ? employees.filter(e => Number(e.current_variable_salary || 0) > 0).length : '—'}
               </div>
               <div className="text-xs text-ink-muted mt-1">Active and on-notice team members</div>
             </div>
@@ -174,7 +187,9 @@ function MasterVariablePayDocContent() {
             <div className="figure-tile">
               <div className="text-2xs uppercase tracking-wide text-ink-muted">Total Monthly Target Pool</div>
               <div className="figure text-accent mt-1">
-                ₹{employees.reduce((sum, e) => sum + Number(e.current_variable_salary || 0), 0).toLocaleString('en-IN')}
+                {poolsVisible
+                  ? `₹${employees.reduce((sum, e) => sum + Number(e.current_variable_salary || 0), 0).toLocaleString('en-IN')}`
+                  : '—'}
               </div>
               <div className="text-xs text-ink-muted mt-1">At 100% on-target attainment across company</div>
             </div>
@@ -215,7 +230,7 @@ function MasterVariablePayDocContent() {
                       {assignedStaff.length} Employee{assignedStaff.length !== 1 ? 's' : ''} Assigned
                     </div>
                     <div className="text-2xs text-good font-medium mt-1">
-                      Pool: ₹{totalStaffPool.toLocaleString('en-IN')}/mo
+                      Pool: {poolsVisible ? `₹${totalStaffPool.toLocaleString('en-IN')}/mo` : '—'}
                     </div>
                   </div>
                 </div>
