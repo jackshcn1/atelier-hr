@@ -29,6 +29,7 @@ import {
   DEFAULT_TAX_RATE, DISCOUNT_MODES, DISCOUNT_TYPES, LINE_TAX_RATES, DEFAULT_TERMS,
   hasDiscount, lineDiscountedPrice, money, quoteTotals, taxDivisor,
 } from '../../lib/quotes.js';
+import { GSTIN_LENGTH, GST_PORTAL_SEARCH, normaliseGstin, readGstin } from '../../lib/gstin.js';
 
 const UNITS = ['NOS', 'PCS', 'KG', 'GMS', 'LTR', 'BOX', 'SET', 'DOZ', 'PACK'];
 
@@ -86,6 +87,64 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
   const [filledFrom, setFilledFrom] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  // **The GST number, read as it is typed.** The rules live in one place —
+  // `lib/gstin.js` — so the form and the route that saves a quote cannot
+  // disagree about whether a number is right.
+  const gstRead = useMemo(() => readGstin(gst), [gst]);
+
+  // **Whether the GST register can be asked.** Without a key there is no
+  // automatic pull, and the form says so rather than offering a button that
+  // does nothing.
+  const [registerOn, setRegisterOn] = useState(false);
+  const [looking, setLooking] = useState(false);
+  const [pulled, setPulled] = useState(null);
+  const [copied, setCopied] = useState(false);
+
+  // **What is said under the GST box, and in what colour.** A number still
+  // being typed is not an error — it is a number on its way. A number of the
+  // right length that fails the check *is* an error.
+  const gstNote = useMemo(() => {
+    if (!gstRead.gstin) {
+      return {
+        tone: 'muted',
+        text: `Fifteen characters. The last one is a check digit, so a wrong character anywhere changes it.`,
+      };
+    }
+    if (!gstRead.ok) {
+      return {
+        tone: gstRead.gstin.length === GSTIN_LENGTH ? 'bad' : 'muted',
+        text: gstRead.reason,
+      };
+    }
+    // **A number of another kind** — a TAN, a UIN, a non-resident's — is let
+    // through, and says so, because the check digit cannot be tested on it.
+    if (gstRead.note) return { tone: 'warn', text: gstRead.note };
+    return {
+      tone: 'good',
+      text: `${gstRead.stateName} · PAN ${gstRead.pan} · ${gstRead.holderName}`,
+    };
+  }, [gstRead]);
+
+  // **Is the register there?** Asked once, when the form opens. It is a
+  // question with no GST number in it, so it costs nothing and reaches
+  // nobody's credits.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const res = await fetch('/api/quotes/gst', {
+          headers: session ? { 'Authorization': `Bearer ${session.access_token}` } : {}
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!cancelled && res.ok) setRegisterOn(Boolean(d.configured));
+      } catch {
+        // No answer means no automatic lookup. The portal link still works.
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [supabase]);
 
   const suggestBox = useRef(null);
 
@@ -192,10 +251,62 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
     setSuggestOpen(false);
   };
 
+  /**
+   * Pull the company's details from the GST register.
+   *
+   * **The address in the box is replaced** — the registered address is the
+   * one on file with the tax department, and it is the one a quote has to use.
+   * The company name is filled in only if it is empty: a name somebody typed
+   * is theirs to keep.
+   *
+   * **Nothing is changed if the lookup fails.** The form says what happened
+   * and leaves the boxes exactly as they were.
+   */
+  const pullFromRegister = async () => {
+    if (!gstRead.ok) return;
+    setLooking(true);
+    setPulled(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch(`/api/quotes/gst?gstin=${encodeURIComponent(gstRead.gstin)}`, {
+        headers: session ? { 'Authorization': `Bearer ${session.access_token}` } : {}
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || 'The GST number could not be looked up.');
+      setPulled(d);
+      if (d.ok) {
+        if (d.address) setAddress(d.address);
+        if (d.legalName && !companyName.trim()) setCompanyName(d.legalName);
+      }
+    } catch (err) {
+      setPulled({ ok: false, reason: err.message });
+    } finally {
+      setLooking(false);
+    }
+  };
+
+  /** Copy the number, so it can be pasted into the GST portal. */
+  const copyGstin = async () => {
+    try {
+      await navigator.clipboard.writeText(gstRead.gstin);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setCopied(false);
+    }
+  };
+
   const save = async () => {
     setError('');
     if (!isEdit && !companyName.trim()) {
       setError('Who is the quote for? A company name is needed.');
+      return;
+    }
+    // **A GST number that is not written correctly is not saved.** A quote
+    // goes out to a customer with it on, and a wrong number on a tax invoice
+    // is worse than a quote that asks for the number again.
+    if (gstRead.gstin && !gstRead.ok) {
+      setError(`The GST number needs a look — ${gstRead.reason}`);
       return;
     }
     const usable = pricedLines.filter(line => line.description.trim());
@@ -321,10 +432,71 @@ export default function QuoteForm({ mode = 'new', quoteId = null, initial = null
                   id="gst"
                   type="text"
                   value={gst}
-                  onChange={(e) => setGst(e.target.value.toUpperCase())}
-                  className="field"
+                  onChange={(e) => { setGst(normaliseGstin(e.target.value)); setPulled(null); }}
+                  className={`field ${gstRead.gstin && gstRead.gstin.length === GSTIN_LENGTH && !gstRead.ok ? 'border-bad' : ''}`}
                   placeholder="32AACCR7900F1ZR"
+                  aria-describedby="gst-note"
                 />
+
+                {/* **What the number says.** A correct one names its state, its
+                    PAN and whether it belongs to a company or a person — which
+                    is the sort of thing that is easy to get wrong when a
+                    number is copied out of an old invoice. */}
+                <p
+                  id="gst-note"
+                  className={`text-xs mt-1.5 ${
+                    gstNote.tone === 'good' ? 'text-good'
+                      : gstNote.tone === 'bad' ? 'text-bad'
+                        : gstNote.tone === 'warn' ? 'text-warn'
+                          : 'text-ink-muted'
+                  }`}
+                >
+                  {gstNote.text}
+                </p>
+
+                {gstRead.ok ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                    {registerOn ? (
+                      <button
+                        type="button"
+                        onClick={pullFromRegister}
+                        disabled={looking}
+                        className="btn-secondary text-xs px-3 py-1.5"
+                      >
+                        {looking ? 'Looking…' : 'Pull the details from the GST register'}
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={copyGstin}
+                      className="text-xs text-ink-muted underline underline-offset-2 hover:text-ink"
+                    >
+                      {copied ? 'Copied ✓' : 'Copy the number'}
+                    </button>
+                    <a
+                      href={GST_PORTAL_SEARCH}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-ink-muted underline underline-offset-2 hover:text-ink"
+                    >
+                      Look it up on the GST portal
+                    </a>
+                  </div>
+                ) : null}
+
+                {/* **What came back.** The address has been put in the box; the
+                    line says where it came from, so nobody has to guess. */}
+                {pulled ? (
+                  pulled.ok ? (
+                    <p className="text-xs text-good mt-2">
+                      ✓ {pulled.source === 'our_records' ? 'Found on our own records' : 'From the GST register'}
+                      {pulled.legalName ? ` — ${pulled.legalName}` : ''}
+                      {pulled.address ? '. The address below is the registered one.' : ''}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-warn mt-2">{pulled.reason}</p>
+                  )
+                ) : null}
               </div>
               <div>
                 <label className="field-label" htmlFor="date">Dated</label>

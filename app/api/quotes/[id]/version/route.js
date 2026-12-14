@@ -28,6 +28,7 @@ import {
   cleanLines, companyKey, DEFAULT_TAX_RATE, invoiceDiscount, lineAmounts, LINE_TAX_RATES,
   quoteDiscount, quoteShape, quoteTotals, hasDiscount, revisionNumber,
 } from '../../../../../lib/quotes.js';
+import { readGstin } from '../../../../../lib/gstin.js';
 
 /** A client that acts as the signed-in person, so the database's own rules apply. */
 function clientFor(req) {
@@ -182,7 +183,18 @@ export async function POST(req, { params }) {
   // What the revision starts from is the version being revised — so a detail
   // the owner did not touch keeps the value it had on that version.
   const companyAddress = String(body?.company_address ?? found.company_address ?? '').trim() || null;
-  const companyGst = String(body?.company_gst ?? found.company_gst ?? '').trim().toUpperCase() || null;
+
+  // **The GST number, checked and cleaned** — the same rule as a new quote,
+  // from the same place, so a revision cannot carry a number a new quote
+  // would have refused.
+  const gstRead = readGstin(body?.company_gst ?? found.company_gst);
+  if (gstRead.gstin && !gstRead.ok) {
+    return NextResponse.json(
+      { error: `The GST number needs a look — ${gstRead.reason}` },
+      { status: 400 },
+    );
+  }
+  const companyGst = gstRead.gstin || null;
 
   // **The version number is taken from the database**, and the number itself is
   // the master's serial with the version after it — so the month never moves.

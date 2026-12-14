@@ -571,7 +571,7 @@ if (swept) console.log(`  (swept up ${swept} row(s) a previous run left behind)`
 const QUOTE_BODY = {
   company_name: `${MARKER} Industries Pvt Ltd`,
   company_address: '12 Test Street\nKochi\nKerala',
-  company_gst: '32AAAAA0000A1Z5',
+  company_gst: '32AAAAA0000A1ZB',
   quote_date: new Date().toISOString().slice(0, 10),
   terms: DEFAULT_TERMS,
   notes: 'Raised by the quotes test run',
@@ -774,7 +774,7 @@ try {
         // The company name is sent, and must be ignored — it is not editable.
         company_name: 'A Name That Must Not Stick',
         company_address: '99 Revision Street',
-        company_gst: '32BBBBB1111B1Z6',
+        company_gst: '32BBBBB1111B1ZW',
         lines: REVISION_ONE,
         terms: DEFAULT_TERMS,
         notes: 'Revised by the quotes test run',
@@ -792,7 +792,7 @@ try {
     assert.equal(body.quote.company_name, master.company_name, 'the company name was changed');
     // The address and the GST number are editable.
     assert.equal(body.quote.company_address, '99 Revision Street');
-    assert.equal(body.quote.company_gst, '32BBBBB1111B1Z6');
+    assert.equal(body.quote.company_gst, '32BBBBB1111B1ZW');
     // 30, 20, 45 and 25 — twelve thousand.
     assert.equal(body.quote.total, 12000);
     return true;
@@ -1716,7 +1716,7 @@ try {
       await page.locator(`button:has-text("${MARKER}")`).first().click();
       await page.waitForFunction(() => {
         const gst = document.querySelector('#gst');
-        return gst && gst.value === '32AAAAA0000A1Z5';
+        return gst && gst.value === '32AAAAA0000A1ZB';
       }, { timeout: 30000 });
       const address = await page.locator('#address').inputValue();
       return address.includes('Test Street');

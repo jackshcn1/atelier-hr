@@ -890,7 +890,7 @@ try {
         body: JSON.stringify({
           company_name: COMPANY,
           company_address: '1 Test Street',
-          company_gst: '32AAAAA0000A1Z5',
+          company_gst: '32AAAAA0000A1ZB',
           quote_date: new Date().toISOString().slice(0, 10),
           notes: 'Raised by the access test run',
           lines: [{
