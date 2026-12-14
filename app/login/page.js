@@ -225,76 +225,52 @@ export default function LoginPage() {
   }
 
   return (
-    <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px 12px' }}>
-      <div
-        style={{
-          width: '100%',
-          maxWidth: 400,
-          background: 'white',
-          borderRadius: 12,
-          padding: '28px 24px',
-          boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
-          boxSizing: 'border-box'
-        }}
-      >
+    <div className="flex min-h-[80vh] items-center justify-center">
+      <div className="panel w-full max-w-[400px] p-7">
         {/* Brand Header */}
-        <div style={{ textAlign: 'center', marginBottom: 24 }}>
-          <h1 style={{ margin: '0 0 6px 0', fontSize: 24, fontWeight: 800, color: '#111827', letterSpacing: 0.5 }}>
-            ATELIER HR
+        <div className="mb-6">
+          <h1 className="font-serif text-3xl leading-tight tracking-tight text-ink">
+            Atelier HR
           </h1>
-          <p style={{ margin: 0, fontSize: 13, color: '#6b7280' }}>
+          <p className="mt-2 text-sm text-ink-muted">
             {loginMode === 'employee' ? 'Employee sign-in — a code sent to your email' : 'Admin & Management Portal'}
           </p>
         </div>
 
         {/* Tab Switcher */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', background: '#f3f4f6', padding: 4, borderRadius: 8, marginBottom: 20 }}>
+        <div className="mb-6 flex border-b border-rule">
           <button
             type="button"
             onClick={() => { setLoginMode('employee'); setShowForgotPassword(false); setError(''); setMessage(''); }}
-            style={{
-              padding: '8px 12px',
-              borderRadius: 6,
-              border: 'none',
-              cursor: 'pointer',
-              fontSize: 13,
-              fontWeight: 600,
-              background: loginMode === 'employee' ? 'white' : 'transparent',
-              color: loginMode === 'employee' ? '#111827' : '#6b7280',
-              boxShadow: loginMode === 'employee' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-              transition: 'all 0.15s ease'
-            }}
+            className={`px-3 py-2 text-sm border-b-2 -mb-px transition-colors ${
+              loginMode === 'employee'
+                ? 'border-accent text-ink font-medium'
+                : 'border-transparent text-ink-muted hover:text-ink'
+            }`}
           >
-            👤 Employee (OTP)
+            Employee (OTP)
           </button>
           <button
             type="button"
             onClick={() => { setLoginMode('admin'); setShowForgotPassword(false); setError(''); setMessage(''); }}
-            style={{
-              padding: '8px 12px',
-              borderRadius: 6,
-              border: 'none',
-              cursor: 'pointer',
-              fontSize: 13,
-              fontWeight: 600,
-              background: loginMode === 'admin' ? 'white' : 'transparent',
-              color: loginMode === 'admin' ? '#111827' : '#6b7280',
-              boxShadow: loginMode === 'admin' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-              transition: 'all 0.15s ease'
-            }}
+            className={`px-3 py-2 text-sm border-b-2 -mb-px transition-colors ${
+              loginMode === 'admin'
+                ? 'border-accent text-ink font-medium'
+                : 'border-transparent text-ink-muted hover:text-ink'
+            }`}
           >
-            🔑 Admin Login
+            Admin Login
           </button>
         </div>
 
         {/* Alert Notifications */}
         {message && (
-          <div style={{ background: '#ecfdf5', border: '1px solid #10b981', color: '#065f46', padding: '10px 12px', borderRadius: 6, marginBottom: 16, fontSize: 13 }}>
+          <div className="mb-4 rounded-card border border-good/30 bg-good-wash px-4 py-3 text-sm text-good">
             {message}
           </div>
         )}
         {error && (
-          <div style={{ background: '#fee2e2', border: '1px solid #f87171', color: '#991b1b', padding: '10px 12px', borderRadius: 6, marginBottom: 16, fontSize: 13 }}>
+          <div className="mb-4 rounded-card border border-bad/30 bg-bad-wash px-4 py-3 text-sm text-bad">
             {error}
           </div>
         )}
@@ -303,9 +279,9 @@ export default function LoginPage() {
         {loginMode === 'employee' ? (
           <div>
             {!otpSent ? (
-              <form onSubmit={handleSendOtp} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <form onSubmit={handleSendOtp} className="flex flex-col gap-4">
                 <div>
-                  <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 6 }}>
+                  <label className="field-label">
                     Registered Email Address
                   </label>
                   <input
@@ -314,16 +290,9 @@ export default function LoginPage() {
                     value={employeeEmail}
                     onChange={e => setEmployeeEmail(e.target.value)}
                     required
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 6,
-                      border: '1px solid #d1d5db',
-                      fontSize: 14,
-                      boxSizing: 'border-box'
-                    }}
+                    className="field"
                   />
-                  <span style={{ fontSize: 11, color: '#6b7280', marginTop: 4, display: 'block' }}>
+                  <span className="mt-1 block text-xs text-ink-muted">
                     Enter the email registered on your Atelier employee profile. Only
                     Active employees with an email on file can sign in here.
                   </span>
@@ -332,25 +301,15 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={sendingOtp}
-                  style={{
-                    padding: '11px',
-                    background: '#059669',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: 6,
-                    fontWeight: 700,
-                    fontSize: 14,
-                    cursor: 'pointer',
-                    marginTop: 4
-                  }}
+                  className="btn-primary mt-1 w-full justify-center"
                 >
                   {sendingOtp ? 'Sending Login Code...' : 'Send Login Code (OTP) →'}
                 </button>
               </form>
             ) : (
-              <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <form onSubmit={handleVerifyOtp} className="flex flex-col gap-4">
                 <div>
-                  <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 6 }}>
+                  <label className="field-label">
                     Enter the {codeDigits}-digit code
                   </label>
                   <input
@@ -363,24 +322,15 @@ export default function LoginPage() {
                     maxLength={codeDigits}
                     autoFocus
                     required
-                    style={{
-                      width: '100%',
-                      padding: '12px',
-                      textAlign: 'center',
-                      letterSpacing: 6,
-                      fontSize: 20,
-                      fontWeight: 'bold',
-                      borderRadius: 6,
-                      border: '1px solid #059669',
-                      boxSizing: 'border-box'
-                    }}
+                    style={{ textAlign: 'center', letterSpacing: 6, fontSize: 20 }}
+                    className="field font-medium"
                   />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
-                    <span style={{ fontSize: 11, color: '#6b7280' }}>Sent to {employeeEmail}</span>
+                  <div className="mt-2 flex items-center justify-between">
+                    <span className="text-xs text-ink-muted">Sent to {employeeEmail}</span>
                     <button
                       type="button"
                       onClick={() => { setOtpSent(false); setOtpCode(''); setError(''); setMessage(''); }}
-                      style={{ background: 'none', border: 'none', color: '#2563eb', fontSize: 12, cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
+                      className="text-xs text-accent underline"
                     >
                       Change Email
                     </button>
@@ -390,27 +340,17 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={verifyingOtp}
-                  style={{
-                    padding: '11px',
-                    background: '#059669',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: 6,
-                    fontWeight: 700,
-                    fontSize: 14,
-                    cursor: 'pointer',
-                    marginTop: 4
-                  }}
+                  className="btn-primary mt-1 w-full justify-center"
                 >
                   {verifyingOtp ? 'Verifying Code...' : '✓ Log In to My Portal'}
                 </button>
 
-                <div style={{ textAlign: 'center', marginTop: 6 }}>
+                <div className="mt-1 text-center">
                   <button
                     type="button"
                     onClick={handleSendOtp}
                     disabled={sendingOtp}
-                    style={{ background: 'none', border: 'none', color: '#6b7280', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}
+                    className="text-xs text-ink-muted underline"
                   >
                     Resend Code
                   </button>
@@ -420,9 +360,9 @@ export default function LoginPage() {
           </div>
         ) : showForgotPassword ? (
           /* Form 3: Forgot Password */
-          <form onSubmit={handleForgotPassword} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <form onSubmit={handleForgotPassword} className="flex flex-col gap-4">
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 6 }}>
+              <label className="field-label">
                 Admin Email for Password Recovery
               </label>
               <input
@@ -431,16 +371,9 @@ export default function LoginPage() {
                 value={resetEmail}
                 onChange={e => setResetEmail(e.target.value)}
                 required
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  borderRadius: 6,
-                  border: '1px solid #d1d5db',
-                  fontSize: 14,
-                  boxSizing: 'border-box'
-                }}
+                className="field"
               />
-              <span style={{ fontSize: 11, color: '#6b7280', marginTop: 4, display: 'block' }}>
+              <span className="mt-1 block text-xs text-ink-muted">
                 We'll send a secure password reset link to this email address.
               </span>
             </div>
@@ -448,16 +381,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={sendingReset}
-              style={{
-                padding: '11px',
-                background: '#1f2937',
-                color: 'white',
-                border: 'none',
-                borderRadius: 6,
-                fontWeight: 700,
-                fontSize: 14,
-                cursor: 'pointer'
-              }}
+              className="btn-primary w-full justify-center"
             >
               {sendingReset ? 'Sending Link...' : 'Send Reset Link →'}
             </button>
@@ -465,23 +389,16 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => { setShowForgotPassword(false); setError(''); }}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: '#6b7280',
-                fontSize: 12,
-                cursor: 'pointer',
-                textDecoration: 'underline'
-              }}
+              className="text-xs text-ink-muted underline"
             >
               ← Back to Admin Login
             </button>
           </form>
         ) : (
           /* Form 2: Admin Password Login */
-          <form onSubmit={handleAdminLogin} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <form onSubmit={handleAdminLogin} className="flex flex-col gap-4">
             <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 6 }}>
+              <label className="field-label">
                 Admin Email
               </label>
               <input
@@ -490,34 +407,19 @@ export default function LoginPage() {
                 value={adminEmail}
                 onChange={e => setAdminEmail(e.target.value)}
                 required
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  borderRadius: 6,
-                  border: '1px solid #d1d5db',
-                  fontSize: 14,
-                  boxSizing: 'border-box'
-                }}
+                className="field"
               />
             </div>
 
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <label style={{ fontSize: 13, fontWeight: 600, color: '#374151' }}>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label className="field-label mb-0">
                   Password
                 </label>
                 <button
                   type="button"
                   onClick={() => { setShowForgotPassword(true); setResetEmail(adminEmail); setError(''); }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: '#2563eb',
-                    fontSize: 12,
-                    cursor: 'pointer',
-                    padding: 0,
-                    textDecoration: 'underline'
-                  }}
+                  className="text-xs text-accent underline"
                 >
                   Forgot password?
                 </button>
@@ -528,31 +430,14 @@ export default function LoginPage() {
                 value={adminPassword}
                 onChange={e => setAdminPassword(e.target.value)}
                 required
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  borderRadius: 6,
-                  border: '1px solid #d1d5db',
-                  fontSize: 14,
-                  boxSizing: 'border-box'
-                }}
+                className="field"
               />
             </div>
 
             <button
               type="submit"
               disabled={loggingInAdmin}
-              style={{
-                padding: '11px',
-                background: '#1f2937',
-                color: 'white',
-                border: 'none',
-                borderRadius: 6,
-                fontWeight: 700,
-                fontSize: 14,
-                cursor: 'pointer',
-                marginTop: 4
-              }}
+              className="btn-primary mt-1 w-full justify-center"
             >
               {loggingInAdmin ? 'Logging in...' : 'Log In as Admin →'}
             </button>
