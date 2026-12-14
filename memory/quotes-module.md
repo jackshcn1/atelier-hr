@@ -239,6 +239,107 @@ is being typed, and choosing one fills in the address and the GST number.
   typed** — the folded key is what tells two spellings apart.
 - The GST number is optional. A company with none is still quoted.
 
+## The GST number
+
+**The owner asked on 13 Dec 2026 whether the GST portal could be plugged in**,
+so that an employee types a GST number and the legal address comes back by
+itself. The honest answer is what the app does.
+
+### The portal itself is not plugged in — and will not be
+
+- **GSTN publishes no free, open API.** Its APIs are issued only to licensed
+  *GST Suvidha Providers* (GSPs) under a signed agreement.
+- **The public taxpayer search is deliberately a human form** — a captcha, a
+  page for a person, no documented request format, no rate contract, no support
+  obligation.
+- **Automating it would be circumventing an anti-bot control**, in breach of
+  GSTN's terms, brittle in the worst way (a silent break means a quote goes out
+  with the wrong address), and it risks the outlet's own IP being blocked for
+  its own filings.
+
+So **nothing in this app touches the captcha'd portal.**
+
+### What the app does instead
+
+**The number is checked offline, as it is typed.** A GSTIN is fifteen
+characters and the last one is a **check digit** computed from the other
+fourteen, so a number typed by hand with one character wrong is caught the
+moment it is typed. The number also says:
+
+- **the state** it was issued in (from the first two characters),
+- **the PAN** inside it (ten characters),
+- **and who it belongs to** — the PAN's fourth character says *a company*, *an
+  individual*, *a firm or LLP*, *a trust* and so on. **That is the sort of
+  thing that is easy to get wrong when a number is copied out of an old
+  invoice**, and it is worth saying out loud.
+
+**A number that is not written correctly is refused by the server** — and the
+refusal is **narrow on purpose**. Most GST numbers are two digits of state, a
+PAN, a registration number, `Z` and a check digit, and **that** is the shape
+the check digit can be tested on. But there are others, and they are legal: a
+number on a **TAN** instead of a PAN (a tax deductor may register on one), a
+**UIN** (an embassy, a UN body), a **non-resident's** number such as
+`0717USA12345NF1`, a **temporary ID** or a **tax return preparer's** ID.
+**None of those carries a check digit**, so the check digit cannot be tested
+on them — and **refusing one would be refusing a real number**. So:
+
+- **The ordinary shape** → the check digit must match, or the number is
+  refused with the character it would have to be ("There is a typo — the last
+  character should be “B”").
+- **Any other shape** → let through, with a note saying it is not the usual
+  format and to check it on the portal.
+- **A state code we do not have on file** → said, not refused. The check digit
+  covers the state code, so a number that gets that far is internally
+  consistent.
+
+**The refusal happens before a quote number is taken**, so it leaves no gap in
+the owner's numbers.
+
+**The check digit was proved against the source, not against a blog.** GSTN's
+own manual uses `07AEFPA4963B1ZY` and it agrees; so do the seller's own
+`32ACLFA9308E1ZL` and the customers on the books. The example on
+`indianperson.com` (`27AACCM9910C1Z5`) is **wrong** — that page's weights and
+its own worked answer disagree with each other — so it is not used.
+
+**A link to the GST portal is one click away**, and the number can be copied
+for pasting into it.
+
+### The free answer, and the paid one
+
+**Our own records answer first, and they are free.** `quote_companies` already
+holds the legal name, the address and the GST number of every company we have
+quoted — so a customer we have quoted before is answered instantly, for
+nothing, and the address comes back from our own master.
+
+**The automatic pull from the register is one environment variable away.**
+`GST_LOOKUP_API_KEY` in the environment turns it on: the route then asks a GST
+verification API run by a licensed provider (`gstinapi.in` is the one wired
+up) and brings back the legal name and the registered address. **Without the
+key the app is exactly as it is today** — and the route says so plainly rather
+than pretending. The key needs adding to `.env.local` **and to Vercel**, and
+the app redeployed, before it takes effect on the live site.
+
+**The provider's own terms are the owner's to accept**, and the key is his —
+nobody else can open the account for him.
+
+### What this never claims
+
+**A correct check digit proves the number is *written* correctly, not that the
+business exists.** Only the register can say that. The wording on the page is
+deliberately careful about the difference.
+
+### Where it lives
+
+- `lib/gstin.js` — **the rules of a GST number**: the check digit, the states,
+  the holder types, and the one reader (`readGstin`) that everything asks.
+- `lib/gstLookup.js` — **the one place that talks to the register**, and the
+  one place that asks our own records first.
+- `app/api/quotes/gst/route.js` — the route the form asks. `GET` with no number
+  says whether automatic lookup is set up; `GET ?gstin=…` asks about a number.
+  It asks for `manage_quotes`, like the rest of the quote book.
+- The form and **both** quote routes (`/api/quotes` and the revision) ask
+  `readGstin()`, so the three cannot disagree about whether a number is right.
+
 ## What may be written
 
 - `quotes` — one quote: the number, the date, the company, the totals, and the
@@ -452,3 +553,11 @@ counter already holds the number the test quote just took, and putting that
 back is putting back nothing: the owner's numbers grow a gap that no one can
 see. The test run now fails loudly if the counter is not put back, and says
 which quotes still hold numbers past it.
+
+`npm run test:gstin` — the rules of a GST number (the check digit, the states,
+the PAN, the holder types) and the quote book's answer to one: a malformed
+number is refused by the real route **without taking a quote number**, a right
+one is accepted and written cleanly, a customer already on file is answered
+from our own records, and the page says what it says while the number is being
+typed. It raises its own quote and takes it away afterwards, and puts the
+serial counter back.

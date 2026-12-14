@@ -27,6 +27,7 @@ import {
 } from '../../../lib/quotes.js';
 import { readQuoteSettings } from '../../../lib/quoteSettings.js';
 import { getSupabase } from '../../../lib/supabaseServer.js';
+import { readGstin } from '../../../lib/gstin.js';
 
 /** The counter the serials come from: one run of numbers that never restarts. */
 const SCOPE = 'all';
@@ -151,6 +152,23 @@ export async function POST(req) {
     return NextResponse.json({ error: 'Who is the quote for? A company name is needed.' }, { status: 400 });
   }
 
+  // **The GST number, checked and cleaned.** The form says straight away when
+  // a number is written wrongly — but a form can be posted straight to, so the
+  // route checks again, from the same rules, so the two cannot disagree.
+  //
+  // **A number that is not written correctly is refused.** A GST number is a
+  // strictly formed fifteen-character code, so a wrong one is a typo and not
+  // a judgement on the business. A quote that goes out with a wrong number on
+  // it is the thing worth preventing.
+  const gstRead = readGstin(body?.company_gst);
+  if (gstRead.gstin && !gstRead.ok) {
+    return NextResponse.json(
+      { error: `The GST number needs a look — ${gstRead.reason}` },
+      { status: 400 },
+    );
+  }
+  const companyGst = gstRead.gstin || null;
+
   const quoteDate = String(body?.quote_date || '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(quoteDate)) {
     return NextResponse.json({ error: 'The quote needs a date.' }, { status: 400 });
@@ -249,7 +267,7 @@ export async function POST(req) {
       company_name: companyName,
       company_key: companyKey(companyName),
       company_address: String(body?.company_address || '').trim() || null,
-      company_gst: String(body?.company_gst || '').trim().toUpperCase() || null,
+      company_gst: companyGst,
       subtotal: totals.subtotal,
       cgst: totals.cgst,
       sgst: totals.sgst,
@@ -321,7 +339,7 @@ export async function POST(req) {
 
   const companyDetails = {
     address: String(body?.company_address || '').trim() || null,
-    gst: String(body?.company_gst || '').trim().toUpperCase() || null,
+    gst: companyGst,
   };
 
   if (known) {
