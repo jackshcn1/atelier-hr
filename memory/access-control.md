@@ -29,6 +29,53 @@ what the routes read (`lib/access.js`) and what the database's own row-level
 checks read (`has_permission()` and `is_admin()`). The two layers are the
 truth; `profiles.permissions` is kept in step with them.
 
+## The person's own layer is an override, not a copy
+
+**A key is in the person's own layer only when it is doing something.**
+
+Until 14 Dec 2026 every row in `employee_access` carried **a full copy of every
+key in the catalogue** — sixty-six to seventy a person, almost all of them
+saying exactly what the blanket already said. They were never a decision: the
+migration that made the blanket copied each profile's whole map across, so a
+row that repeated the blanket was made at that moment and has meant nothing
+since.
+
+It had one consequence that mattered: **the blanket could not reach anybody.**
+A key the own layer carried was the answer, whatever the blanket said — so
+changing the blanket changed nobody, and the check *"the blanket itself can be
+changed and put back"* had been failing because of it.
+
+So a key is kept only when:
+
+1. **the person was told otherwise** — their answer differs from the blanket's,
+   whether they have something everybody does not or are shut out of something
+   everybody has; or
+2. **the key is holding a door shut** — a power carries what it needs to be
+   used (`manage_quotes` carries `view_quotes`), and a person told *not* to
+   read the book keeps that refusal even when the blanket says nothing about
+   the book.
+
+**A key that merely equals the blanket can still be doing work**, so this is
+worked out against the real merge and never by comparing keys.
+
+The rule is in `lib/accessTrim.js` (`trimOwnLayer()`), and it calls the same
+`mergeAccess()` the site uses, so the two cannot disagree. **The database has
+the same rule** — `access_merge()` and `access_trim()`, left in place by
+`supabase/migrations/20261214170000_trim_redundant_permission_keys.sql` — and
+the check holds the two to the same answer, so a re-run of the migration would
+do the same work.
+
+**The write paths keep it that way**: a role preset and a new account are
+trimmed against the blanket before they are stored (`app/api/admin/user-access/route.js`,
+`app/api/admin/create-user/route.js`). The answer in force is the same either
+way — only the wording is shorter.
+
+**The migration refused to run unless nothing moved.** For each person it
+worked out the answer in force, the answer the database already holds in
+`profiles.permissions`, and the answer after the trim, and stopped if they did
+not agree. It took **757 stored keys down to 33**, and every one of the
+thirteen people could open exactly the same seventy-three keys afterwards.
+
 ## The catalogue
 
 `lib/permissions.js` holds the whole list, grouped by the module each feature

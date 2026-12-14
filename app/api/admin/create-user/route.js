@@ -1,5 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
+import { mergeAccess } from '../../../../lib/permissions.js';
+import { trimOwnLayer } from '../../../../lib/accessTrim.js';
 
 export async function POST(req) {
   try {
@@ -171,11 +173,16 @@ export async function POST(req) {
     for (const [k, v] of Object.entries(permissions || {})) {
       own[k] = v === true;
     }
-    if (Object.keys(own).length > 0) {
+    // **The own layer is an override, not a copy of the blanket.** What
+    // everybody already gets is not written down again — so the blanket keeps
+    // governing it, and this account's layer says only what is its own. The
+    // answer in force is the same either way; only the wording is shorter.
+    const trimmed = trimOwnLayer(blanket, own).own;
+    if (Object.keys(trimmed).length > 0) {
       await adminClient.from('employee_access').upsert({
         subject,
         kind: matchingEmployee?.employee_id ? 'employee' : 'account',
-        permissions: own,
+        permissions: trimmed,
         updated_at: new Date().toISOString(),
       });
     }
@@ -188,7 +195,10 @@ export async function POST(req) {
       department: department || null,
       department_scope,
       is_super_admin: !!is_super_admin,
-      permissions: is_super_admin ? (permissions || {}) : { ...blanket, ...own },
+      // **The answer in force** — the blanket and the account's own layer put
+      // together, by the one rule (`mergeAccess`), so it is the same map the
+      // matrix would write.
+      permissions: is_super_admin ? (permissions || {}) : mergeAccess(blanket, trimmed),
       access_status: 'active',
       updated_at: new Date().toISOString()
     };
