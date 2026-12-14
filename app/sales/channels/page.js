@@ -25,19 +25,19 @@ export default function SalesChannelsPage() {
   const { data, error, loading } = useSales('channels', window);
 
   return (
-    <main className="min-h-screen bg-[#f6f4f2] text-[#1e1812]">
+    <main className="min-h-screen bg-page text-ink">
       <div className="max-w-shell mx-auto px-6 py-12 lg:py-16">
         <div className="flex items-center gap-3 mb-6">
           <Link href="/sales" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
             ← Sales
           </Link>
-          <span className="text-[#8b6f4e] text-sm">Sales / Channels</span>
+          <span className="text-ink-muted text-sm">Sales / Channels</span>
         </div>
 
         <div className="page-head mb-8">
           <div>
             <h1 className="page-title font-serif text-4xl lg:text-5xl">Channels</h1>
-            <p className="page-purpose text-[#6b635c] text-base lg:text-lg mt-3">
+            <p className="page-purpose text-ink-soft text-base lg:text-lg mt-3">
               Where the money came in through — the counter against the three apps.
             </p>
           </div>

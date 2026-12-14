@@ -426,12 +426,12 @@ export default function AssetDetailPage({ params }) {
 
         {message && (
           <div className="panel bg-white border border-rule-soft rounded-card mb-5">
-            <div className="panel-body p-4 text-sm text-[#15803D]">{message}</div>
+            <div className="panel-body p-4 text-sm text-good">{message}</div>
           </div>
         )}
         {error && (
-          <div className="panel bg-white border border-[#EBC9C2] rounded-card mb-5">
-            <div className="panel-body p-4 text-sm text-[#A41B1B]">{error}</div>
+          <div className="panel bg-white border border-bad/40 rounded-card mb-5">
+            <div className="panel-body p-4 text-sm text-bad">{error}</div>
           </div>
         )}
 
@@ -622,7 +622,7 @@ export default function AssetDetailPage({ params }) {
                     href={`/api/assets/${encodeURIComponent(asset.asset_number)}/file?kind=invoice`}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-sm text-[#8b6f4e] underline block mb-2"
+                    className="text-sm text-accent underline block mb-2"
                   >
                     Open the invoice
                   </a>
@@ -643,10 +643,10 @@ export default function AssetDetailPage({ params }) {
               </div>
 
               {fileMessage && (
-                <p className="md:col-span-3 text-xs text-[#15803D]">{fileMessage}</p>
+                <p className="md:col-span-3 text-xs text-good">{fileMessage}</p>
               )}
               {fileError && (
-                <p className="md:col-span-3 text-xs text-[#A41B1B]">{fileError}</p>
+                <p className="md:col-span-3 text-xs text-bad">{fileError}</p>
               )}
 
               {/* ---- the service schedule ---- */}
@@ -765,7 +765,7 @@ export default function AssetDetailPage({ params }) {
               <button
                 type="button"
                 onClick={() => setShowMaintenanceModal(true)}
-                className="btn-secondary text-sm px-5 border-[#e11d48] text-[#e11d48] hover:bg-[#fff1f2]"
+                className="btn-secondary text-sm px-5 border-bad text-bad hover:bg-bad-wash"
               >
                 Requires maintenance
               </button>

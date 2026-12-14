@@ -398,11 +398,11 @@ export default function CompliancePage() {
     return (
       <div>
         <div className="text-xs">{item.kind === 'recurring' ? formatDate(item.next_due_on) : formatDate(item.expires_on)}</div>
-        <div className={`text-xs ${s.status === 'expired' ? 'text-[#A41B1B]' : 'text-[#7A7168]'}`}>{s.label}</div>
+        <div className={`text-xs ${s.status === 'expired' ? 'text-bad' : 'text-ink-muted'}`}>{s.label}</div>
         {/* The reminder: once the row is inside the 90-day window, the
             reminder job writes a task for it and says so here. */}
         {item.reminder_task_id && (
-          <div className="text-xs text-[#7A7168]">Reminder task #{item.reminder_task_id}</div>
+          <div className="text-xs text-ink-muted">Reminder task #{item.reminder_task_id}</div>
         )}
       </div>
     );
@@ -424,8 +424,8 @@ export default function CompliancePage() {
         </div>
 
         {loadError && (
-          <div className="panel bg-white border border-[#EBC9C2] rounded-card mb-6">
-            <div className="panel-body p-5 text-sm text-[#A41B1B]">The register could not be loaded: {loadError}</div>
+          <div className="panel bg-white border border-bad/40 rounded-card mb-6">
+            <div className="panel-body p-5 text-sm text-bad">The register could not be loaded: {loadError}</div>
           </div>
         )}
 
@@ -473,7 +473,7 @@ export default function CompliancePage() {
                         </p>
                       </div>
                       <div className="flex items-center gap-3 shrink-0">
-                        <span className={`text-xs ${status === 'expired' ? 'text-[#A41B1B]' : 'text-ink-muted'}`}>{label}</span>
+                        <span className={`text-xs ${status === 'expired' ? 'text-bad' : 'text-ink-muted'}`}>{label}</span>
                         <span className={`pill ${STATUS_PILL[status]} text-xs`}>{STATUS_LABEL[status]}</span>
                       </div>
                     </div>
@@ -493,8 +493,8 @@ export default function CompliancePage() {
                 <button type="button" onClick={() => setShowForm(false)} className="btn-quiet text-xs px-2.5 py-1.5">Cancel</button>
               </div>
 
-              {error && <p className="text-sm text-[#A41B1B] mb-4">{error}</p>}
-              {message && <p className="text-sm text-[#15803D] mb-4">{message}</p>}
+              {error && <p className="text-sm text-bad mb-4">{error}</p>}
+              {message && <p className="text-sm text-good mb-4">{message}</p>}
 
               <div className="flex flex-wrap gap-2 mb-6">
                 {KINDS.map(k => (
@@ -637,7 +637,7 @@ export default function CompliancePage() {
                   <label className="field-label">Attach the certificate</label>
                   <input type="file" className="field text-sm" accept="application/pdf,image/*"
                     onChange={e => uploadDocument(e.target.files?.[0])} />
-                  {form.document_path && <p className="text-xs text-[#15803D] mt-1">The file is attached — save to keep it.</p>}
+                  {form.document_path && <p className="text-xs text-good mt-1">The file is attached — save to keep it.</p>}
                 </div>
 
                 <div className="md:col-span-2">
@@ -764,7 +764,7 @@ export default function CompliancePage() {
                             <td className="table-cell px-6 lg:px-8 py-3">
                               <button type="button" onClick={() => setOpenVendor(isOpen ? null : (group.vendorId || `free:${group.name}`))}
                                 className="font-medium flex items-center gap-2 text-left">
-                                <span className="text-[#8b6f4e]">{isOpen ? '▾' : '▸'}</span>
+                                <span className="text-ink-muted">{isOpen ? '▾' : '▸'}</span>
                                 {group.name}
                               </button>
                               <div className="text-xs text-ink-muted pl-5">{group.items.length} certificate{group.items.length === 1 ? '' : 's'} on file</div>

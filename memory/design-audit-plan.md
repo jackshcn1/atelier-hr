@@ -64,29 +64,91 @@ uses them:
 **The pass changed no behaviour**, and that was verified rather than assumed —
 see [[design-audit-verification]].
 
+## Tasks, Checklists and the sign-in door were done on 12 Dec 2026
+
+The same pass, in the same PR (#172, commit `cc81404`). **Tasks** and
+**Checklists** were Operations pages built before the lock-down and were
+outside the HR audit; they carried the old palette, a bespoke inline-style
+system and emoji on every label. The **login** and **reset-password** pages
+were done with them, because they are the door an employee meets before they
+are let in at all and they were still a white box with a drop shadow.
+
+What changed there, in the house terms: the hub switcher and the checklist
+tabs are quiet underlines with a terracotta rule; the filter chips are one
+shape (near-black when chosen, quiet when not); a priority is carried by the
+house status colours, not a coloured dot; the task card is a flat hairline
+panel (red wash when overdue, quiet page wash when done, good wash on a
+finished subtask); the progress rule uses `.meter`.
+
 ## Still owed
 
-- **Tasks** (`/tasks`) and **Checklists** (`/checklists`) were built before the
-  design lock-down and still carry the old palette and inline styles. They are
-  Operations pages, so they were outside the HR audit — but they are the same
-  debt, and the owner may want them done.
-- `/marketing`, `/export`, `/settings/users` and `/settings/job-descriptions`
-  are already on the tokens.
+**The colour was finished on 12 Dec 2026; the shadows were not.** The owner
+was asked to choose how far to take a sweep of all 88 pages and picked "just
+the worst of it — the default palette and the last emoji, leave the shadows".
 
-## A real defect found while auditing, and not fixed
+That turned out to be bigger than the 61 Tailwind classes it looked like. The
+site was carrying **two** old palettes:
 
-**`/interview/<token>` cannot be opened by the candidate it was sent to.**
-`middleware.js` sends every visitor without a session to `/login`, and its
-public list has only ever held `/privacy`, `/terms` and `/api/auth/*` —
-`interview` has never been in it. So an anonymous request to an interview link
-returns a 307 to `/login`, and the interview form the recruitment pipeline
-sends out is unreachable. The page itself is session-independent: its data read
-works with the anon key, so the fix is one line in `middleware.js`.
+- Tailwind's own default (`text-gray-400`, `bg-amber-50`, `text-emerald-700`)
+  — 61 classes on 12 files
+- a **hand-rolled warm palette written as arbitrary Tailwind values**
+  (`text-[#6b635c]`, `bg-[#f6f4f2]`, `text-[#8b6f4e]`) — about 760 references
+  on 32 pages. This one never showed up in a sweep for Tailwind classes,
+  because it is not one. It is the reason the half of the site that had not
+  been converted looked like a different application.
 
-**This was found on 12 Dec 2026 during the design audit and deliberately left
-alone** — fixing it changes what the app exposes, which is a decision for the
-owner, not a styling question. It is pre-existing (the interview page landed
-5 Oct 2026 and the gate has always applied) and is **not** a regression from
-the design pass.
+Both are gone. Every page now uses the tokens in `tailwind.config.js`, and
+**the whole of `app/` holds no hex in a class and no colour in an inline
+style**. Four shared components carried the old palette too and were
+converted with the pages: `FinanceDashboard`, `MultiSelect`, `SupplierPicker`
+and `StarRating`.
+
+Two decisions worth keeping:
+
+- **The old bronze did three jobs at once** — it was an accent in one place,
+  a breadcrumb in the next and a caption in the third — so it could not be
+  mapped by colour alone. It was decided from the class string it sat in: a
+  link (underlined, or an "Open →" affordance) became `text-accent`, and an
+  uppercase eyebrow or any quiet detail became `text-ink-muted`.
+- **The nine module dots on the home page were removed.** They were nine
+  different hues, one per module, which is exactly the hue variety the house
+  forbids. The module landing pages have no dot, so the home page now matches
+  them.
+
+**Still owed — and deliberately not done:** about **90 flat panels still carry
+a drop shadow**, and six card grids still lift on hover (`transition-all`
+with `hover:-translate-y-0.5`). The owner was told this and chose to leave it
+for now. It is the last of the old language, and it is the reason those pages
+still read slightly heavier than the converted half.
+
+## The two pages the gate blocked — opened on 12 Dec 2026
+
+**`/interview/<token>` could not be opened by the candidate it was sent to.**
+`middleware.js` sent every visitor without a session to `/login`, and its
+public list had only ever held `/privacy`, `/terms` and `/api/auth/*` —
+`interview` was never in it. An anonymous request to an interview link
+returned a 307 to `/login`, and the interview form the recruitment pipeline
+sends out was unreachable. The page itself was session-independent: its data
+read works with the anon key, and the policies on `candidates` and
+`interview_evaluations` already grant anon access (see
+`20261005100000_add_recruitment_module.sql`).
+
+**`/reset-password` had the same fault.** The login page mails the reset link
+to `${window.location.origin}/reset-password`, and the middleware sent the
+person who had just asked for the reset straight back to the door they had
+come through.
+
+Both were found on 12 Dec 2026, both were left alone at first — fixing them
+changes what the app exposes, which is the owner's call and not a styling
+question — and **both were opened on the owner's instruction the same day**.
+`middleware.js` now lists `/reset-password` and `/interview/` as public.
+
+**One thing to know about that gate.** The policy is called
+`candidates_anon_read_token` and its comment says anon "can read basic
+candidate info using the unique public_token", but the `using` clause is
+`(true)` — so an anonymous caller can read **every** candidate row through
+the REST API, and the interview page filters by token only on the client.
+That is a pre-existing looseness in the database, not a regression, and it
+was not changed. It is worth tightening by whoever owns the database.
 
 Related: [[tech-stack-atelier]], [[project-atelier-hr]]

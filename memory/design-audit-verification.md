@@ -38,13 +38,15 @@ forms), and count:
 
 - `<th>` — table headers
 - `colSpan=` — table columns
-- `<option>` — every dropdown's choices
+- `<option>` and `<option … value=>` — every dropdown's choices
 - `href=` and `href="/…"` — links and routes
 - `fetch(` — network calls
 - `.from('` — Supabase queries
-- `useState(`, `useEffect(` — state and effects
+- `useState(`, `useEffect(`, `useRef(`, `useCallback(`, `useMemo(` — every hook
 - `can(` — permission checks
-- `name="` — form field names
+- `name="` — form field names, and `type="…"` — input types
+- `onClick=`, `onChange=`, `onSubmit=` — every event handler
+- `disabled=`, `checked=`, `required` — the attributes that gate a form
 - `/api/…` — API routes
 
 Any count that moved is a place to **read the diff and decide**, not a
@@ -55,16 +57,20 @@ div ledger (content intact), and a back-link had been added (consistent with
 the owner's own "a directory is where everything it lists goes back to" rule).
 **A count that moved is a prompt to look, not a failure.**
 
+The second pass (Tasks, Checklists, login, reset-password) widened the signal
+list to the 24 above and moved in **no place at all**. That is the strongest
+result a design pass can produce.
+
 Also check **what else changed in the tree**: no `lib/` file, no API route and
 no middleware should move during a styling pass. If one did, that is the
 finding.
 
 ## The emoji check
 
-Count emoji per file, and **separate the text ticks** (`✓` `✕` `✗`) from real
-emoji — the ticks are characters the site already uses, and a check that
-flags them produces noise that hides the real ones. The HR module went from 387
-emoji to zero with the ticks left in place.
+Count emoji per file, and **separate the text ticks** (`✓` `✕` `✗` `★`) from
+real emoji — the ticks and the rating star are characters the site already
+uses, and a check that flags them produces noise that hides the real ones. The
+HR module went from 387 emoji to zero with the ticks left in place.
 
 ## A quick scan for the rest
 

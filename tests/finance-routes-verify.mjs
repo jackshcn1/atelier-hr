@@ -515,7 +515,12 @@ await check('a salary advance is cash out, not cost', () => {
 // the month replaces the expected amount rather than adding to it, so the
 // same rent is never counted twice.
 const standingGET = (await import('../app/api/finance/fixed-costs/route.js')).GET;
-const standing = await json(await standingGET(req('/api/finance/fixed-costs?month=2026-11')));
+// The standing costs of **the month the P&L answered for**. A fixed month
+// here would compare two different months and blame the books for it — this
+// check was written in November 2026, when the current month and the fixed
+// month were the same one.
+const pnlPeriod = pnl.body.data.period;
+const standing = await json(await standingGET(req(`/api/finance/fixed-costs?month=${pnlPeriod.key}`)));
 
 await check('the standing costs answer with what the month is expected to cost', () => {
   if (standing.status !== 200) throw new Error(`status ${standing.status}`);
@@ -538,11 +543,19 @@ await check('a standing cost is counted once — the invoice replaces the expect
   }
 });
 
-await check('the standing costs are counted as costs of the month', () => {
+await check('the standing costs are counted as costs of the month', async () => {
   const d = pnl.body.data;
   const expected = standing.body.totals.recognised;
-  if (Math.abs(d.operating_costs - (d.salary.amount + expected)) > 0.01) {
-    throw new Error(`operating costs ₹${d.operating_costs}, but salary ₹${d.salary.amount} + standing ₹${expected}`);
+  // The petty cash of the month is an operating cost as well, and it is a
+  // book of its own — the P&L says so itself: "operating costs — the month's
+  // standing costs: fixed costs and petty cash".
+  const pettyGET = (await import('../app/api/finance/petty-cash/route.js')).GET;
+  const petty = await json(await pettyGET(req('/api/finance/petty-cash')));
+  const pettyOfMonth = (petty.body.data || [])
+    .filter((row) => row.type === 'expense' && row.date >= pnlPeriod.start && row.date <= pnlPeriod.end)
+    .reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  if (Math.abs(d.operating_costs - (d.salary.amount + expected + pettyOfMonth)) > 0.01) {
+    throw new Error(`operating costs ₹${d.operating_costs}, but salary ₹${d.salary.amount} + standing ₹${expected} + petty ₹${pettyOfMonth}`);
   }
 });
 

@@ -169,39 +169,39 @@ export default function PettyCashPage() {
   const isCashEntry = kind === 'deposit';
 
   return (
-    <main className="min-h-screen bg-[#f6f4f2] text-[#1e1812]">
+    <main className="min-h-screen bg-page text-ink">
       <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
         <div className="flex items-center gap-3 mb-6">
           <Link href="/tools" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
             ← Tools
           </Link>
-          <span className="text-[#8b6f4e] text-sm">Tools / Petty Cash</span>
+          <span className="text-ink-muted text-sm">Tools / Petty Cash</span>
         </div>
 
         <div className="page-head mb-8">
           <h1 className="page-title font-serif text-4xl lg:text-5xl">Petty Cash</h1>
-          <p className="page-purpose text-[#6b635c] text-base lg:text-lg mt-3">
+          <p className="page-purpose text-ink-soft text-base lg:text-lg mt-3">
             The cash float. A cash entry loads money into it; an expense paid in cash takes money out of
             it. The balance is what is actually in the drawer.
           </p>
-          <p className="text-sm text-[#6b635c] mt-2">
+          <p className="text-sm text-ink-soft mt-2">
             An expense paid by UPI, by card or by bank transfer does not come out of the drawer, so it
             leaves the float as it was — but it is still a cost, and it is still counted against the month.
           </p>
-          <p className="text-sm text-[#6b635c] mt-2">
+          <p className="text-sm text-ink-soft mt-2">
             Every entry carries a voucher number — <span className="font-medium">EXP</span> for an
             expense, <span className="font-medium">CAS</span> for a cash entry — and a receipt can be
             attached to keep with it. The receipt stays on file; the voucher is what gets printed.
           </p>
         </div>
 
-        <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6 mb-8">
-          <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Balance in the float</p>
-          <p className={`font-serif text-4xl ${balance < 0 ? 'text-amber-700' : 'text-[#1e1812]'}`}>
+        <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 mb-8">
+          <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Balance in the float</p>
+          <p className={`font-serif text-4xl ${balance < 0 ? 'text-warn' : 'text-ink'}`}>
             ₹{balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </p>
           {balance < 0 && (
-            <p className="text-sm text-[#6b635c] mt-2">
+            <p className="text-sm text-ink-soft mt-2">
               The float is short by ₹{Math.abs(balance).toLocaleString('en-IN', { minimumFractionDigits: 2 })}.
               That happens when somebody paid from their own hand and the cash is yet to come from the bank.
               The next cash entry covers the shortfall, and then fills the rest.
@@ -209,14 +209,14 @@ export default function PettyCashPage() {
           )}
         </div>
 
-        <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6 lg:p-8 mb-8 max-w-2xl">
+        <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 lg:p-8 mb-8 max-w-2xl">
           <div className="panel-body">
             <div className="flex gap-2 mb-8">
               <button
                 type="button"
                 onClick={() => setKind('deposit')}
                 className={`px-5 py-2.5 rounded-control text-sm border ${
-                  isCashEntry ? 'bg-[#1e1812] text-white border-[#1e1812]' : 'border-[#ebe8e4] text-[#6b635c]'
+                  isCashEntry ? 'bg-ink text-white border-ink' : 'border-rule text-ink-soft'
                 }`}
               >
                 Cash entry
@@ -225,7 +225,7 @@ export default function PettyCashPage() {
                 type="button"
                 onClick={() => setKind('expense')}
                 className={`px-5 py-2.5 rounded-control text-sm border ${
-                  !isCashEntry ? 'bg-[#1e1812] text-white border-[#1e1812]' : 'border-[#ebe8e4] text-[#6b635c]'
+                  !isCashEntry ? 'bg-ink text-white border-ink' : 'border-rule text-ink-soft'
                 }`}
               >
                 Expense
@@ -244,7 +244,7 @@ export default function PettyCashPage() {
                     onChange={(e) => setAmount(e.target.value)}
                     placeholder="0.00"
                     required
-                    className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                    className="w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent"
                   />
                 </div>
 
@@ -256,7 +256,7 @@ export default function PettyCashPage() {
                     max={new Date().toISOString().split('T')[0]}
                     onChange={(e) => setDate(e.target.value)}
                     required
-                    className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                    className="w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent"
                   />
                 </div>
 
@@ -268,9 +268,9 @@ export default function PettyCashPage() {
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="e.g. Monday float for the kitchen"
-                      className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                      className="w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent"
                     />
-                    <p className="text-xs text-[#6b635c] mt-1.5">
+                    <p className="text-xs text-ink-soft mt-1.5">
                       Money put into the drawer. It covers any shortfall first, and then fills the rest.
                     </p>
                   </div>
@@ -284,7 +284,7 @@ export default function PettyCashPage() {
                         onChange={(e) => setVendorName(e.target.value)}
                         placeholder="Who was paid"
                         required
-                        className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                        className="w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent"
                       />
                     </div>
                     <div className="field">
@@ -292,7 +292,7 @@ export default function PettyCashPage() {
                       <select
                         value={category}
                         onChange={(e) => setCategory(e.target.value)}
-                        className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                        className="w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent"
                       >
                         {EXPENSE_CATEGORIES.map((c) => (
                           <option key={c} value={c}>{c}</option>
@@ -304,13 +304,13 @@ export default function PettyCashPage() {
                       <select
                         value={paymentMethod}
                         onChange={(e) => setPaymentMethod(e.target.value)}
-                        className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                        className="w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent"
                       >
                         {PAYMENT_METHODS.map((m) => (
                           <option key={m} value={m}>{m}</option>
                         ))}
                       </select>
-                      <p className="text-xs text-[#6b635c] mt-1.5">
+                      <p className="text-xs text-ink-soft mt-1.5">
                         {isCashPayment(paymentMethod)
                           ? 'Paid in cash, so it came out of the drawer and the float goes down by this much.'
                           : 'Paid another way, so no cash passed through the drawer. The float is left as it was, and the cost is still counted.'}
@@ -323,7 +323,7 @@ export default function PettyCashPage() {
                         value={reference}
                         onChange={(e) => setReference(e.target.value)}
                         placeholder="Bill number or receipt"
-                        className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                        className="w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent"
                       />
                     </div>
                     <div className="field md:col-span-2">
@@ -333,7 +333,7 @@ export default function PettyCashPage() {
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
                         placeholder="e.g. Two bags of ice for the weekend"
-                        className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                        className="w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent"
                       />
                     </div>
                   </>
@@ -349,9 +349,9 @@ export default function PettyCashPage() {
                   type="file"
                   accept="application/pdf,image/jpeg,image/png"
                   onChange={(e) => setFile(e.target.files?.[0] || null)}
-                  className="w-full text-sm text-[#6b635c] file:mr-3 file:px-4 file:py-2 file:rounded-control file:border file:border-[#ebe8e4] file:bg-white file:text-sm file:text-[#1e1812]"
+                  className="w-full text-sm text-ink-soft file:mr-3 file:px-4 file:py-2 file:rounded-control file:border file:border-rule file:bg-white file:text-sm file:text-ink"
                 />
-                <p className="text-xs text-[#6b635c] mt-1.5">
+                <p className="text-xs text-ink-soft mt-1.5">
                   {file
                     ? `Attached — ${file.name}`
                     : 'A PDF or a photograph of the receipt. It goes into the restaurant’s Drive folder, named after its voucher number, so the folder reads as the voucher book.'}
@@ -365,7 +365,7 @@ export default function PettyCashPage() {
               </div>
 
               {message && (
-                <p className="text-sm text-[#6b635c]">{message}</p>
+                <p className="text-sm text-ink-soft">{message}</p>
               )}
             </form>
           </div>
@@ -377,7 +377,7 @@ export default function PettyCashPage() {
             the picked vouchers are printed the size of a cheque and packed
             onto one sheet — ten to a sheet. */}
         {picked.length > 0 && (
-          <div className="sticky top-4 z-10 mb-4 panel bg-white border border-[#ebe8e4] rounded-card shadow-sm px-5 py-4 flex items-center gap-4 flex-wrap">
+          <div className="sticky top-4 z-10 mb-4 panel bg-white border border-rule rounded-card shadow-sm px-5 py-4 flex items-center gap-4 flex-wrap">
             <p className="text-sm">
               <strong>{picked.length}</strong> voucher(s) picked · ₹{pickedTotal.toLocaleString('en-IN')}
             </p>
@@ -392,26 +392,26 @@ export default function PettyCashPage() {
             <button type="button" onClick={() => setPicked([])} className="btn-secondary text-sm px-3 py-2">
               Clear
             </button>
-            <p className="text-xs text-[#6b635c]">
+            <p className="text-xs text-ink-soft">
               Ten to a sheet, each the size of a cheque. The receipt stays on file — open it from
               the ledger.
             </p>
           </div>
         )}
 
-        <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm overflow-hidden">
-          <h2 className="text-lg font-medium text-[#1e1812] p-6 pb-4">The ledger</h2>
-          <p className="text-xs text-[#6b635c] px-6 pb-4 -mt-2">
+        <div className="panel bg-white border border-rule rounded-card shadow-sm overflow-hidden">
+          <h2 className="text-lg font-medium text-ink p-6 pb-4">The ledger</h2>
+          <p className="text-xs text-ink-soft px-6 pb-4 -mt-2">
             Tick the vouchers to print them together — ten to a sheet, each the size of a cheque.
           </p>
-          <p className="text-xs text-[#6b635c] px-6 pb-4 -mt-2">
+          <p className="text-xs text-ink-soft px-6 pb-4 -mt-2">
             The float is the cash in the drawer. An expense paid another way did not come out of the
             drawer, so nothing is shown against “Out of the float” and the float is left as it was.
           </p>
           {loading ? (
-            <p className="p-6 pt-0 text-[#6b635c]">Loading…</p>
+            <p className="p-6 pt-0 text-ink-soft">Loading…</p>
           ) : ledger.length === 0 ? (
-            <p className="p-6 pt-0 text-[#6b635c]">
+            <p className="p-6 pt-0 text-ink-soft">
               Nothing recorded yet. A cash entry loads the float to begin with.
             </p>
           ) : (
@@ -444,7 +444,7 @@ export default function PettyCashPage() {
                   // any other way did not come out of it.
                   const paidInCash = isCashPayment(item.payment_method);
                   return (
-                    <tr key={item.id} className="border-t border-[#f0ede9]">
+                    <tr key={item.id} className="border-t border-rule-soft">
                       <td className="table-cell">
                         <input
                           type="checkbox"
@@ -453,7 +453,7 @@ export default function PettyCashPage() {
                           aria-label={`Pick voucher ${item.voucher_no || item.id}`}
                         />
                       </td>
-                      <td className="table-cell text-[#6b635c] whitespace-nowrap">{item.date}</td>
+                      <td className="table-cell text-ink-soft whitespace-nowrap">{item.date}</td>
                       <td className="table-cell whitespace-nowrap">
                         <span className="font-medium">{item.voucher_no || '—'}</span>
                       </td>
@@ -465,22 +465,22 @@ export default function PettyCashPage() {
                       <td className="table-cell">
                         <span className="font-medium">{item.vendor_name || item.description || '—'}</span>
                         {isDeposit && item.description && item.vendor_name && (
-                          <span className="block text-xs text-[#6b635c]">{item.description}</span>
+                          <span className="block text-xs text-ink-soft">{item.description}</span>
                         )}
                         {!isDeposit && !paidInCash && (
-                          <span className="block text-xs text-[#6b635c]">
+                          <span className="block text-xs text-ink-soft">
                             ₹{Number(item.amount).toLocaleString('en-IN')} · paid by {item.payment_method} —
                             not from the drawer
                           </span>
                         )}
                         {!isDeposit && paidInCash && item.payment_method && (
-                          <span className="block text-xs text-[#6b635c]">{item.payment_method}</span>
+                          <span className="block text-xs text-ink-soft">{item.payment_method}</span>
                         )}
                       </td>
-                      <td className="table-cell text-right text-emerald-700 whitespace-nowrap">
+                      <td className="table-cell text-right text-good whitespace-nowrap">
                         {isDeposit ? `₹${Number(item.amount).toLocaleString('en-IN')}` : ''}
                       </td>
-                      <td className="table-cell text-right text-rose-700 whitespace-nowrap">
+                      <td className="table-cell text-right text-bad whitespace-nowrap">
                         {!isDeposit && paidInCash ? `₹${Number(item.amount).toLocaleString('en-IN')}` : ''}
                       </td>
                       <td className="table-cell text-right whitespace-nowrap">
@@ -488,7 +488,7 @@ export default function PettyCashPage() {
                           const after = afterEach.get(item.id);
                           if (after === undefined) return '—';
                           return (
-                            <span className={after < 0 ? 'text-amber-700' : 'text-[#6b635c]'}>
+                            <span className={after < 0 ? 'text-warn' : 'text-ink-soft'}>
                               ₹{after.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                             </span>
                           );
@@ -501,7 +501,7 @@ export default function PettyCashPage() {
                               href={item.receipt_url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-[#8b6f4e] hover:underline text-xs"
+                              className="text-accent hover:underline text-xs"
                             >
                               Receipt
                             </a>

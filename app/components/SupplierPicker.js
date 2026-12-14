@@ -84,7 +84,7 @@ export default function SupplierPicker({
   };
 
   const inputClass =
-    'w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]';
+    'w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent';
 
   return (
     <div className="field">
@@ -107,14 +107,14 @@ export default function SupplierPicker({
       />
 
       {open && matches.length > 0 && (
-        <div className="mt-1 border border-[#ebe8e4] rounded-control bg-white overflow-hidden">
+        <div className="mt-1 border border-rule rounded-control bg-white overflow-hidden">
           {matches.map((vendor) => (
             <button
               key={vendor.id ?? vendor.name}
               type="button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pick(vendor.name)}
-              className="block w-full text-left px-3 py-2 text-sm hover:bg-[#f6f4f2]"
+              className="block w-full text-left px-3 py-2 text-sm hover:bg-page"
             >
               {vendor.name}
             </button>
@@ -133,9 +133,9 @@ export default function SupplierPicker({
         </button>
       )}
 
-      {note && <p className="text-xs text-[#6b635c] mt-1.5">{note}</p>}
+      {note && <p className="text-xs text-ink-soft mt-1.5">{note}</p>}
 
-      <p className="text-xs text-[#6b635c] mt-1.5">
+      <p className="text-xs text-ink-soft mt-1.5">
         Start typing and the suppliers that match come up. A name that is not on
         the list can be added here, and it is on the list for next time.
       </p>

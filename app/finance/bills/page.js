@@ -89,7 +89,7 @@ function BillCell({ bill }) {
     <td className="table-cell">
       {bill.invoice_number || '—'}
       {bill.description && (
-        <span className="block text-xs text-[#6b635c]">{bill.description}</span>
+        <span className="block text-xs text-ink-soft">{bill.description}</span>
       )}
       {/* How it was paid, and the bank's reference for it —
           the two facts that tell a payment apart from
@@ -101,7 +101,7 @@ function BillCell({ bill }) {
           bill — a bill still to be paid must not be
           described as paid. */}
       {normalizePaymentStatus(bill.payment_status) === 'paid' && (bill.payment_mode || bill.bank_reference) && (
-        <span className="block text-xs text-[#6b635c]">
+        <span className="block text-xs text-ink-soft">
           {bill.payment_mode ? `Paid by ${bill.payment_mode}` : 'Paid'}
           {bill.bank_reference && bill.bank_reference !== bill.invoice_number
             ? ` · ${bill.bank_reference}`
@@ -118,7 +118,7 @@ function BillCell({ bill }) {
             href={`/api/finance/expenses/invoice/${bill.id}`}
             target="_blank"
             rel="noreferrer"
-            className="block text-xs text-[#8b6f4e] underline mt-0.5"
+            className="block text-xs text-accent underline mt-0.5"
           >
             See the invoice
           </a>
@@ -126,7 +126,7 @@ function BillCell({ bill }) {
             href={bill.invoice_attachment}
             target="_blank"
             rel="noreferrer"
-            className="block text-xs text-[#8b6f4e] underline mt-0.5"
+            className="block text-xs text-accent underline mt-0.5"
           >
             Open in Drive
           </a>
@@ -141,7 +141,7 @@ function SupplierCell({ bill }) {
   return (
     <td className="table-cell">
       <span className="block truncate">{bill.vendor_name || 'Unknown supplier'}</span>
-      <span className="block text-xs text-[#6b635c]">{sourceText(bill.source)}</span>
+      <span className="block text-xs text-ink-soft">{sourceText(bill.source)}</span>
     </td>
   );
 }
@@ -152,14 +152,14 @@ function EnteredCell({ bill }) {
   return (
     <td className="table-cell">
       <span className="block whitespace-nowrap">{stamp.date}</span>
-      {stamp.time && <span className="block text-xs text-[#6b635c]">{stamp.time}</span>}
+      {stamp.time && <span className="block text-xs text-ink-soft">{stamp.time}</span>}
     </td>
   );
 }
 
 /** The date on the bill. */
 function DateCell({ bill }) {
-  return <td className="table-cell text-[#6b635c]">{bill.invoice_date || '—'}</td>;
+  return <td className="table-cell text-ink-soft">{bill.invoice_date || '—'}</td>;
 }
 
 /** What the bill is for. A debit note comes off, so it is shown as a minus. */
@@ -167,7 +167,7 @@ function AmountCell({ bill }) {
   const isDebitNote = Number(bill.debit_note || 0) > 0;
   const amount = isDebitNote ? -Number(bill.debit_note || 0) : Number(bill.amount || 0);
   return (
-    <td className={`table-cell text-right font-medium ${isDebitNote ? 'text-emerald-700' : ''}`}>
+    <td className={`table-cell text-right font-medium ${isDebitNote ? 'text-good' : ''}`}>
       {isDebitNote ? '−' : ''}₹{Math.abs(amount).toLocaleString('en-IN')}
     </td>
   );
@@ -187,7 +187,7 @@ function StatusCell({ bill }) {
         </span>
       )}
       {bill.payment_date && (
-        <span className="block text-xs text-[#6b635c] mt-1">{bill.payment_date}</span>
+        <span className="block text-xs text-ink-soft mt-1">{bill.payment_date}</span>
       )}
     </td>
   );
@@ -202,7 +202,7 @@ function ActionCell({ bill, onOpenPayment, onMarkUnpaid }) {
     return (
       <td className="table-cell text-right">
         {!isDebitNote && (
-          <span className="text-xs text-[#6b635c]">From Petpooja</span>
+          <span className="text-xs text-ink-soft">From Petpooja</span>
         )}
       </td>
     );
@@ -216,14 +216,14 @@ function ActionCell({ bill, onOpenPayment, onMarkUnpaid }) {
             if (!window.confirm('Mark this bill unpaid? The payment details are cleared from the sheet.')) return;
             onMarkUnpaid(bill);
           }}
-          className="text-[#8b6f4e] hover:underline text-xs"
+          className="text-accent hover:underline text-xs"
         >
           Mark unpaid
         </button>
       ) : (
         <button
           onClick={() => onOpenPayment([bill])}
-          className="text-[#8b6f4e] hover:underline text-xs"
+          className="text-accent hover:underline text-xs"
         >
           Mark paid
         </button>
@@ -242,7 +242,7 @@ function PickCell({ bill, selected, onToggle }) {
           checked={selected.includes(bill.id)}
           onChange={() => onToggle(bill)}
           aria-label={`Pick ${bill.vendor_name}`}
-          className="mt-1.5 accent-[#1e1812]"
+          className="mt-1.5 accent-ink"
         />
       )}
     </td>
@@ -487,51 +487,51 @@ export default function BillsPage() {
   const selectedTotal = selectedBills.reduce((sum, bill) => sum + Number(bill.amount || 0), 0);
 
   return (
-    <main className="min-h-screen bg-[#f6f4f2] text-[#1e1812]">
+    <main className="min-h-screen bg-page text-ink">
       <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
         <div className="flex items-center gap-3 mb-6">
           <Link href="/finance" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
             ← Back to Finance
           </Link>
-          <span className="text-[#8b6f4e] text-sm">Finance / Bills</span>
+          <span className="text-ink-muted text-sm">Finance / Bills</span>
         </div>
 
         <div className="page-head mb-10">
           <h1 className="page-title font-serif text-4xl lg:text-5xl">Bills</h1>
-          <p className="page-purpose text-[#6b635c] text-base lg:text-lg mt-3">
+          <p className="page-purpose text-ink-soft text-base lg:text-lg mt-3">
             What the restaurant owes its suppliers. The bills come from the nightly Petpooja pull;
             a bill typed by hand sits in the same list.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
-            <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Still owed</p>
-            <p className="text-[#1e1812] text-3xl font-medium">₹{grandUnpaid.toLocaleString('en-IN')}</p>
-            <p className="text-xs text-[#6b635c] mt-1">
+          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+            <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Still owed</p>
+            <p className="text-ink text-3xl font-medium">₹{grandUnpaid.toLocaleString('en-IN')}</p>
+            <p className="text-xs text-ink-soft mt-1">
               {unpaidCount} unpaid bill(s){' '}
               {grandReturnsOpen > 0 &&
                 `· ₹${grandUnpaidGross.toLocaleString('en-IN')} less ₹${grandReturnsOpen.toLocaleString('en-IN')} of goods returned`}
             </p>
           </div>
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
-            <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Already paid</p>
-            <p className="text-[#1e1812] text-3xl font-medium">₹{grandPaid.toLocaleString('en-IN')}</p>
-            <p className="text-xs text-[#6b635c] mt-1">Marked settled</p>
+          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+            <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Already paid</p>
+            <p className="text-ink text-3xl font-medium">₹{grandPaid.toLocaleString('en-IN')}</p>
+            <p className="text-xs text-ink-soft mt-1">Marked settled</p>
           </div>
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
-            <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Debit notes</p>
-            <p className="text-[#1e1812] text-3xl font-medium">₹{grandReturns.toLocaleString('en-IN')}</p>
-            <p className="text-xs text-[#6b635c] mt-1">
+          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+            <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Debit notes</p>
+            <p className="text-ink text-3xl font-medium">₹{grandReturns.toLocaleString('en-IN')}</p>
+            <p className="text-xs text-ink-soft mt-1">
               Goods returned to suppliers — ₹{grandReturnsOpen.toLocaleString('en-IN')} of it still comes off what is owed
             </p>
           </div>
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
-            <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Suppliers owed</p>
-            <p className="text-[#1e1812] text-3xl font-medium">
+          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+            <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Suppliers owed</p>
+            <p className="text-ink text-3xl font-medium">
               {vendors.filter((v) => v.unpaidCount > 0).length}
             </p>
-            <p className="text-xs text-[#6b635c] mt-1">With an open bill</p>
+            <p className="text-xs text-ink-soft mt-1">With an open bill</p>
           </div>
         </div>
 
@@ -539,7 +539,7 @@ export default function BillsPage() {
             chosen, it says so rather than letting the figures be read as
             what the restaurant owes in total. */}
         {month !== 'all' && (
-          <p className="text-xs text-[#6b635c] -mt-6 mb-8">
+          <p className="text-xs text-ink-soft -mt-6 mb-8">
             These totals are of the bills in the period chosen below.
           </p>
         )}
@@ -551,8 +551,8 @@ export default function BillsPage() {
               onClick={() => setFilter(option.value)}
               className={`px-4 py-2 rounded-control text-sm border ${
                 filter === option.value
-                  ? 'bg-[#1e1812] text-white border-[#1e1812]'
-                  : 'bg-white border-[#ebe8e4] text-[#6b635c]'
+                  ? 'bg-ink text-white border-ink'
+                  : 'bg-white border-rule text-ink-soft'
               }`}
             >
               {option.label}
@@ -564,7 +564,7 @@ export default function BillsPage() {
               each bill came into the books.
           */}
           <div className="flex items-center gap-2">
-            <span className="text-xs text-[#6b635c]">See</span>
+            <span className="text-xs text-ink-soft">See</span>
             <div className="flex gap-2">
               {VIEWS.map((option) => (
                 <button
@@ -572,8 +572,8 @@ export default function BillsPage() {
                   onClick={() => setView(option.value)}
                   className={`px-3 py-2 rounded-control text-xs border ${
                     view === option.value
-                      ? 'bg-[#1e1812] text-white border-[#1e1812]'
-                      : 'bg-white border-[#ebe8e4] text-[#6b635c]'
+                      ? 'bg-ink text-white border-ink'
+                      : 'bg-white border-rule text-ink-soft'
                   }`}
                 >
                   {option.label}
@@ -587,7 +587,7 @@ export default function BillsPage() {
               were entered in.
           */}
           <div className="flex items-center gap-2">
-            <span className="text-xs text-[#6b635c]">Order</span>
+            <span className="text-xs text-ink-soft">Order</span>
             <div className="flex gap-2">
               {(view === 'supplier' ? SORTS : ENTRY_ORDERS).map((option) => (
                 <button
@@ -597,8 +597,8 @@ export default function BillsPage() {
                   }
                   className={`px-3 py-2 rounded-control text-xs border ${
                     (view === 'supplier' ? sort : entryOrder) === option.value
-                      ? 'bg-[#1e1812] text-white border-[#1e1812]'
-                      : 'bg-white border-[#ebe8e4] text-[#6b635c]'
+                      ? 'bg-ink text-white border-ink'
+                      : 'bg-white border-rule text-ink-soft'
                   }`}
                 >
                   {option.label}
@@ -610,7 +610,7 @@ export default function BillsPage() {
               Entering a bill has its own page, so a biller never has to open
               this one. The link points there rather than at a form.
           */}
-          <Link href="/finance/invoice-entry" className="text-xs text-[#8b6f4e] hover:underline ml-auto">
+          <Link href="/finance/invoice-entry" className="text-xs text-accent hover:underline ml-auto">
             To enter a new bill → Invoice Entry
           </Link>
         </div>
@@ -619,7 +619,7 @@ export default function BillsPage() {
             marked paid in Petpooja; a bill on the accountant's sheet is
             marked paid here, and the payment is written into the sheet so
             the record and the books never disagree. */}
-        <p className="text-xs text-[#6b635c] mb-4 max-w-3xl">
+        <p className="text-xs text-ink-soft mb-4 max-w-3xl">
           A bill that came from <strong>Petpooja</strong> is marked paid in Petpooja — the books
           read that from the purchase report, twice a week, or the moment you ask for it below. A
           bill entered on the Invoice Entry page or in the accountant&apos;s sheet is marked paid
@@ -640,7 +640,7 @@ export default function BillsPage() {
           >
             {checking ? 'Checking Petpooja…' : 'Check Petpooja for payments'}
           </button>
-          <p className="text-xs text-[#6b635c]">
+          <p className="text-xs text-ink-soft">
             Reads the last 90 days of purchases from Petpooja and puts the paid state right. A minute
             or two.
           </p>
@@ -650,23 +650,23 @@ export default function BillsPage() {
           <div
             className={`mb-6 panel border rounded-card px-5 py-4 ${
               checkResult.ok
-                ? 'bg-white border-[#ebe8e4]'
-                : 'bg-[#fdf6f5] border-[#f0d9d4]'
+                ? 'bg-white border-rule'
+                : 'bg-bad-wash border-bad/40'
             }`}
           >
             {checkResult.ok ? (
               <>
-                <p className="text-sm text-[#1e1812]">
+                <p className="text-sm text-ink">
                   Checked Petpooja. The bills below are up to date.
                 </p>
                 {checkResult.lines.map((line) => (
-                  <p key={line} className="text-xs text-[#6b635c] mt-1">
+                  <p key={line} className="text-xs text-ink-soft mt-1">
                     {line.replace(/^[^\w(]*/, '')}
                   </p>
                 ))}
               </>
             ) : (
-              <p className="text-sm text-[#8b3a2e]">
+              <p className="text-sm text-bad">
                 Petpooja could not be read: {checkResult.error}
               </p>
             )}
@@ -675,7 +675,7 @@ export default function BillsPage() {
 
         {/* The bills that are picked, and what can be done with them. */}
         {selectedBills.length > 0 && (
-          <div className="sticky top-4 z-10 mb-4 panel bg-white border border-[#ebe8e4] rounded-card shadow-sm px-5 py-4 flex items-center gap-4 flex-wrap">
+          <div className="sticky top-4 z-10 mb-4 panel bg-white border border-rule rounded-card shadow-sm px-5 py-4 flex items-center gap-4 flex-wrap">
             <p className="text-sm">
               <strong>{selectedBills.length}</strong> bill(s) picked ·{' '}
               ₹{selectedTotal.toLocaleString('en-IN')}
@@ -686,14 +686,14 @@ export default function BillsPage() {
             <button onClick={() => setSelected([])} className="btn-secondary text-sm px-3 py-2">
               Clear
             </button>
-            <p className="text-xs text-[#6b635c]">
+            <p className="text-xs text-ink-soft">
               They were paid under one transfer, so one payment is asked for.
             </p>
           </div>
         )}
 
         <div className="flex items-center gap-3 mb-8 flex-wrap">
-          <label htmlFor="bills-month" className="text-sm text-[#6b635c]">
+          <label htmlFor="bills-month" className="text-sm text-ink-soft">
             Period
           </label>
           <select
@@ -712,7 +712,7 @@ export default function BillsPage() {
           {/* A custom period — any span of days. */}
           {month === 'custom' && (
             <div className="flex items-center gap-2 flex-wrap">
-              <label htmlFor="bills-from" className="text-sm text-[#6b635c]">
+              <label htmlFor="bills-from" className="text-sm text-ink-soft">
                 From
               </label>
               <input
@@ -722,7 +722,7 @@ export default function BillsPage() {
                 onChange={(e) => setFrom(e.target.value)}
                 className="field w-auto text-sm py-1.5 px-2.5"
               />
-              <label htmlFor="bills-to" className="text-sm text-[#6b635c]">
+              <label htmlFor="bills-to" className="text-sm text-ink-soft">
                 To
               </label>
               <input
@@ -738,7 +738,7 @@ export default function BillsPage() {
                     setFrom('');
                     setTo('');
                   }}
-                  className="text-xs text-[#8b6f4e] hover:underline"
+                  className="text-xs text-accent hover:underline"
                 >
                   Clear
                 </button>
@@ -746,17 +746,17 @@ export default function BillsPage() {
             </div>
           )}
 
-          <p className="text-xs text-[#6b635c]">{periodNoteText}</p>
+          <p className="text-xs text-ink-soft">{periodNoteText}</p>
         </div>
 
-        {message && <p className="mb-4 text-sm text-[#6b635c]">{message}</p>}
+        {message && <p className="mb-4 text-sm text-ink-soft">{message}</p>}
 
         {isLoading ? (
-          <p className="py-12 text-center text-[#6b635c]">Loading the bills…</p>
+          <p className="py-12 text-center text-ink-soft">Loading the bills…</p>
         ) : (view === 'bills' ? billRows.length : visible.length) === 0 ? (
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-12 text-center">
-            <p className="text-[#1e1812] font-medium mb-2">Nothing here</p>
-            <p className="text-sm text-[#6b635c]">
+          <div className="panel bg-white border border-rule rounded-card shadow-sm p-12 text-center">
+            <p className="text-ink font-medium mb-2">Nothing here</p>
+            <p className="text-sm text-ink-soft">
               {filter === 'unpaid'
                 ? 'Every bill is paid. Nothing is outstanding.'
                 : 'No bills match this filter.'}
@@ -766,14 +766,14 @@ export default function BillsPage() {
           <>
             {/* What "entered" means. It is not the date on the bill, and the
                 whole point of this list is the difference between the two. */}
-            <p className="text-xs text-[#6b635c] mb-4 max-w-3xl">
+            <p className="text-xs text-ink-soft mb-4 max-w-3xl">
               <strong>Entered</strong> is when the bill came into the books — the moment it was typed
               in, or the moment the nightly pull brought it in. It is not the date on the bill,
               which is in the <strong>Dated</strong> column, and the two are often far apart. Two
               copies of the same bill would sit one under the other here.
             </p>
 
-            <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm overflow-hidden">
+            <div className="panel bg-white border border-rule rounded-card shadow-sm overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-sm min-w-[58rem]">
                   <thead>
@@ -790,7 +790,7 @@ export default function BillsPage() {
                   </thead>
                   <tbody>
                     {billRows.map((bill) => (
-                      <tr key={bill.id} className="border-t border-[#f0ede9]">
+                      <tr key={bill.id} className="border-t border-rule-soft">
                         <PickCell bill={bill} selected={selected} onToggle={toggleSelected} />
                         <EnteredCell bill={bill} />
                         <SupplierCell bill={bill} />
@@ -815,35 +815,35 @@ export default function BillsPage() {
             {visible.map((line) => {
               const isOpen = openVendor === line.vendor;
               return (
-                <div key={line.vendor} className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm overflow-hidden">
+                <div key={line.vendor} className="panel bg-white border border-rule rounded-card shadow-sm overflow-hidden">
                   <button
                     onClick={() => setOpenVendor(isOpen ? null : line.vendor)}
-                    className="w-full flex items-center justify-between gap-4 p-5 text-left hover:bg-[#faf9f7]"
+                    className="w-full flex items-center justify-between gap-4 p-5 text-left hover:bg-page"
                   >
                     <div className="min-w-0">
-                      <p className="font-medium text-[#1e1812] truncate">{line.vendor}</p>
-                      <p className="text-xs text-[#6b635c] mt-1">
+                      <p className="font-medium text-ink truncate">{line.vendor}</p>
+                      <p className="text-xs text-ink-soft mt-1">
                         {line.unpaidCount} unpaid of {line.billCount} bill(s)
                         {line.oldestDate && ` · oldest ${line.oldestDate}`}
                       </p>
                     </div>
                     <div className="text-right shrink-0">
                       {line.net !== 0 && (
-                        <p className="font-medium text-[#c44c4c]">₹{line.net.toLocaleString('en-IN')}</p>
+                        <p className="font-medium text-bad">₹{line.net.toLocaleString('en-IN')}</p>
                       )}
                       {line.returnsOpen > 0 && (
-                        <p className="text-xs text-[#6b635c]">
+                        <p className="text-xs text-ink-soft">
                           less ₹{line.returnsOpen.toLocaleString('en-IN')} returned
                         </p>
                       )}
                       {line.paid > 0 && (
-                        <p className="text-xs text-[#6b635c]">₹{line.paid.toLocaleString('en-IN')} paid</p>
+                        <p className="text-xs text-ink-soft">₹{line.paid.toLocaleString('en-IN')} paid</p>
                       )}
                     </div>
                   </button>
 
                   {isOpen && (
-                    <table className="w-full text-sm border-t border-[#f0ede9]">
+                    <table className="w-full text-sm border-t border-rule-soft">
                       <thead>
                         <tr className="table-head">
                           <th className="table-cell w-8" />
@@ -858,7 +858,7 @@ export default function BillsPage() {
                         {line.rows
                           .filter((bill) => billMatchesFilter(bill, filter))
                           .map((bill) => (
-                            <tr key={bill.id} className="border-t border-[#f0ede9]">
+                            <tr key={bill.id} className="border-t border-rule-soft">
                               <PickCell bill={bill} selected={selected} onToggle={toggleSelected} />
                               <BillCell bill={bill} />
                               <DateCell bill={bill} />
@@ -888,12 +888,12 @@ export default function BillsPage() {
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 p-4 sm:p-6 overflow-y-auto">
           <div className="panel bg-white rounded-card shadow-lg w-full max-w-xl mt-10 sm:mt-20">
             <div className="panel-body p-8">
-              <h2 className="font-serif text-2xl text-[#1e1812] mb-2">
+              <h2 className="font-serif text-2xl text-ink mb-2">
                 {paymentBills.length === 1
                   ? 'Mark this bill paid'
                   : `Mark ${paymentBills.length} bills paid`}
               </h2>
-              <p className="text-sm text-[#6b635c] mb-6">
+              <p className="text-sm text-ink-soft mb-6">
                 The payment is written into the accountant&apos;s sheet, and the sheet is what the
                 books follow.
               </p>
@@ -902,13 +902,13 @@ export default function BillsPage() {
                 {paymentBills.map((bill) => (
                   <li
                     key={bill.id}
-                    className="flex justify-between gap-4 border-b border-[#f2efec] py-2"
+                    className="flex justify-between gap-4 border-b border-rule-soft py-2"
                   >
                     <span className="truncate">
                       {bill.vendor_name}
                       {bill.invoice_number ? ` · ${bill.invoice_number}` : ''}
                     </span>
-                    <span className="text-[#6b635c] shrink-0">
+                    <span className="text-ink-soft shrink-0">
                       ₹{Number(bill.amount || 0).toLocaleString('en-IN')}
                     </span>
                   </li>
@@ -926,7 +926,7 @@ export default function BillsPage() {
                     value={payment.date}
                     onChange={(e) => setPayment((prev) => ({ ...prev, date: e.target.value }))}
                     required
-                    className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                    className="w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent"
                   />
                 </div>
 
@@ -942,14 +942,14 @@ export default function BillsPage() {
                     onChange={(e) => setPayment((prev) => ({ ...prev, mode: e.target.value }))}
                     placeholder="UPI"
                     required
-                    className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                    className="w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent"
                   />
                   <datalist id="payment-modes">
                     {PAYMENT_MODES.map((mode) => (
                       <option key={mode} value={mode} />
                     ))}
                   </datalist>
-                  <p className="text-xs text-[#6b635c] mt-1.5">
+                  <p className="text-xs text-ink-soft mt-1.5">
                     UPI, cash, a bank transfer — pick one of the usual ones or type your own.
                   </p>
                 </div>
@@ -964,21 +964,21 @@ export default function BillsPage() {
                     value={payment.reference}
                     onChange={(e) => setPayment((prev) => ({ ...prev, reference: e.target.value }))}
                     placeholder="UTR / reference number"
-                    className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                    className="w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent"
                   />
-                  <p className="text-xs text-[#6b635c] mt-1.5">
+                  <p className="text-xs text-ink-soft mt-1.5">
                     The number the bank gave the payment. Leave it empty if it was paid in cash.
                   </p>
                 </div>
 
                 {paymentBills.length > 1 && (
-                  <p className="text-xs text-[#6b635c]">
+                  <p className="text-xs text-ink-soft">
                     The same payment is written to every bill picked — they were all closed under
                     one transfer.
                   </p>
                 )}
 
-                {paymentError && <p className="text-sm text-[#8b3a2e]">{paymentError}</p>}
+                {paymentError && <p className="text-sm text-bad">{paymentError}</p>}
 
                 <div className="flex items-center gap-3 pt-2">
                   <button

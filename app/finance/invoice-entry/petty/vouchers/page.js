@@ -154,13 +154,13 @@ function BulkVoucherPrint() {
   }, [entries]);
 
   return (
-    <main className="min-h-screen bg-[#f6f4f2] text-[#1e1812]">
+    <main className="min-h-screen bg-page text-ink">
       <div className="no-print max-w-shell mx-auto px-6 py-8">
         <div className="flex items-center gap-3 mb-6">
           <Link href="/finance/invoice-entry/petty" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
             ← Petty Cash
           </Link>
-          <span className="text-[#8b6f4e] text-sm">Tools / Petty Cash / Vouchers</span>
+          <span className="text-ink-muted text-sm">Tools / Petty Cash / Vouchers</span>
         </div>
 
         <div className="flex items-center gap-4 flex-wrap">
@@ -172,7 +172,7 @@ function BulkVoucherPrint() {
           >
             Print / Save as PDF
           </button>
-          <p className="text-sm text-[#6b635c]">
+          <p className="text-sm text-ink-soft">
             {entries === null
               ? 'Reading the entries…'
               : entries.length === 0
@@ -181,7 +181,7 @@ function BulkVoucherPrint() {
           </p>
         </div>
 
-        {error && <p className="text-sm text-[#8b3a2e] mt-4">{error}</p>}
+        {error && <p className="text-sm text-bad mt-4">{error}</p>}
       </div>
 
       <div className="print-area">
@@ -381,7 +381,7 @@ function BulkVoucherPrint() {
 
 export default function PettyVouchersPage() {
   return (
-    <Suspense fallback={<main className="min-h-screen bg-[#f6f4f2]" />}>
+    <Suspense fallback={<main className="min-h-screen bg-page" />}>
       <BulkVoucherPrint />
     </Suspense>
   );

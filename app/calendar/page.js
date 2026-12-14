@@ -14,9 +14,9 @@ import { monthGrid } from '../../lib/calendar.js';
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const KIND_TONE = {
-  routine: 'bg-[#fdf3e3] text-[#8b6f4e]',
-  compliance: 'bg-[#eef2f7] text-[#3f5a78]',
-  warranty: 'bg-[#eaf4ec] text-[#3f6b4b]',
+  routine: 'bg-accent-wash text-accent',
+  compliance: 'bg-warn-wash text-warn',
+  warranty: 'bg-good-wash text-good',
 };
 
 const KIND_LABEL = {
@@ -195,14 +195,14 @@ export default function CalendarPage() {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-[#f6f4f2] text-[#1e1812] flex items-center justify-center">
-        <div className="text-sm text-[#6b635c]">Reading the calendar…</div>
+      <main className="min-h-screen bg-page text-ink flex items-center justify-center">
+        <div className="text-sm text-ink-soft">Reading the calendar…</div>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#f6f4f2] text-[#1e1812]">
+    <main className="min-h-screen bg-page text-ink">
       <div className="max-w-6xl mx-auto px-6 py-16 lg:py-24">
         <div className="page-head mb-8">
           <h1 className="page-title font-serif text-4xl lg:text-5xl">Calendar</h1>
@@ -213,39 +213,39 @@ export default function CalendarPage() {
         </div>
 
         {error && (
-          <div className="bg-[#fbeaea] border border-[#e6c3c3] text-[#8c2f2f] text-xs rounded p-3 mb-6">{error}</div>
+          <div className="bg-bad-wash border border-bad/40 text-bad text-xs rounded p-3 mb-6">{error}</div>
         )}
         {message && (
-          <div className="bg-[#eaf4ec] border border-[#c6dfcd] text-[#2f5b3d] text-xs rounded p-3 mb-6">{message}</div>
+          <div className="bg-good-wash border border-good/40 text-good text-xs rounded p-3 mb-6">{message}</div>
         )}
 
         {/* The figures */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card p-4">
+          <div className="panel bg-white border border-rule rounded-card p-4">
             <div className="figure-label">Overdue</div>
             <div className="figure">{figures.overdue ?? 0}</div>
           </div>
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card p-4">
+          <div className="panel bg-white border border-rule rounded-card p-4">
             <div className="figure-label">Next 30 days</div>
             <div className="figure">{figures.dueIn30 ?? 0}</div>
           </div>
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card p-4">
+          <div className="panel bg-white border border-rule rounded-card p-4">
             <div className="figure-label">Next {windowDays} days</div>
             <div className="figure">{figures.dueIn90 ?? 0}</div>
           </div>
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card p-4">
+          <div className="panel bg-white border border-rule rounded-card p-4">
             <div className="figure-label">Service schedules</div>
             <div className="figure">{figures.routines ?? 0}</div>
           </div>
         </div>
 
         {/* The month */}
-        <section className="panel bg-white border border-[#ebe8e4] rounded-card p-5 mb-8">
+        <section className="panel bg-white border border-rule rounded-card p-5 mb-8">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-serif text-xl">
               {monthName(month.month)} {month.year}
               {thisMonth > 0 && (
-                <span className="text-sm font-sans text-[#6b635c] ml-2">
+                <span className="text-sm font-sans text-ink-soft ml-2">
                   {thisMonth} thing{thisMonth === 1 ? '' : 's'}
                 </span>
               )}
@@ -257,7 +257,7 @@ export default function CalendarPage() {
                 title={prevMonth > 0 ? `${prevMonth} thing${prevMonth === 1 ? '' : 's'} in the previous month` : 'The previous month'}
                 aria-label="The previous month"
               >
-                ←{prevMonth > 0 && <span className="ml-1 text-[#8b6f4e]">{prevMonth}</span>}
+                ←{prevMonth > 0 && <span className="ml-1 text-ink-muted">{prevMonth}</span>}
               </button>
               <button onClick={() => setMonth({ year: now.getFullYear(), month: now.getMonth() + 1 })} className="btn-quiet text-xs px-2 py-1">Today</button>
               <button
@@ -266,26 +266,26 @@ export default function CalendarPage() {
                 title={nextMonth > 0 ? `${nextMonth} thing${nextMonth === 1 ? '' : 's'} in the next month` : 'The next month'}
                 aria-label="The next month"
               >
-                {nextMonth > 0 && <span className="mr-1 text-[#8b6f4e]">{nextMonth}</span>}→
+                {nextMonth > 0 && <span className="mr-1 text-ink-muted">{nextMonth}</span>}→
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-px bg-[#ebe8e4] border border-[#ebe8e4] rounded overflow-hidden">
+          <div className="grid grid-cols-7 gap-px bg-rule border border-rule rounded overflow-hidden">
             {WEEKDAYS.map(day => (
-              <div key={day} className="bg-white px-2 py-1.5 text-[11px] font-medium text-[#6b635c] text-center">{day}</div>
+              <div key={day} className="bg-white px-2 py-1.5 text-[11px] font-medium text-ink-soft text-center">{day}</div>
             ))}
             {cells.map((day, index) => (
-              <div key={index} className={`bg-white min-h-[84px] p-1.5 ${day ? '' : 'bg-[#faf9f8]'}`}>
+              <div key={index} className={`bg-white min-h-[84px] p-1.5 ${day ? '' : 'bg-page'}`}>
                 {day && (
                   <>
-                    <div className="text-[11px] text-[#6b635c] mb-1">{Number(day.slice(8, 10))}</div>
+                    <div className="text-[11px] text-ink-soft mb-1">{Number(day.slice(8, 10))}</div>
                     {(byDate.get(day) || []).map(entry => (
                       <Link
                         key={entry.id}
                         href={entry.href}
                         title={`${entry.title} — ${entry.detail}`}
-                        className={`block text-[10px] leading-tight px-1.5 py-0.5 mb-0.5 truncate rounded ${KIND_TONE[entry.kind] || 'bg-[#f6f4f2] text-[#6b635c]'}`}
+                        className={`block text-[10px] leading-tight px-1.5 py-0.5 mb-0.5 truncate rounded ${KIND_TONE[entry.kind] || 'bg-page text-ink-soft'}`}
                       >
                         {entry.title}
                       </Link>
@@ -296,7 +296,7 @@ export default function CalendarPage() {
             ))}
           </div>
 
-          <div className="flex items-center gap-4 mt-3 text-[11px] text-[#6b635c]">
+          <div className="flex items-center gap-4 mt-3 text-[11px] text-ink-soft">
             {Object.entries(KIND_LABEL).map(([kind, label]) => (
               <span key={kind} className="flex items-center gap-1.5">
                 <span className={`w-3 h-3 rounded-sm ${KIND_TONE[kind]}`} /> {label}
@@ -307,22 +307,22 @@ export default function CalendarPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Coming up */}
-          <section className="panel bg-white border border-[#ebe8e4] rounded-card p-5">
+          <section className="panel bg-white border border-rule rounded-card p-5">
             <h2 className="font-serif text-xl mb-1">Coming up</h2>
-            <p className="text-xs text-[#6b635c] mb-4">
+            <p className="text-xs text-ink-soft mb-4">
               What is overdue, and what falls inside the next {windowDays} days.
             </p>
 
             {coming.length === 0 ? (
-              <p className="text-xs text-gray-400 italic">Nothing is due in the next {windowDays} days.</p>
+              <p className="text-xs text-ink-muted italic">Nothing is due in the next {windowDays} days.</p>
             ) : (
               <div className="space-y-3">
                 {coming.map(entry => (
-                  <div key={entry.id} className="border-b border-[#ebe8e4] pb-3 last:border-0 last:pb-0">
+                  <div key={entry.id} className="border-b border-rule pb-3 last:border-0 last:pb-0">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="text-sm font-medium truncate">{entry.title}</div>
-                        <div className="text-[11px] text-[#6b635c]">
+                        <div className="text-[11px] text-ink-soft">
                           {prettyDate(entry.date)} · {whenText(entry.days)} · {entry.detail}
                         </div>
                       </div>
@@ -337,7 +337,7 @@ export default function CalendarPage() {
                           <>
                             <Link
                               href={`/operations/maintenance/${encodeURIComponent(entry.open_job.id)}`}
-                              className="text-[11px] text-[#8b6f4e] underline"
+                              className="text-[11px] text-accent underline"
                             >
                               Job {entry.open_job.id} is already open for this
                             </Link>
@@ -367,12 +367,12 @@ export default function CalendarPage() {
                             </button>
                           </>
                         )}
-                        <Link href={entry.href} className="text-[11px] text-[#8b6f4e] underline ml-1">Open the asset</Link>
+                        <Link href={entry.href} className="text-[11px] text-accent underline ml-1">Open the asset</Link>
                       </div>
                     )}
                     {entry.action === 'open' && (
                       <div className="mt-2">
-                        <Link href={entry.href} className="text-[11px] text-[#8b6f4e] underline">
+                        <Link href={entry.href} className="text-[11px] text-accent underline">
                           {entry.kind === 'compliance' ? 'Open the compliance register' : 'Open the asset'}
                         </Link>
                       </div>
@@ -384,20 +384,20 @@ export default function CalendarPage() {
           </section>
 
           {/* The service schedules */}
-          <section className="panel bg-white border border-[#ebe8e4] rounded-card p-5">
+          <section className="panel bg-white border border-rule rounded-card p-5">
             <h2 className="font-serif text-xl mb-1">Service schedules</h2>
-            <p className="text-xs text-[#6b635c] mb-4">
+            <p className="text-xs text-ink-soft mb-4">
               The equipment that has a service cadence. Set one on an asset, and it comes round here.
             </p>
 
             {(data?.routines || []).length === 0 ? (
-              <p className="text-xs text-gray-400 italic">
+              <p className="text-xs text-ink-muted italic">
                 No equipment has a service schedule yet. Open an asset and set one.
               </p>
             ) : (
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="border-b border-[#ebe8e4] text-left">
+                  <tr className="border-b border-rule text-left">
                     <th className="py-2">Asset</th>
                     <th className="py-2">Service</th>
                     <th className="py-2">Every</th>
@@ -406,12 +406,12 @@ export default function CalendarPage() {
                 </thead>
                 <tbody>
                   {(data?.routines || []).map(routine => (
-                    <tr key={routine.asset_number} className="border-b border-[#ebe8e4] last:border-0">
+                    <tr key={routine.asset_number} className="border-b border-rule last:border-0">
                       <td className="py-2">
-                        <Link href={`/operations/assets/${routine.asset_number}`} className="text-[#8b6f4e] hover:underline">
+                        <Link href={`/operations/assets/${routine.asset_number}`} className="text-accent hover:underline">
                           {routine.name}
                         </Link>
-                        <div className="text-[10px] text-[#6b635c]">{routine.asset_number}</div>
+                        <div className="text-[10px] text-ink-soft">{routine.asset_number}</div>
                       </td>
                       <td className="py-2">{routine.task}</td>
                       <td className="py-2">{routine.cadence_label}</td>

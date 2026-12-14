@@ -43,7 +43,7 @@ import { createClient } from '../../../../lib/supabaseClient';
  */
 
 const inputClass =
-  'w-full px-3 py-2.5 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e] bg-white';
+  'w-full px-3 py-2.5 border border-rule rounded-control focus:outline-none focus:border-accent bg-surface';
 
 /**
  * A fetch that carries the signed-in member of staff.
@@ -402,7 +402,7 @@ export default function RecordFeedbackPage() {
                             className={`px-3 py-2 rounded-control border text-sm transition-colors ${
                               active
                                 ? 'border-accent bg-accent text-white'
-                                : 'border-[#ebe8e4] bg-white text-ink hover:border-[#8b6f4e]'
+                                : 'border-rule bg-white text-ink hover:border-accent'
                             }`}
                           >
                             {step.label}
@@ -430,7 +430,7 @@ export default function RecordFeedbackPage() {
                         className={`px-3 py-2 rounded-control border text-sm transition-colors ${
                           active
                             ? 'border-accent bg-accent text-white'
-                            : 'border-[#ebe8e4] bg-white text-ink hover:border-[#8b6f4e]'
+                            : 'border-rule bg-white text-ink hover:border-accent'
                         }`}
                       >
                         {step.label}
@@ -461,7 +461,7 @@ export default function RecordFeedbackPage() {
                       className={`px-3 py-1.5 rounded-pill border text-sm transition-colors ${
                         active
                           ? 'border-accent bg-accent text-white'
-                          : 'border-[#ebe8e4] bg-white text-ink hover:border-[#8b6f4e]'
+                          : 'border-rule bg-white text-ink hover:border-accent'
                       }`}
                     >
                       {tag}
@@ -509,7 +509,7 @@ export default function RecordFeedbackPage() {
                     value={form.response_date}
                     max={config.today}
                     onChange={(event) => set({ response_date: event.target.value })}
-                    className="px-2 py-1 border border-[#ebe8e4] rounded-control text-sm"
+                    className="px-2 py-1 border border-rule rounded-control text-sm"
                   />
                 </label>
               </div>

@@ -5,19 +5,19 @@ import FinanceDashboard from '../../components/FinanceDashboard';
 
 export default function CostsExpensesPage() {
   return (
-    <main className="min-h-screen bg-[#f6f4f2] text-[#1e1812]">
+    <main className="min-h-screen bg-page text-ink">
       <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
         <div className="flex items-center gap-3 mb-6">
           <Link href="/finance" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
             ← Back to Finance
           </Link>
-          <span className="text-[#8b6f4e] text-sm">Finance / Costs & Expenses</span>
+          <span className="text-ink-muted text-sm">Finance / Costs & Expenses</span>
         </div>
 
         <div className="page-head mb-12 flex justify-between items-center">
           <div>
             <h1 className="page-title font-serif text-4xl lg:text-5xl">Costs &amp; Expenses</h1>
-            <p className="page-purpose text-[#6b635c] text-base lg:text-lg mt-3">
+            <p className="page-purpose text-ink-soft text-base lg:text-lg mt-3">
               How the month is going against what it was forecast to be
             </p>
           </div>

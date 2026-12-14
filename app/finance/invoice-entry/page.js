@@ -49,7 +49,7 @@ const BLANK = {
 };
 
 const inputClass =
-  'w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]';
+  'w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent';
 
 export default function InvoiceEntryPage() {
   const [form, setForm] = useState(BLANK);
@@ -168,23 +168,23 @@ export default function InvoiceEntryPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#f6f4f2] text-[#1e1812]">
+    <main className="min-h-screen bg-page text-ink">
       <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
         <div className="flex items-center gap-3 mb-6">
           <Link href="/tools" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
             ← Tools
           </Link>
-          <span className="text-[#8b6f4e] text-sm">Tools / Invoice Entry</span>
+          <span className="text-ink-muted text-sm">Tools / Invoice Entry</span>
         </div>
 
         <div className="page-head mb-8">
           <h1 className="page-title font-serif text-4xl lg:text-5xl">Enter a Bill</h1>
-          <p className="page-purpose text-[#6b635c] text-base lg:text-lg mt-3">
+          <p className="page-purpose text-ink-soft text-base lg:text-lg mt-3">
             Every bill the restaurant is given — electricity, gas, rent, marketing,
             a supplier&apos;s invoice. It goes into the accountant&apos;s sheet, and the
             sheet is what the books follow.
           </p>
-          <p className="text-sm text-[#6b635c] mt-3">
+          <p className="text-sm text-ink-soft mt-3">
             Money paid out of the cash in the drawer is{' '}
             <Link href="/finance/invoice-entry/petty" className="underline">
               petty cash
@@ -194,15 +194,15 @@ export default function InvoiceEntryPage() {
         </div>
 
         {unreadable.length > 0 && (
-          <div className="panel bg-amber-50 border border-amber-200 rounded-card p-5 mb-8 max-w-2xl mx-auto">
-            <p className="font-medium text-amber-900 mb-1">
+          <div className="panel bg-warn-wash border border-warn/40 rounded-card p-5 mb-8 max-w-2xl mx-auto">
+            <p className="font-medium text-warn mb-1">
               {unreadable.length} row{unreadable.length === 1 ? '' : 's'} of the sheet could not be read
             </p>
-            <p className="text-sm text-amber-800 mb-3">
+            <p className="text-sm text-warn mb-3">
               A bill with no date does not reach the books, so it is named here rather than
               left quietly missing. Every bill needs the date on the invoice.
             </p>
-            <ul className="text-sm text-amber-800 space-y-1">
+            <ul className="text-sm text-warn space-y-1">
               {unreadable.map((row) => (
                 <li key={row.line}>
                   <span className="font-medium">Line {row.line}</span> — {row.reason}
@@ -212,7 +212,7 @@ export default function InvoiceEntryPage() {
           </div>
         )}
 
-        <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm max-w-2xl mx-auto">
+        <div className="panel bg-white border border-rule rounded-card shadow-sm max-w-2xl mx-auto">
           <div className="panel-body p-8">
             <form onSubmit={handleSubmit} className="space-y-6">
               {/* ---- kind of cost ------------------------------------------ */}
@@ -229,15 +229,15 @@ export default function InvoiceEntryPage() {
                       onClick={() => setType(option.value)}
                       className={`px-4 py-2 rounded-control text-sm border ${
                         form.type === option.value
-                          ? 'bg-[#1e1812] text-white border-[#1e1812]'
-                          : 'border-[#ebe8e4] text-[#6b635c]'
+                          ? 'bg-ink text-white border-ink'
+                          : 'border-rule text-ink-soft'
                       }`}
                     >
                       {option.label}
                     </button>
                   ))}
                 </div>
-                <p className="text-xs text-[#6b635c] mt-1.5">
+                <p className="text-xs text-ink-soft mt-1.5">
                   {isFixed
                     ? 'Fixed costs are the same every month — rent, broadband, pest control, marketing. Picking one ticks it off for the month.'
                     : 'Variable costs go with the cost of making a sale — electricity, gas, waste, maintenance.'}
@@ -279,7 +279,7 @@ export default function InvoiceEntryPage() {
                     </datalist>
                   </>
                 )}
-                <p className="text-xs text-[#6b635c] mt-1.5">
+                <p className="text-xs text-ink-soft mt-1.5">
                   {isFixed
                     ? 'The standing costs — the bills the restaurant expects to pay every month.'
                     : 'What the sheet already uses — pick one, or type your own.'}
@@ -321,7 +321,7 @@ export default function InvoiceEntryPage() {
                     required
                     className={inputClass}
                   />
-                  <p className="text-xs text-[#6b635c] mt-1.5">
+                  <p className="text-xs text-ink-soft mt-1.5">
                     The date on the invoice itself. It is needed: a bill with no date belongs to
                     no month, so it would not be counted against one.
                   </p>
@@ -339,7 +339,7 @@ export default function InvoiceEntryPage() {
                     placeholder="If there is one"
                     className={inputClass}
                   />
-                  <p className="text-xs text-[#6b635c] mt-1.5">
+                  <p className="text-xs text-ink-soft mt-1.5">
                     The invoice number is how a bill is found again — it is what stops the
                     same bill being entered twice.
                   </p>
@@ -354,7 +354,7 @@ export default function InvoiceEntryPage() {
                     onChange={(e) => set('paidOn', e.target.value)}
                     className={inputClass}
                   />
-                  <p className="text-xs text-[#6b635c] mt-1.5">
+                  <p className="text-xs text-ink-soft mt-1.5">
                     Leave it empty if it has not been paid. If it was paid before it was
                     entered, put the date the money went out here.
                   </p>
@@ -379,7 +379,7 @@ export default function InvoiceEntryPage() {
                       <option key={mode} value={mode} />
                     ))}
                   </datalist>
-                  <p className="text-xs text-[#6b635c] mt-1.5">
+                  <p className="text-xs text-ink-soft mt-1.5">
                     How it was paid — UPI, cash, a bank transfer. Pick one of the usual
                     ones or type your own.
                   </p>
@@ -395,7 +395,7 @@ export default function InvoiceEntryPage() {
                     placeholder="UTR / reference number"
                     className={inputClass}
                   />
-                  <p className="text-xs text-[#6b635c] mt-1.5">
+                  <p className="text-xs text-ink-soft mt-1.5">
                     The number the bank gave the payment. It is what tells this payment
                     apart from the other payments of the same amount.
                   </p>
@@ -413,15 +413,15 @@ export default function InvoiceEntryPage() {
                     setFile(e.target.files?.[0] || null);
                     setAttachment(null);
                   }}
-                  className="w-full text-sm text-[#6b635c] file:mr-3 file:px-4 file:py-2 file:rounded-control file:border file:border-[#ebe8e4] file:bg-white file:text-sm file:text-[#1e1812]"
+                  className="w-full text-sm text-ink-soft file:mr-3 file:px-4 file:py-2 file:rounded-control file:border file:border-rule file:bg-white file:text-sm file:text-ink"
                 />
-                <p className="text-xs text-[#6b635c] mt-1.5">
+                <p className="text-xs text-ink-soft mt-1.5">
                   {attachment
                     ? `Attached — ${attachment.name}`
                     : 'A PDF or a photograph of the invoice. It goes into the restaurant’s Drive folder, and the bill keeps the link to it.'}
                 </p>
                 {connectUrl && (
-                  <p className="text-xs text-[#8b6f4e] mt-2">
+                  <p className="text-xs text-ink-muted mt-2">
                     <a
                       href={`${connectUrl}?next=${encodeURIComponent('/finance/invoice-entry')}`}
                       className="underline"
@@ -457,15 +457,15 @@ export default function InvoiceEntryPage() {
               </div>
 
               {message && (
-                <p className={`text-sm ${saved ? 'text-[#3f6b4f]' : 'text-[#8b3a2e]'}`}>
+                <p className={`text-sm ${saved ? 'text-good' : 'text-bad'}`}>
                   {message}
                 </p>
               )}
 
               {saved?.bill && (
-                <div className="border border-[#ebe8e4] rounded-control p-4 text-sm">
+                <div className="border border-rule rounded-control p-4 text-sm">
                   <p className="font-medium mb-1">In the books</p>
-                  <p className="text-[#6b635c]">
+                  <p className="text-ink-soft">
                     {saved.bill.vendor_name} · {saved.bill.category} · ₹
                     {Number(saved.bill.amount).toLocaleString('en-IN')} ·{' '}
                     {saved.bill.invoice_date} · {saved.bill.payment_status}
