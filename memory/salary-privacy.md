@@ -82,18 +82,26 @@ database carrying one change to the other side of the same fact. It is let
 past by a flag (`app.salary_sync`) that the sync function alone sets, and
 that lasts only for the statement that set it.
 
-## The two steps that are left
+**All of that is gone now.** PR #172 was merged and deployed on 14 December
+2026, and the migration that follows the deploy
+(`20261214140000_drop_the_old_salary_columns.sql`) was applied straight
+after. **The employee's own record carries no salary at all**, and asking the
+API for one is refused:
 
-1. **The drop** — `supabase/migrations/20261214140000_drop_the_old_salary_columns.sql`.
-   It drops the columns, the two triggers, the sync function and the guard,
-   and it points the attainment snapshot function at `employee_salary` first
-   so the snapshot is unchanged by the drop. **It must not be applied before
-   the new app is the one being served** — the deployed app's payroll sheet,
-   documents page, master variable-pay policy and variable-pay sheet all read
-   those columns, and they would come up empty.
-2. **The last reader** — until the drop, the old columns are still readable
-   by anybody who may read an employee. No page asks for them any more, but
-   a direct call to the API still can. That is what the drop closes.
+```
+GET /rest/v1/employees?select=current_fixed_salary
+400  column employees.current_fixed_salary does not exist
+```
+
+The drop also pointed the attainment snapshot function at `employee_salary`
+before the columns went, so the snapshot is unchanged by it, and it took the
+two triggers, the sync function and the guard with it.
+
+**The order was the whole trick.** The deployed app's payroll sheet, documents
+page, master variable-pay policy and variable-pay sheet all read those
+columns; dropping them before the deploy would have emptied four live pages
+and shown ₹0 salaries. The owner chose to hold the drop until the branch was
+live, and it was applied the moment Vercel was serving the new code.
 
 ## The access matrix
 
@@ -118,8 +126,9 @@ that is.
   history answers with **their own rows and nobody else's**; signed in as a
   super admin, it answers with everybody's;
 - a hidden salary prints a dash and a zero salary prints a zero;
-- the two copies are in step in both directions, and the books are as they
-  were found at the end of the run.
+- a salary written to the salary table is kept there and put back, the
+  employee's own record carries no salary to read, a write to the old column
+  is refused, and the books are as they were found at the end of the run.
 
 ## Related
 

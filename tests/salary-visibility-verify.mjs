@@ -202,26 +202,23 @@ await check('the same person\'s salary is hidden from the page, not shown as zer
   return 'a hidden salary prints a dash, a zero salary prints a zero';
 });
 
-console.log('\n=== 4. The two copies are in step ===');
+console.log('\n=== 4. The salary is in one place, and nowhere else ===');
 
 const PROBE_ID = '20';
 const { data: before } = await service
   .from('employee_salary').select('current_fixed_salary, current_variable_salary')
   .eq('employee_id', PROBE_ID).maybeSingle();
-const { data: beforeRow } = await service
-  .from('employees').select('current_fixed_salary, current_variable_salary')
-  .eq('employee_id', PROBE_ID).maybeSingle();
 
-await check('a salary written to the table of its own reaches the employee\'s record', async () => {
+await check('a salary written to the table of its own is kept there', async () => {
   const probeFixed = Number(before?.current_fixed_salary || 0) + 101;
   const { error } = await service.from('employee_salary')
     .update({ current_fixed_salary: probeFixed })
     .eq('employee_id', PROBE_ID);
   assert.equal(error, null, `the write failed: ${error?.message}`);
-  const { data: row } = await service.from('employees')
+  const { data: row } = await service.from('employee_salary')
     .select('current_fixed_salary').eq('employee_id', PROBE_ID).maybeSingle();
   assert.equal(Number(row?.current_fixed_salary), probeFixed,
-    `the employee's record still says ${row?.current_fixed_salary}`);
+    `the salary table still says ${row?.current_fixed_salary}`);
   // Put it back, so the run leaves the books as it found them.
   await service.from('employee_salary')
     .update({ current_fixed_salary: Number(before?.current_fixed_salary || 0) })
@@ -229,64 +226,42 @@ await check('a salary written to the table of its own reaches the employee\'s re
   return 'and it is put back';
 });
 
-await check('a salary written to the employee\'s record reaches the table of its own', async () => {
-  // **Written the way the deployed app writes it** — as the signed-in owner,
-  // not with the service key. The guard on those columns asks for the
-  // `edit_salary` power, and the service key has never had it; that is the
-  // guard doing its job, not a fault in the sync.
-  assert.ok(boss, 'no super admin account to test with');
-  const { client } = await sessionFor(boss.email);
-  const { error } = await client.from('employees')
-    .update({ current_fixed_salary: Number(beforeRow?.current_fixed_salary || 0) + 101 })
-    .eq('employee_id', PROBE_ID);
-  assert.equal(error, null, `the write failed: ${error?.message}`);
-  const { data: row } = await service.from('employee_salary')
-    .select('current_fixed_salary').eq('employee_id', PROBE_ID).maybeSingle();
-  assert.equal(Number(row?.current_fixed_salary), Number(beforeRow?.current_fixed_salary || 0) + 101,
-    `the salary table still says ${row?.current_fixed_salary}`);
-  await client.from('employees')
-    .update({ current_fixed_salary: Number(beforeRow?.current_fixed_salary || 0) })
-    .eq('employee_id', PROBE_ID);
-  return 'and it is put back';
+await check('the employee\'s own record carries no salary at all', async () => {
+  // **The old columns are gone.** There is nothing on the record to ask for,
+  // and the API says so rather than answering with an empty figure.
+  const { data: oldCols } = await service.rpc('exec_sql_select', {
+    q: `select count(*)::int as n from information_schema.columns
+          where table_schema = 'public' and table_name = 'employees'
+            and column_name in ('current_fixed_salary','current_variable_salary')`,
+  });
+  assert.equal(oldCols?.rows?.[0]?.n || 0, 0,
+    'the old salary columns are still on the employees table');
+
+  const { data: row } = await service.from('employees')
+    .select('*').eq('employee_id', PROBE_ID).maybeSingle();
+  assert.equal(row?.current_fixed_salary, undefined,
+    'the record still carries a salary');
+  assert.equal(row?.current_variable_salary, undefined,
+    'the record still carries a variable salary');
+  return 'there is no salary on the record to read';
 });
 
-await check('the guard still refuses a write from the service key', async () => {
+await check('a write to the old column is refused', async () => {
   const { error } = await service.from('employees')
-    .update({ current_fixed_salary: Number(beforeRow?.current_fixed_salary || 0) + 7 })
+    .update({ current_fixed_salary: Number(before?.current_fixed_salary || 0) + 7 })
     .eq('employee_id', PROBE_ID);
-  assert.ok(error, 'the service key was allowed to change a salary — the guard has been weakened');
-  await service.from('employees')
-    .update({ current_fixed_salary: Number(beforeRow?.current_fixed_salary || 0) })
-    .eq('employee_id', PROBE_ID);
-  return 'only the owner or a payroll admin may change a salary';
+  assert.ok(error, 'the old column could still be written — it has not been closed');
+  return 'the column is not there to write to';
 });
 
-await check('both copies are where they were left', async () => {
+await check('the salary is where it was left', async () => {
   const { data: after } = await service.from('employee_salary')
     .select('current_fixed_salary, current_variable_salary').eq('employee_id', PROBE_ID).maybeSingle();
-  const { data: afterRow } = await service.from('employees')
-    .select('current_fixed_salary, current_variable_salary').eq('employee_id', PROBE_ID).maybeSingle();
   assert.equal(Number(after?.current_fixed_salary), Number(before?.current_fixed_salary || 0));
-  assert.equal(Number(afterRow?.current_fixed_salary), Number(beforeRow?.current_fixed_salary || 0));
+  assert.equal(Number(after?.current_variable_salary), Number(before?.current_variable_salary || 0));
   return 'the books are as they were found';
 });
 
 console.log(`\n=== RESULT: ${passed} passed ===`);
-
-// **The one thing still to do.** The old columns are still on the employees
-// table, and they still hold the figures, because the deployed app is still
-// reading them. They are dropped by the migration that follows the deploy.
-const { data: oldCols } = await service.rpc('exec_sql_select', {
-  q: `select count(*)::int as n from information_schema.columns
-        where table_schema = 'public' and table_name = 'employees'
-          and column_name in ('current_fixed_salary','current_variable_salary')`,
-});
-if ((oldCols?.rows?.[0]?.n || 0) > 0) {
-  console.log(
-    '  ! The old salary columns are still on the employees table. They are dropped by the\n' +
-    '    migration that follows the deploy — until then they are still readable by anybody\n' +
-    '    who may read an employee, although no page asks for them.'
-  );
-}
 
 process.exit(process.exitCode || 0);
