@@ -143,12 +143,14 @@ changes what the app exposes, which is the owner's call and not a styling
 question — and **both were opened on the owner's instruction the same day**.
 `middleware.js` now lists `/reset-password` and `/interview/` as public.
 
-**One thing to know about that gate.** The policy is called
-`candidates_anon_read_token` and its comment says anon "can read basic
-candidate info using the unique public_token", but the `using` clause is
-`(true)` — so an anonymous caller can read **every** candidate row through
-the REST API, and the interview page filters by token only on the client.
-That is a pre-existing looseness in the database, not a regression, and it
-was not changed. It is worth tightening by whoever owns the database.
+**One thing to know about that gate.** The policy was called
+`candidates_anon_read_token` and its comment said anon "can read basic
+candidate info using the unique public_token", but the `using` clause was
+`(true)` — so an anonymous caller could read **every** candidate row through
+the REST API, and the interview page filtered by token only on the client.
+That was a pre-existing looseness in the database, not a regression, and it
+was left alone on 12 Dec 2026. **It was closed on 14 Dec 2026**: the anon
+key may now read nothing in the recruitment module, and the sheet is served
+by the server — see [[recruitment-module]].
 
 Related: [[tech-stack-atelier]], [[project-atelier-hr]]

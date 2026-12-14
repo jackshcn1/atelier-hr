@@ -463,7 +463,7 @@ create policy "training_all" on training_records for all
 -- Departments and templates: everyone logged in can read, only admin edits
 create policy "departments_read" on departments for select using (true);
 create policy "departments_write" on departments for all using (is_admin());
-create policy "doc_templates_read" on doc_templates for select using (true);
+create policy "doc_templates_read" on doc_templates for select to authenticated using (true);
 create policy "doc_templates_write" on doc_templates for all using (is_admin());
 
 -- Payroll and exit records: admin only (sensitive company-wide data)
@@ -524,7 +524,7 @@ create policy "payroll_settings_read_all" on payroll_settings for select using (
 create policy "employee_sensitive_info_admin" on employee_sensitive_info for all using (is_admin());
 
 -- Company policies: everyone logged in can read (for onboarding docs), admin writes
-create policy "company_policies_read" on company_policies for select using (true);
+create policy "company_policies_read" on company_policies for select to authenticated using (true);
 create policy "company_policies_write" on company_policies for all using (is_admin());
 
 -- Deposit settings: admin only
@@ -640,10 +640,16 @@ create policy "interview_evaluations_write" on interview_evaluations for all to 
 create policy "offers_read" on offers for select to authenticated using (true);
 create policy "offers_write" on offers for all to authenticated using (is_admin());
 
-create policy "candidates_anon_read_token" on candidates for select to anon using (true);
-create policy "interview_evaluations_anon_insert" on interview_evaluations for insert to anon with check (
-  candidate_id is not null and interviewer_name is not null and interviewer_name != ''
-);
+-- The interview sheet is served by the server: /api/interview/<token> checks
+-- the token and hands over the one candidate it names, with the service key.
+-- The anon role has nothing here.
+--
+-- It used to have the lot. The policy was written `using (true)` while its
+-- own comment said the token decided the row, so anybody with the public
+-- anon key could read every candidate in the book - names, emails, phone
+-- numbers, the CV paths, the salary expectations, the rejection notes - and
+-- the token of every candidate, which is the secret the interview link is
+-- made of. Do not give anon a rule on this module.
 
 -- =====================================================================
 -- 19. Marketing Spend Tracking

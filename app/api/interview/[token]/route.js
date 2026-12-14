@@ -176,6 +176,30 @@ export async function POST(request, { params }) {
     ]);
     if (error) throw error;
 
+    // **The salary the interviewer disclosed goes onto the candidate's own
+    // record.** It never did: the old page wrote it from the browser, where
+    // there is no rule letting the anon key update a candidate, and the error
+    // was never checked — so the figures were silently dropped and the
+    // recruiter had to ask for them again.
+    //
+    // Only the fields that were filled in are written. A blank one is left
+    // as it is, because a blank means "not said", not "nothing".
+    const salaryUpdate = {};
+    if (expectedSalary !== null) salaryUpdate.expected_fixed_salary = expectedSalary;
+    if (currentSalary !== null) salaryUpdate.current_salary = currentSalary;
+    if (Object.keys(salaryUpdate).length) {
+      const { error: updateError } = await supabase
+        .from('candidates')
+        .update(salaryUpdate)
+        .eq('id', candidate.id);
+      // The evaluation is already written, so a failure here is not a failed
+      // submission — it is logged, and the figures are on the evaluation row
+      // either way.
+      if (updateError) {
+        console.error('the salary could not be written onto the candidate:', updateError.message);
+      }
+    }
+
     return Response.json({ success: true, data: { overall_score: overall } });
   } catch (error) {
     console.error('the interview evaluation could not be saved:', error.message);

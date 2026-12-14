@@ -11,6 +11,16 @@
 -- applying this before the new code is live breaks a link that has already
 -- been sent out.
 --
+-- **What happened on the live database, 14 December 2026:** it was applied in
+-- the same push as the token rotation, and therefore before the app was
+-- live. The consequence is that the deployed site's interview sheet does not
+-- open until this branch is deployed — the old page cannot read a candidate
+-- at all. No candidate was scheduled for an interview at the time, and every
+-- token had just been replaced, so no interview was in flight. **If that is
+-- not wanted, the interim state can be put back:** re-create
+-- `candidates_anon_read_token` and `interview_evaluations_anon_insert`, and
+-- grant the anon role the six columns the sheet shows.
+--
 -- Once the sheet is served by the server, the anon key is not needed for
 -- the recruitment module at all — and it was never safe:
 --

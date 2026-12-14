@@ -53,26 +53,41 @@ reason and the notes behind it, and the `public_token` of every candidate,
 which is the very secret the link is made of. `interview_evaluations_anon_insert`
 let anybody file an evaluation against anybody.
 
-**The two migrations that closed it, and the order they must be applied in:**
+**The three migrations that closed it, and what each one did:**
 
-1. `20261214090000_restrict_public_candidate_reads.sql` — applied 14 December
-   2026. The anon role may read only the six columns the sheet shows, so a
-   link already sent out keeps opening while the personal details are closed
-   to everybody who is not signed in. The two `using (true)` policies on
-   `company_policies` and `doc_templates` were given to `authenticated`, which
-   is what the pages reading them already are.
-2. `20261214100000_close_anon_recruitment_access.sql` — **not to be applied
-   until the app that serves `/api/interview` is live.** It drops the two anon
-   policies and the grants that came with them. An interview link opened by
-   the old page still needs the anon key.
+1. `20261214090000_restrict_public_candidate_reads.sql` — the anon role may
+   read only the six columns the sheet shows, and the two `using (true)`
+   policies on `company_policies` and `doc_templates` were given to
+   `authenticated`, which is what the pages reading them already are. The
+   personal details are closed from here on.
+2. `20261214095000_rotate_interview_tokens.sql` — **every token was
+   replaced.** They had all been readable, so every link that had been sent
+   out had to be treated as read by somebody, and there is no way to tell
+   which.
+3. `20261214100000_close_anon_recruitment_access.sql` — the two anon policies
+   and the grants that came with them are dropped, so the anon key may do
+   nothing in this module.
+
+**All three were applied to the live database on 14 December 2026** — the last
+one in the same push as the rotation, and therefore before the app was live.
+The consequence is that the deployed site's interview sheet does not open
+until the branch is deployed: the old page cannot read a candidate at all. No
+candidate was scheduled for an interview and every token had just been
+replaced, so no interview was in flight. The interim state can be put back if
+that is wanted — the recipe is in the migration's header.
 
 ## The sheet's salary fields
 
-The sheet asks the interviewer for the expected and the current salary, and
-both go onto the **evaluation row** — which is where the recruiter reads them
-from. The old page also tried to write them onto the candidate's own record;
-that write never worked, because no rule let the anon key update a candidate
-and the error was never checked, so it was quietly dropped.
+The sheet asks the interviewer for the expected and the current salary. Both
+go onto the **evaluation row** — which is where the recruiter reads them from
+— and both go onto the **candidate's own record** as well, written by the
+server.
+
+That second write never worked before: the old page wrote it from the
+browser, where no rule let the anon key update a candidate, and the error was
+never checked, so the figures were silently dropped and the recruiter had to
+ask again. A blank field is left alone — a blank means "not said", not
+"nothing".
 
 ## The rest of the module
 
