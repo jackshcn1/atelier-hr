@@ -1,7 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
-import { createClient } from '../../../lib/supabaseClient';
 
 const CRITERIA = [
   { key: 'knowledge', label: 'Technical Knowledge & Skills', desc: 'Practical capability and competence for the role' },
@@ -13,7 +12,6 @@ const CRITERIA = [
 
 export default function PublicInterviewEvaluationPage() {
   const { token } = useParams();
-  const supabase = createClient();
 
   const [candidate, setCandidate] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -35,22 +33,28 @@ export default function PublicInterviewEvaluationPage() {
   const [recommendation, setRecommendation] = useState('hire');
   const [notes, setNotes] = useState('');
 
+  // The sheet is read through the server, not through the database from the
+  // browser. The browser used to carry the public anon key and ask for the
+  // candidate itself, and the rule that let it read every candidate in the
+  // book — names, phone numbers, email addresses, the CVs and the notes —
+  // was one word long: `using (true)`. The server checks the token, and
+  // hands over the one candidate it names and the columns the sheet shows.
   useEffect(() => {
     async function loadCandidate() {
       if (!token) return;
       setLoading(true);
       setError('');
 
-      const { data, error: err } = await supabase
-        .from('candidates')
-        .select('id, serial, first_name, last_name, source, interview_date')
-        .eq('public_token', token)
-        .maybeSingle();
-
-      if (err || !data) {
+      try {
+        const response = await fetch(`/api/interview/${encodeURIComponent(token)}`);
+        const body = await response.json().catch(() => null);
+        if (!response.ok || !body?.success || !body?.data) {
+          setError(body?.error || 'Interview record not found or link has expired.');
+        } else {
+          setCandidate(body.data);
+        }
+      } catch {
         setError('Interview record not found or link has expired.');
-      } else {
-        setCandidate(data);
       }
       setLoading(false);
     }
@@ -77,32 +81,24 @@ export default function PublicInterviewEvaluationPage() {
     setError('');
 
     try {
-      const overall = Number(averageScore);
-
-      const { error: insertErr } = await supabase
-        .from('interview_evaluations')
-        .insert([{
-          candidate_id: candidate.id,
+      // **The candidate is not named here.** The server takes it from the
+      // token, the same way it read the sheet, so an evaluation can only be
+      // filed against the candidate the link is for.
+      const response = await fetch(`/api/interview/${encodeURIComponent(token)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           interviewer_name: interviewerName.trim(),
           ratings,
-          overall_score: overall,
           expected_salary: expectedSalary ? Number(expectedSalary) : null,
           current_salary: currentSalary ? Number(currentSalary) : null,
           recommendation,
-          notes: notes.trim() || null
-        }]);
-
-      if (insertErr) throw insertErr;
-
-      // Update candidate expected/current salary if provided
-      if (expectedSalary || currentSalary) {
-        await supabase
-          .from('candidates')
-          .update({
-            expected_fixed_salary: expectedSalary ? Number(expectedSalary) : undefined,
-            current_salary: currentSalary ? Number(currentSalary) : undefined
-          })
-          .eq('id', candidate.id);
+          notes: notes.trim() || null,
+        }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body?.success) {
+        throw new Error(body?.error || 'The evaluation could not be submitted. Please try again.');
       }
 
       setSubmitted(true);

@@ -38,12 +38,12 @@ export async function middleware(request) {
   // and without this they were sent back to the door they had just come
   // through.
   //
-  // /interview/<token> — the shareable interviewer rating link. The policies
-  // on candidates and interview_evaluations already give the anon key access
-  // (see 20261005100000_add_recruitment_module.sql), and the page reads and
-  // writes through it, so the page was written for somebody with no login.
-  // The token is a uuid, so the path never carries a dot and the matcher
-  // below does not let it through by accident.
+  // /interview/<token> — the shareable interviewer rating link. The page was
+  // written for somebody with no login, and it is still that: the browser
+  // asks /api/interview/<token> for the sheet, and the server checks the
+  // token and hands over the one candidate it names. The token is a uuid, so
+  // the path never carries a dot and the matcher below does not let it
+  // through by accident.
   const isPublicPage =
     request.nextUrl.pathname === '/privacy' ||
     request.nextUrl.pathname === '/terms' ||
@@ -53,7 +53,12 @@ export async function middleware(request) {
   // the login-code route sends it. Both have to be answered **before** anybody
   // has signed in — that is the whole point of them — so they are the API
   // routes the session gate lets through.
-  const isPublicApi = request.nextUrl.pathname.startsWith('/api/auth/');
+  //
+  // /api/interview/<token> is here for the same reason: the interviewer has
+  // no account, and the sheet they are asked to fill in is behind the link.
+  const isPublicApi =
+    request.nextUrl.pathname.startsWith('/api/auth/') ||
+    request.nextUrl.pathname.startsWith('/api/interview/');
 
   if (!user && !isLoginPage && !isPublicPage && !isPublicApi) {
     const url = request.nextUrl.clone();
