@@ -124,48 +124,48 @@ export default function VendorsPage() {
   );
 
   return (
-    <main className="min-h-screen bg-[#f6f4f2] text-[#1e1812]">
+    <main className="min-h-screen bg-page text-ink">
       <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
         <div className="flex items-center gap-3 mb-6">
           <Link href="/finance" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
             ← Back to Finance
           </Link>
-          <span className="text-[#8b6f4e] text-sm">Finance / Suppliers</span>
+          <span className="text-ink-muted text-sm">Finance / Suppliers</span>
         </div>
 
         <div className="page-head mb-10">
           <h1 className="page-title font-serif text-4xl lg:text-5xl">Suppliers</h1>
-          <p className="page-purpose text-[#6b635c] text-base lg:text-lg mt-3">
+          <p className="page-purpose text-ink-soft text-base lg:text-lg mt-3">
             Who the restaurant buys from, and what is still owed to each of them.
             The list fills itself from the bills — a new supplier appears the morning after its first bill.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
-            <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Suppliers</p>
-            <p className="text-[#1e1812] text-3xl font-medium">{totals.vendorCount}</p>
+          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+            <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Suppliers</p>
+            <p className="text-ink text-3xl font-medium">{totals.vendorCount}</p>
           </div>
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
-            <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Still owed</p>
-            <p className="text-[#1e1812] text-3xl font-medium">₹{Number(totals.unpaid || 0).toLocaleString('en-IN')}</p>
-            <p className="text-xs text-[#6b635c] mt-1">
+          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+            <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Still owed</p>
+            <p className="text-ink text-3xl font-medium">₹{Number(totals.unpaid || 0).toLocaleString('en-IN')}</p>
+            <p className="text-xs text-ink-soft mt-1">
               Across every unpaid bill, less the goods returned — the same figure as "Money owed to suppliers"
             </p>
           </div>
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
-            <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Bills owed</p>
-            <Link href="/finance/bills" className="text-[#1e1812] text-3xl font-medium hover:underline">See the list →</Link>
-            <p className="text-xs text-[#6b635c] mt-1">What the restaurant owes, bill by bill</p>
+          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+            <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Bills owed</p>
+            <Link href="/finance/bills" className="text-ink text-3xl font-medium hover:underline">See the list →</Link>
+            <p className="text-xs text-ink-soft mt-1">What the restaurant owes, bill by bill</p>
           </div>
         </div>
 
         {notOnList.length > 0 && (
-          <div className="panel bg-amber-50 border border-amber-200 rounded-card p-5 mb-10">
-            <p className="font-medium text-amber-900 mb-1">
+          <div className="panel bg-warn-wash border border-warn/40 rounded-card p-5 mb-10">
+            <p className="font-medium text-warn mb-1">
               {notOnList.length} supplier{notOnList.length === 1 ? '' : 's'} on the bills but not on the list
             </p>
-            <p className="text-sm text-amber-800 mb-3">
+            <p className="text-sm text-warn mb-3">
               These name a supplier on a bill but are missing from the list, so they cannot be picked when a bill is typed by hand.
             </p>
             <div className="flex flex-wrap gap-2">
@@ -185,8 +185,8 @@ export default function VendorsPage() {
           </div>
         )}
 
-        <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6 mb-10">
-          <h2 className="text-lg font-medium text-[#1e1812] mb-4">
+        <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 mb-10">
+          <h2 className="text-lg font-medium text-ink mb-4">
             {editing ? 'Edit supplier' : 'Add a supplier'}
           </h2>
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
@@ -199,7 +199,7 @@ export default function VendorsPage() {
                 onChange={handleChange}
                 required
                 placeholder="e.g. Ambrosia - The Classic Bakehouse"
-                className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                className="w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent"
               />
             </div>
             <div>
@@ -209,7 +209,7 @@ export default function VendorsPage() {
                 name="contact_person"
                 value={form.contact_person}
                 onChange={handleChange}
-                className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                className="w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent"
               />
             </div>
             <div>
@@ -219,7 +219,7 @@ export default function VendorsPage() {
                 name="phone"
                 value={form.phone}
                 onChange={handleChange}
-                className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                className="w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent"
               />
             </div>
             <div>
@@ -229,7 +229,7 @@ export default function VendorsPage() {
                 name="email"
                 value={form.email}
                 onChange={handleChange}
-                className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                className="w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent"
               />
             </div>
             <div>
@@ -240,7 +240,7 @@ export default function VendorsPage() {
                 value={form.description}
                 onChange={handleChange}
                 placeholder="e.g. Bakery goods"
-                className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                className="w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent"
               />
             </div>
             <div>
@@ -251,7 +251,7 @@ export default function VendorsPage() {
                 value={form.gst_number}
                 onChange={handleChange}
                 placeholder="e.g. 32AAECS1234A1Z5"
-                className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control focus:outline-none focus:border-[#8b6f4e]"
+                className="w-full px-3 py-2 border border-rule rounded-control focus:outline-none focus:border-accent"
               />
             </div>
             <div className="flex gap-2">
@@ -265,23 +265,23 @@ export default function VendorsPage() {
               )}
             </div>
           </form>
-          {message && <p className="mt-4 text-sm text-[#6b635c]">{message}</p>}
+          {message && <p className="mt-4 text-sm text-ink-soft">{message}</p>}
         </div>
 
-        <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm overflow-hidden">
-          <div className="flex items-center justify-between gap-4 p-5 border-b border-[#f0ede9]">
-            <h2 className="text-lg font-medium text-[#1e1812]">Supplier list</h2>
+        <div className="panel bg-white border border-rule rounded-card shadow-sm overflow-hidden">
+          <div className="flex items-center justify-between gap-4 p-5 border-b border-rule-soft">
+            <h2 className="text-lg font-medium text-ink">Supplier list</h2>
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Find a supplier"
-              className="px-3 py-2 border border-[#ebe8e4] rounded-control text-sm focus:outline-none focus:border-[#8b6f4e]"
+              className="px-3 py-2 border border-rule rounded-control text-sm focus:outline-none focus:border-accent"
             />
           </div>
 
           {shown.length === 0 ? (
-            <p className="p-8 text-center text-[#6b635c]">No suppliers yet.</p>
+            <p className="p-8 text-center text-ink-soft">No suppliers yet.</p>
           ) : (
             <table className="w-full text-sm">
               <thead>
@@ -298,46 +298,46 @@ export default function VendorsPage() {
               </thead>
               <tbody>
                 {shown.map((vendor) => (
-                  <tr key={vendor.id} className="border-t border-[#f0ede9]">
+                  <tr key={vendor.id} className="border-t border-rule-soft">
                     <td className="table-cell">
                       <Link
                         href={`/finance/vendors/${vendor.id}`}
-                        className="font-medium text-[#8b6f4e] hover:underline"
+                        className="font-medium text-accent hover:underline"
                       >
                         {vendor.name}
                       </Link>
                       {vendor.description && (
-                        <span className="block text-xs text-[#6b635c]">{vendor.description}</span>
+                        <span className="block text-xs text-ink-soft">{vendor.description}</span>
                       )}
                     </td>
-                    <td className="table-cell text-[#6b635c]">
+                    <td className="table-cell text-ink-soft">
                       {vendor.contact_person || '—'}
                       {vendor.phone && <span className="block text-xs">{vendor.phone}</span>}
                     </td>
                     <td className="table-cell text-right">{vendor.bills.billCount}</td>
-                    <td className={`table-cell text-right font-medium ${vendor.bills.net > 0 ? 'text-[#c44c4c]' : 'text-[#6b635c]'}`}>
+                    <td className={`table-cell text-right font-medium ${vendor.bills.net > 0 ? 'text-bad' : 'text-ink-soft'}`}>
                       {vendor.bills.net > 0 ? `₹${vendor.bills.net.toLocaleString('en-IN')}` : '—'}
                     </td>
-                    <td className="table-cell text-right text-[#6b635c]">
+                    <td className="table-cell text-right text-ink-soft">
                       {vendor.bills.paid > 0 ? `₹${vendor.bills.paid.toLocaleString('en-IN')}` : '—'}
                     </td>
-                    <td className="table-cell text-right text-[#6b635c]">
+                    <td className="table-cell text-right text-ink-soft">
                       {vendor.bills.returnsOpen > 0 ? `₹${vendor.bills.returnsOpen.toLocaleString('en-IN')}` : '—'}
                     </td>
-                    <td className="table-cell text-right text-[#6b635c]">
+                    <td className="table-cell text-right text-ink-soft">
                       {vendor.bills.lastBillDate || '—'}
                     </td>
                     <td className="table-cell text-right whitespace-nowrap">
                       <Link
                         href={`/finance/vendors/${vendor.id}`}
-                        className="text-[#8b6f4e] hover:underline text-xs mr-3"
+                        className="text-accent hover:underline text-xs mr-3"
                       >
                         Open
                       </Link>
-                      <button onClick={() => startEdit(vendor)} className="text-[#8b6f4e] hover:underline text-xs mr-3">
+                      <button onClick={() => startEdit(vendor)} className="text-accent hover:underline text-xs mr-3">
                         Edit
                       </button>
-                      <button onClick={() => handleDelete(vendor)} className="text-red-600 hover:underline text-xs">
+                      <button onClick={() => handleDelete(vendor)} className="text-bad hover:underline text-xs">
                         Remove
                       </button>
                     </td>

@@ -20,7 +20,7 @@ function LineItemsEditor({ lines, onChange }) {
 
   return (
     <div>
-      <div className="grid grid-cols-[30px_1fr_80px_90px_90px] gap-2 mb-1 text-xs text-[#6b635c] font-medium">
+      <div className="grid grid-cols-[30px_1fr_80px_90px_90px] gap-2 mb-1 text-xs text-ink-soft font-medium">
         <span />
         <span>Item</span>
         <span className="text-center">Unit</span>
@@ -29,13 +29,13 @@ function LineItemsEditor({ lines, onChange }) {
       </div>
       {lines.map((line, idx) => (
         <div key={idx} className="grid grid-cols-[30px_1fr_80px_90px_90px] gap-2 mb-2 items-center text-xs">
-          <button type="button" onClick={() => onChange(lines.filter((_, i) => i !== idx))} title="Delete item" className="text-gray-400 hover:text-red-600 flex justify-center">
+          <button type="button" onClick={() => onChange(lines.filter((_, i) => i !== idx))} title="Delete item" className="text-ink-muted hover:text-bad flex justify-center">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12"/><path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
           </button>
           <input className="field text-xs" placeholder="Item name" value={line.name} onChange={e => update(idx, 'name', e.target.value)} />
           <input className="field text-xs" placeholder="Units" type="number" value={line.units} onChange={e => update(idx, 'units', e.target.value)} />
           <input className="field text-xs" placeholder="Cost/unit" type="number" value={line.cost} onChange={e => update(idx, 'cost', e.target.value)} />
-          <div className="bg-[#f6f4f2] px-2 py-1.5 rounded text-center font-medium text-xs">
+          <div className="bg-page px-2 py-1.5 rounded text-center font-medium text-xs">
             {Number(line.units || 0) * Number(line.cost || 0)}
           </div>
         </div>
@@ -659,7 +659,7 @@ export default function MaintenanceJobDetailPage() {
 
 
   return (
-    <main className="min-h-screen bg-[#f6f4f2] text-[#1e1812]">
+    <main className="min-h-screen bg-page text-ink">
       <div className="max-w-4xl mx-auto px-6 py-16 lg:py-24">
         <div className="flex items-center gap-3 mb-6">
           <Link href="/operations/maintenance" className="btn-secondary text-xs px-3 py-1.5">← Maintenance</Link>
@@ -667,10 +667,10 @@ export default function MaintenanceJobDetailPage() {
 
         <div className="page-head mb-8 flex justify-between items-start">
           <div>
-            <h1 className="font-serif text-3xl text-[#1e1812]">Maintenance Job {job.id}</h1>
+            <h1 className="font-serif text-3xl text-ink">Maintenance Job {job.id}</h1>
             <div className="flex items-center gap-4 mt-2">
               <span className={`${statusColors[job.status] || 'pill-quiet'} text-xs px-2 py-0.5 rounded-full`}>{statusLabel(job.status)}</span>
-              <p className="text-xs text-[#6b635c]">Raised by: {job.requested_by} on {job.requested_at ? new Date(job.requested_at).toLocaleDateString() : ''}</p>
+              <p className="text-xs text-ink-soft">Raised by: {job.requested_by} on {job.requested_at ? new Date(job.requested_at).toLocaleDateString() : ''}</p>
             </div>
           </div>
           {isAdmin && job.status === 'pending_approval' && (
@@ -683,7 +683,7 @@ export default function MaintenanceJobDetailPage() {
 
         {/* Some of the job could not be loaded — said out loud, not faked as empty. */}
         {partial && (
-          <div className="bg-amber-50 border border-amber-200 text-amber-900 text-xs rounded p-3 mb-6">
+          <div className="bg-warn-wash border border-warn/40 text-warn text-xs rounded p-3 mb-6">
             Some of this job could not be loaded, so the maintenance POC, the estimates and the history are
             missing from the screen. Refresh the page to try again.
           </div>
@@ -692,11 +692,11 @@ export default function MaintenanceJobDetailPage() {
         {/* Rejection Reason Dialog */}
         {showRejectDialog && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-            <div className="bg-white rounded-card shadow-2xl max-w-md mx-4 p-6 border border-[#ebe8e4]">
+            <div className="bg-white rounded-card shadow-2xl max-w-md mx-4 p-6 border border-rule">
               <h3 className="font-serif text-xl mb-2">Reject Maintenance Request</h3>
-              <p className="text-xs text-[#6b635c] mb-4">Job {job.id} for asset {job.asset_serial} will move to <strong>Rejected</strong>. The asset status stays unchanged.</p>
+              <p className="text-xs text-ink-soft mb-4">Job {job.id} for asset {job.asset_serial} will move to <strong>Rejected</strong>. The asset status stays unchanged.</p>
               <label className="block">
-                <span className="text-xs font-medium text-[#6b635c] mb-1 block">Rejection Reason</span>
+                <span className="text-xs font-medium text-ink-soft mb-1 block">Rejection Reason</span>
                 <textarea
                   rows={4}
                   className="field text-sm w-full"
@@ -717,11 +717,11 @@ export default function MaintenanceJobDetailPage() {
         {/* The final form — closing a job, or putting the record right afterwards. */}
         {showCompletedPicker && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-            <div className="bg-white rounded-card shadow-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-6 border border-[#ebe8e4]">
+            <div className="bg-white rounded-card shadow-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-6 border border-rule">
               <h3 className="font-serif text-xl mb-2">
                 {completionMode === 'complete' ? 'Complete Maintenance Job' : 'The completion record'}
               </h3>
-              <p className="text-xs text-[#6b635c] mb-4">
+              <p className="text-xs text-ink-soft mb-4">
                 {completionMode === 'complete'
                   ? `Job ${job.id} for asset ${job.asset_serial}. Choose the status the asset should carry once the job is completed, say who did the work, and write down what it really cost.`
                   : `Job ${job.id} is closed. Put right who did the work and what it really came to — the change is recorded.`}
@@ -729,7 +729,7 @@ export default function MaintenanceJobDetailPage() {
 
               {completionMode === 'complete' && (
                 <label className="block">
-                  <span className="text-xs font-medium text-[#6b635c] mb-1 block">Asset Status After Completion</span>
+                  <span className="text-xs font-medium text-ink-soft mb-1 block">Asset Status After Completion</span>
                   <select
                     className="field text-sm w-full bg-white"
                     value={completedStatus}
@@ -743,8 +743,8 @@ export default function MaintenanceJobDetailPage() {
 
               {/* Who did the work */}
               <div className="mt-5">
-                <div className="text-xs font-medium text-[#6b635c] mb-1">Who did the work?</div>
-                <p className="text-[11px] text-[#6b635c] mb-2">
+                <div className="text-xs font-medium text-ink-soft mb-1">Who did the work?</div>
+                <p className="text-[11px] text-ink-soft mb-2">
                   Tick everyone who worked on it. The POCs on this job are ticked already — untick the ones who did not.
                 </p>
                 <input
@@ -753,13 +753,13 @@ export default function MaintenanceJobDetailPage() {
                   value={completionSearch}
                   onChange={e => { setCompletionSearch(e.target.value); loadPOCs(e.target.value, 'All'); }}
                 />
-                <div className="border border-[#ebe8e4] rounded max-h-40 overflow-y-auto">
+                <div className="border border-rule rounded max-h-40 overflow-y-auto">
                   {pocLoading ? (
-                    <div className="text-xs text-[#6b635c] p-3">Loading POCs...</div>
+                    <div className="text-xs text-ink-soft p-3">Loading POCs...</div>
                   ) : pocs.length === 0 ? (
-                    <div className="text-xs text-[#6b635c] p-3">No matching POCs.</div>
+                    <div className="text-xs text-ink-soft p-3">No matching POCs.</div>
                   ) : pocs.map(p => (
-                    <label key={p.id} className="flex items-center gap-3 px-3 py-2 border-b border-[#ebe8e4] last:border-0 cursor-pointer hover:bg-[#f6f4f2]">
+                    <label key={p.id} className="flex items-center gap-3 px-3 py-2 border-b border-rule last:border-0 cursor-pointer hover:bg-page">
                       <input
                         type="checkbox"
                         checked={completedPocs.includes(p.id)}
@@ -768,9 +768,9 @@ export default function MaintenanceJobDetailPage() {
                         )}
                       />
                       <span className="text-sm font-medium">{p.name}</span>
-                      <span className="text-xs text-[#6b635c]">{p.speciality}</span>
-                      <span className="text-xs text-[#6b635c]">{p.contact_primary || ''}</span>
-                      <StarRating rating={p.star_rating} className="text-amber-500 text-xs ml-auto" />
+                      <span className="text-xs text-ink-soft">{p.speciality}</span>
+                      <span className="text-xs text-ink-soft">{p.contact_primary || ''}</span>
+                      <StarRating rating={p.star_rating} className="text-warn text-xs ml-auto" />
                     </label>
                   ))}
                 </div>
@@ -778,14 +778,14 @@ export default function MaintenanceJobDetailPage() {
 
               {/* What the work actually cost */}
               <div className="mt-5">
-                <div className="text-xs font-medium text-[#6b635c] mb-1">What the work actually cost</div>
+                <div className="text-xs font-medium text-ink-soft mb-1">What the work actually cost</div>
                 {approvedQuote() ? (
-                  <p className="text-[11px] text-[#6b635c] mb-2">
+                  <p className="text-[11px] text-ink-soft mb-2">
                     The approved estimate was ₹{approvedQuote().cost}. The list below starts as that estimate —
                     change what was really spent.
                   </p>
                 ) : (
-                  <p className="text-[11px] text-[#6b635c] mb-2">
+                  <p className="text-[11px] text-ink-soft mb-2">
                     No approved estimate on this job — type what the work actually came to.
                   </p>
                 )}
@@ -793,14 +793,14 @@ export default function MaintenanceJobDetailPage() {
               </div>
 
               <label className="block mt-2">
-                <span className="text-xs font-medium text-[#6b635c] mb-1 block">Photograph of the finished work (optional)</span>
+                <span className="text-xs font-medium text-ink-soft mb-1 block">Photograph of the finished work (optional)</span>
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   onChange={e => setJobPhoto(e.target.files?.[0] || null)}
                   className="field text-sm w-full"
                 />
-                <span className="text-[11px] text-[#6b635c]">
+                <span className="text-[11px] text-ink-soft">
                   The picture is saved to the restaurant&rsquo;s Google Drive, in the
                   &ldquo;Atelier - Maintenance job photos&rdquo; folder.
                 </span>
@@ -817,14 +817,14 @@ export default function MaintenanceJobDetailPage() {
         )}
 
         {/* Audit + Stage */}
-        <div className="panel bg-white border border-[#ebe8e4] rounded-card p-4 mb-6">
+        <div className="panel bg-white border border-rule rounded-card p-4 mb-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-xs font-medium text-[#8b6f4e]">
+            <div className="text-xs font-medium text-ink-muted">
               <span>Maintenance Job Progress Stage</span>
             </div>
             {isAdmin && job?.status !== 'Rejected' && job?.status !== 'Completed' && (
               <label className="flex items-center gap-2">
-                <span className="text-xs font-medium text-[#6b635c]">Stage:</span>
+                <span className="text-xs font-medium text-ink-soft">Stage:</span>
                 <select className={`field text-sm w-48 ${statusColors[job.status] || ''}`} value={job.status} onChange={e => handleStageChange(e.target.value)}>
                   {['pending_approval','Approved','Assigned','Awaiting POC','In Repair','Awaiting Quote','Completed'].map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
                 </select>
@@ -842,7 +842,7 @@ export default function MaintenanceJobDetailPage() {
         {/* POC Picker */}
         {showPocPicker && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-            <div className="bg-white rounded-card shadow-2xl max-w-2xl mx-4 p-6 border border-[#ebe8e4] w-full max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-card shadow-2xl max-w-2xl mx-4 p-6 border border-rule w-full max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-serif text-xl">Assign Maintenance POC</h3>
                 <button onClick={() => setShowPocPicker(false)} className="btn-quiet text-xs px-2 py-1">Close</button>
@@ -850,28 +850,28 @@ export default function MaintenanceJobDetailPage() {
 
               {/* Filters */}
               <div className="flex items-center gap-2 mb-4 flex-wrap">
-                <span className="text-xs font-medium text-[#6b635c]">Speciality:</span>
+                <span className="text-xs font-medium text-ink-soft">Speciality:</span>
                 {['All', ...SPECIALITY_OPTIONS].map(s => (
-                  <button key={s} onClick={() => { setPocSpeciality(s); loadPOCs(pocSearch, s); }} className={`text-xs px-2 py-0.5 rounded-control ${pocSpeciality === s ? 'bg-[#1e1812] text-white' : 'bg-white border border-[#ebe8e4]'}`}>{s}</button>
+                  <button key={s} onClick={() => { setPocSpeciality(s); loadPOCs(pocSearch, s); }} className={`text-xs px-2 py-0.5 rounded-control ${pocSpeciality === s ? 'bg-ink text-white' : 'bg-white border border-rule'}`}>{s}</button>
                 ))}
                 <input className="field text-xs flex-1 min-w-[140px]" placeholder="Search name / contact" value={pocSearch} onChange={e => { setPocSearch(e.target.value); loadPOCs(e.target.value, pocSpeciality); }} />
               </div>
 
               {/* List */}
               <div className="space-y-2 max-h-[50vh] overflow-y-auto mb-4">
-                {pocLoading ? <div className="text-sm text-[#6b635c]">Loading POCs...</div> : (
-                  pocs.length === 0 ? <div className="text-sm text-[#6b635c]">No matching POCs.</div> : pocs.map(p => (
-                    <div key={p.id} className="flex items-center justify-between bg-[#f6f4f2] p-3 rounded">
+                {pocLoading ? <div className="text-sm text-ink-soft">Loading POCs...</div> : (
+                  pocs.length === 0 ? <div className="text-sm text-ink-soft">No matching POCs.</div> : pocs.map(p => (
+                    <div key={p.id} className="flex items-center justify-between bg-page p-3 rounded">
                       <div>
                         <div className="font-medium text-sm flex items-center gap-2">
                           {p.name}
                           {/* The rating, so ten electricians can be compared at a glance */}
                           <StarRating
                             rating={p.star_rating}
-                            className="text-amber-500 text-xs tracking-tight"
+                            className="text-warn text-xs tracking-tight"
                           />
                         </div>
-                        <div className="text-xs text-[#6b635c]">{p.speciality} · {p.contact_primary || ''}</div>
+                        <div className="text-xs text-ink-soft">{p.speciality} · {p.contact_primary || ''}</div>
                       </div>
                       <button onClick={() => handleAssignPoc(p)} className="btn-primary text-xs px-3 py-1">Select</button>
                     </div>
@@ -879,14 +879,14 @@ export default function MaintenanceJobDetailPage() {
                 )}
               </div>
 
-              <div className="flex gap-3 pt-3 border-t border-[#ebe8e4]">
+              <div className="flex gap-3 pt-3 border-t border-rule">
                 <button onClick={handleAddNewPoc} className="btn-secondary text-sm px-4 py-2">+ Add New POC</button>
                 <button onClick={() => setShowPocPicker(false)} className="btn-quiet text-sm px-4 py-2">Cancel</button>
               </div>
 
               {/* Add POC Form */}
               {showPocForm && (
-                <div className="mt-4 pt-4 border-t border-[#ebe8e4] bg-[#faf8f6] p-4 rounded">
+                <div className="mt-4 pt-4 border-t border-rule bg-page p-4 rounded">
                   <h4 className="font-serif text-lg mb-3">Add New Maintenance POC</h4>
                   <form onSubmit={handleSaveNewPoc} className="space-y-3 text-sm">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -901,10 +901,10 @@ export default function MaintenanceJobDetailPage() {
                     <textarea rows={2} className="field text-sm w-full" placeholder="Notes..." value={pocForm.notes} onChange={e => setPocForm({...pocForm, notes: e.target.value})} />
 
                     {duplicatePoc && (
-                      <div className="bg-amber-50 border border-amber-200 rounded p-3 text-xs">
-                        <div className="font-medium text-amber-800">Contact already exists:</div>
-                        <div className="text-amber-900">{duplicatePoc.name} — {duplicatePoc.speciality} — {duplicatePoc.contact_primary || ''}</div>
-                        <div className="text-amber-700 mt-1">Is this the POC you are looking for?</div>
+                      <div className="bg-warn-wash border border-warn/40 rounded p-3 text-xs">
+                        <div className="font-medium text-warn">Contact already exists:</div>
+                        <div className="text-warn">{duplicatePoc.name} — {duplicatePoc.speciality} — {duplicatePoc.contact_primary || ''}</div>
+                        <div className="text-warn mt-1">Is this the POC you are looking for?</div>
                         <div className="flex gap-2 mt-2">
                           <button type="button" onClick={() => { setShowPocPicker(false); handleAssignPoc(duplicatePoc); }} className="btn-primary text-xs px-2 py-1">Yes — use this POC</button>
                           <button type="button" onClick={() => setDuplicatePoc(null)} className="btn-secondary text-xs px-2 py-1">No — try different contact</button>
@@ -926,7 +926,7 @@ export default function MaintenanceJobDetailPage() {
         {/* All Sections Stacked */}
         <div className="space-y-6">
           {/* Overview */}
-          <section className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
+          <section className="panel bg-white border border-rule rounded-card shadow-sm p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-serif text-xl">Overview</h2>
               {allowEdit && (
@@ -938,25 +938,25 @@ export default function MaintenanceJobDetailPage() {
             </div>
             {isEditing ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                <label><span className="text-xs font-medium text-[#6b635c] mb-1 block">Service Type</span><select className="field text-sm bg-white" value={editForm.service_type} onChange={e=>setEditForm({...editForm,service_type:e.target.value})}><option>Routine Service</option><option>Faulty or defective repair</option></select></label>
-                <label><span className="text-xs font-medium text-[#6b635c] mb-1 block">Priority</span><select className="field text-sm bg-white" value={editForm.priority} onChange={e=>setEditForm({...editForm,priority:e.target.value})}><option>Low</option><option>Normal</option><option>Urgent</option></select></label>
-                <label className="md:col-span-2"><span className="text-xs font-medium text-[#6b635c] mb-1 block">Comments</span><textarea rows={3} className="field text-sm w-full" value={editForm.comments} onChange={e=>setEditForm({...editForm,comments:e.target.value})}/></label>
+                <label><span className="text-xs font-medium text-ink-soft mb-1 block">Service Type</span><select className="field text-sm bg-white" value={editForm.service_type} onChange={e=>setEditForm({...editForm,service_type:e.target.value})}><option>Routine Service</option><option>Faulty or defective repair</option></select></label>
+                <label><span className="text-xs font-medium text-ink-soft mb-1 block">Priority</span><select className="field text-sm bg-white" value={editForm.priority} onChange={e=>setEditForm({...editForm,priority:e.target.value})}><option>Low</option><option>Normal</option><option>Urgent</option></select></label>
+                <label className="md:col-span-2"><span className="text-xs font-medium text-ink-soft mb-1 block">Comments</span><textarea rows={3} className="field text-sm w-full" value={editForm.comments} onChange={e=>setEditForm({...editForm,comments:e.target.value})}/></label>
                 <div className="md:col-span-2 flex gap-3 pt-2"><button onClick={handleUpdateOverview} className="btn-primary text-xs px-3 py-1">Save</button><button onClick={()=>setIsEditing(false)} className="btn-secondary text-xs px-3 py-1">Cancel</button></div>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                <div><strong className="text-[#6b635c]">Asset:</strong> {job.asset_serial}</div>
-                <div><strong className="text-[#6b635c]">Service Type:</strong> {job.service_type}</div>
-                <div><strong className="text-[#6b635c]">Priority:</strong> <span className={`${priorityColors[job.priority] || 'pill-quiet'} text-sm`}>{job.priority}</span></div>
-                <div><strong className="text-[#6b635c]">Requested By:</strong> {job.requested_by}</div>
-                <div><strong className="text-[#6b635c]">Issues:</strong> {job.issues ? (typeof job.issues === 'object' && !Array.isArray(job.issues) ? Object.entries(job.issues).filter(([,_v])=>_v===true).map(([k])=>k).join(', ') || 'None' : (Array.isArray(job.issues) ? job.issues.join(', ') : String(job.issues))) : 'None'}</div>
-                <div><strong className="text-[#6b635c]">Comments:</strong> {job.comments}</div>
+                <div><strong className="text-ink-soft">Asset:</strong> {job.asset_serial}</div>
+                <div><strong className="text-ink-soft">Service Type:</strong> {job.service_type}</div>
+                <div><strong className="text-ink-soft">Priority:</strong> <span className={`${priorityColors[job.priority] || 'pill-quiet'} text-sm`}>{job.priority}</span></div>
+                <div><strong className="text-ink-soft">Requested By:</strong> {job.requested_by}</div>
+                <div><strong className="text-ink-soft">Issues:</strong> {job.issues ? (typeof job.issues === 'object' && !Array.isArray(job.issues) ? Object.entries(job.issues).filter(([,_v])=>_v===true).map(([k])=>k).join(', ') || 'None' : (Array.isArray(job.issues) ? job.issues.join(', ') : String(job.issues))) : 'None'}</div>
+                <div><strong className="text-ink-soft">Comments:</strong> {job.comments}</div>
               </div>
             )}
           </section>
 
           {/* Maintenance POC */}
-          <section className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
+          <section className="panel bg-white border border-rule rounded-card shadow-sm p-6">
             <div className="flex items-center justify-between mb-4 gap-3">
               <h2 className="font-serif text-xl">Maintenance POC</h2>
               {job.maintenance_pocs ? (
@@ -968,48 +968,48 @@ export default function MaintenanceJobDetailPage() {
             {job.maintenance_pocs ? (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm whitespace-nowrap">
                 <button onClick={() => handleDeletePoc(job.maintenance_pocs)} title="Remove from job" aria-label={`Remove ${job.maintenance_pocs.name}`}
-                  className="text-[#8b6f4e] hover:text-[#b23a3a] text-xs p-1 rounded-control hover:bg-[#fbeaea]">
+                  className="text-ink-muted hover:text-bad text-xs p-1 rounded-control hover:bg-bad-wash">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12"/><path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
                 </button>
                 <span className="font-medium">{job.maintenance_pocs.name}</span>
-                <span className="text-xs text-[#6b635c]"><strong>Speciality:</strong> {job.maintenance_pocs.speciality || '—'}</span>
-                <span className="text-xs text-[#6b635c]"><strong>Contact:</strong> {job.maintenance_pocs.contact_primary || '—'}</span>
-                <span className="text-xs text-[#6b635c]"><strong>Rating:</strong> <StarRating rating={job.maintenance_pocs.star_rating} /></span>
+                <span className="text-xs text-ink-soft"><strong>Speciality:</strong> {job.maintenance_pocs.speciality || '—'}</span>
+                <span className="text-xs text-ink-soft"><strong>Contact:</strong> {job.maintenance_pocs.contact_primary || '—'}</span>
+                <span className="text-xs text-ink-soft"><strong>Rating:</strong> <StarRating rating={job.maintenance_pocs.star_rating} /></span>
                 <select className="field text-[11px] py-1 px-2 bg-white w-40" value={job.maintenance_pocs.stage || 'New'} onChange={e => handlePocStageUpdate(job.maintenance_pocs.id, e.target.value)}>
                   {POC_STAGES.map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
             ) : (
-              <p className="text-sm text-[#6b635c]">Not yet assigned</p>
+              <p className="text-sm text-ink-soft">Not yet assigned</p>
             )}
           </section>
 
           {/* Quotes & Estimates */}
-          <section className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
+          <section className="panel bg-white border border-rule rounded-card shadow-sm p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-serif text-xl">Quotes & Estimates</h2>
               <button onClick={openNewEstimateModal} className="btn-primary text-xs px-3 py-1">New Estimate</button>
             </div>
             {job.job_quotes && job.job_quotes.length > 0 ? (
               job.job_quotes.map((q, i) => (
-                <div key={q.id || i} className="bg-[#f6f4f2] p-3 rounded mb-3 border border-[#ebe8e4]">
+                <div key={q.id || i} className="bg-page p-3 rounded mb-3 border border-rule">
                   <div className="font-medium text-sm flex items-center gap-2">Estimate #{i+1}{(q.is_approved || q.status === 'approved') && <span className="pill-good text-[10px]">Approved</span>}{q.status === 'rejected' && <span className="pill-bad text-[10px]">Rejected</span>}
                     {q.status !== 'approved' && (
-                      <button onClick={() => openEditEstimateModal(q)} className="text-[10px] text-[#8b6f4e] underline hover:text-[#1e1812]">Edit</button>
+                      <button onClick={() => openEditEstimateModal(q)} className="text-[10px] text-accent underline hover:text-ink">Edit</button>
                     )}
                   </div>
-                  <div className="text-xs text-[#6b635c] mt-1 flex gap-4">
+                  <div className="text-xs text-ink-soft mt-1 flex gap-4">
                     <span className="flex-1">POC: {q.poc_id ? (job.maintenance_pocs && job.maintenance_pocs.id === q.poc_id ? job.maintenance_pocs.name : 'Assigned') : '—'}</span>
                     <span>Date: {q.date ? new Date(q.date).toLocaleDateString() : '—'}</span>
                     <span>Status: {q.status}</span>
                   </div>
                   <div className="text-xs mt-2 space-y-0.5">
                     {(q.line_items ? (Array.isArray(q.line_items) ? q.line_items : JSON.parse(q.line_items||'[]')) : []).map((item, idx) => (
-                      <div key={idx} className="flex justify-between items-center py-1 border-b border-[#ebe8e4] last:border-0">
+                      <div key={idx} className="flex justify-between items-center py-1 border-b border-rule last:border-0">
                         <span className="font-medium">{item.name}</span>
                         <div className="flex gap-4">
-                          <span>{item.units} <span className="text-gray-400">unit</span></span>
-                          <span>{item.cost} <span className="text-gray-400">/unit</span></span>
+                          <span>{item.units} <span className="text-ink-muted">unit</span></span>
+                          <span>{item.cost} <span className="text-ink-muted">/unit</span></span>
                           <span className="font-semibold text-right w-16">{Number(item.units||0)*Number(item.cost||0)}</span>
                         </div>
                       </div>
@@ -1023,17 +1023,17 @@ export default function MaintenanceJobDetailPage() {
                 </div>
               ))
             ) : (
-              <p className="text-xs text-gray-400 italic">No estimates submitted yet.</p>
+              <p className="text-xs text-ink-muted italic">No estimates submitted yet.</p>
             )}
           </section>
 
           {/* Estimate Modal */}
           {showEstimateModal && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-              <div className="bg-white rounded-card shadow-2xl max-w-lg mx-4 p-6 border border-[#ebe8e4] w-full max-h-[90vh] overflow-y-auto">
+              <div className="bg-white rounded-card shadow-2xl max-w-lg mx-4 p-6 border border-rule w-full max-h-[90vh] overflow-y-auto">
                 <h3 className="font-serif text-xl mb-2">New Estimate</h3>
-                <label className="block mb-2 text-xs font-medium text-[#6b635c]">Date <input type="date" className="field text-sm w-full mt-0.5" value={estDate} onChange={e=>setEstDate(e.target.value)} /></label>
-                <label className="block mb-2 text-xs font-medium text-[#6b635c]">POC <select className="field text-sm w-full mt-0.5 bg-white" value={estPoc} onChange={e=>setEstPoc(e.target.value)}><option value="">Select assigned POC</option>{(job.maintenance_pocs ? [job.maintenance_pocs] : []).map(p=> <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+                <label className="block mb-2 text-xs font-medium text-ink-soft">Date <input type="date" className="field text-sm w-full mt-0.5" value={estDate} onChange={e=>setEstDate(e.target.value)} /></label>
+                <label className="block mb-2 text-xs font-medium text-ink-soft">POC <select className="field text-sm w-full mt-0.5 bg-white" value={estPoc} onChange={e=>setEstPoc(e.target.value)}><option value="">Select assigned POC</option>{(job.maintenance_pocs ? [job.maintenance_pocs] : []).map(p=> <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
                 <LineItemsEditor lines={estLines} onChange={setEstLines} />
                 <div className="flex gap-2">
                   <button onClick={saveEstimate} className="btn-primary text-sm px-4 py-2">Save Estimate</button>
@@ -1044,7 +1044,7 @@ export default function MaintenanceJobDetailPage() {
           )}
 
           {/* Completion Report */}
-          <section className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
+          <section className="panel bg-white border border-rule rounded-card shadow-sm p-6">
             <div className="flex items-center justify-between mb-4 gap-3">
               <h2 className="font-serif text-xl">Completion Report</h2>
               {job.status === 'Completed' && (
@@ -1053,43 +1053,43 @@ export default function MaintenanceJobDetailPage() {
             </div>
 
             {job.status !== 'Completed' ? (
-              <p className="text-xs text-[#6b635c]">Not completed yet — editable until status reaches Completed.</p>
+              <p className="text-xs text-ink-soft">Not completed yet — editable until status reaches Completed.</p>
             ) : (
               <div className="space-y-4">
                 {/* Who did the work */}
                 <div className="text-sm">
-                  <strong className="text-[#6b635c]">Completed by:</strong>{' '}
+                  <strong className="text-ink-soft">Completed by:</strong>{' '}
                   {(job.completed_pocs || []).length
                     ? job.completed_pocs.map(p => p.name).join(', ')
-                    : <span className="text-gray-400 italic">Not recorded</span>}
+                    : <span className="text-ink-muted italic">Not recorded</span>}
                 </div>
 
                 {/* What it really cost */}
                 <div>
                   <div className="text-sm mb-2">
-                    <strong className="text-[#6b635c]">Actual cost:</strong>{' '}
+                    <strong className="text-ink-soft">Actual cost:</strong>{' '}
                     {job.actual_cost != null
                       ? <span>₹{job.actual_cost}</span>
-                      : <span className="text-gray-400 italic">Not recorded</span>}
+                      : <span className="text-ink-muted italic">Not recorded</span>}
                     {approvedQuote() && (
-                      <span className="text-xs text-[#6b635c]"> · approved estimate ₹{approvedQuote().cost}</span>
+                      <span className="text-xs text-ink-soft"> · approved estimate ₹{approvedQuote().cost}</span>
                     )}
                   </div>
                   {actualItems.length > 0 ? (
                     <div className="text-xs">
                       {actualItems.map((item, i) => (
-                        <div key={i} className="flex justify-between items-center py-1 border-b border-[#ebe8e4] last:border-0">
+                        <div key={i} className="flex justify-between items-center py-1 border-b border-rule last:border-0">
                           <span className="font-medium">{item.name}</span>
                           <div className="flex gap-4">
-                            <span>{item.units} <span className="text-gray-400">unit</span></span>
-                            <span>{item.cost} <span className="text-gray-400">/unit</span></span>
+                            <span>{item.units} <span className="text-ink-muted">unit</span></span>
+                            <span>{item.cost} <span className="text-ink-muted">/unit</span></span>
                             <span className="font-semibold text-right w-16">{Number(item.units || 0) * Number(item.cost || 0)}</span>
                           </div>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-gray-400 italic">No actuals recorded.</p>
+                    <p className="text-xs text-ink-muted italic">No actuals recorded.</p>
                   )}
                 </div>
 
@@ -1097,19 +1097,19 @@ export default function MaintenanceJobDetailPage() {
                 {job.completion_image ? (
                   <div>
                     {photoBroken ? (
-                      <p className="text-xs text-[#6b635c]">
+                      <p className="text-xs text-ink-soft">
                         The photograph is on the books, but it could not be shown just now. Open it in Drive below.
                       </p>
                     ) : (
                       <img
                         src={`/api/maintenance/jobs/${job.id}/photo`}
                         alt="The finished work"
-                        className="rounded border border-[#ebe8e4] max-h-96 w-auto"
+                        className="rounded border border-rule max-h-96 w-auto"
                         onError={() => setPhotoBroken(true)}
                       />
                     )}
                     <div className="flex items-center gap-3 mt-3 flex-wrap">
-                      <a href={job.completion_image} target="_blank" rel="noreferrer" className="text-xs text-[#8b6f4e] underline">Open in Google Drive</a>
+                      <a href={job.completion_image} target="_blank" rel="noreferrer" className="text-xs text-accent underline">Open in Google Drive</a>
                       <label className="btn-secondary text-xs px-3 py-1 cursor-pointer">
                         {photoBusy ? 'Saving...' : 'Replace the photograph'}
                         <input
@@ -1137,7 +1137,7 @@ export default function MaintenanceJobDetailPage() {
           </section>
 
           {/* Audit Log */}
-          <section className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
+          <section className="panel bg-white border border-rule rounded-card shadow-sm p-6">
             <h2 className="font-serif text-xl mb-4">Audit Log</h2>
             {job.status === 'Approved' && (
               <div className="pill-good text-xs px-2 py-1 mb-3 inline-block">
@@ -1151,13 +1151,13 @@ export default function MaintenanceJobDetailPage() {
             <div className="space-y-2 text-xs">
               {auditEntries.length > 0 ? (
                 auditEntries.map((entry, idx) => (
-                  <div key={idx} className="flex gap-2 border-b border-dashed border-[#ebe8e4] py-1">
-                    <span className="text-[#8b6f4e] whitespace-nowrap">{entry.timestamp ? new Date(entry.timestamp).toLocaleString() : ''}</span>
-                    <span className="text-[#1e1812]">{entry.user_name || 'System'} — {entry.details || entry.action}</span>
+                  <div key={idx} className="flex gap-2 border-b border-dashed border-rule py-1">
+                    <span className="text-ink-muted whitespace-nowrap">{entry.timestamp ? new Date(entry.timestamp).toLocaleString() : ''}</span>
+                    <span className="text-ink">{entry.user_name || 'System'} — {entry.details || entry.action}</span>
                   </div>
                 ))
               ) : (
-                <p className="text-xs text-gray-400 italic">No audit records found.</p>
+                <p className="text-xs text-ink-muted italic">No audit records found.</p>
               )}
             </div>
           </section>

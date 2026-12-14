@@ -175,7 +175,7 @@ function SalaryProcessingContent() {
     // Update local state
     setLineItems(prev => prev.map(i => i.id === item.id ? { ...i, ...updates } : i));
     setProcessingId(null);
-    setMessage(`✓ Payment recorded for ${employeesMap[item.employee_id]?.name || item.employee_id} (${item.payslip_number})`);
+    setMessage(`Payment recorded for ${employeesMap[item.employee_id]?.name || item.employee_id} (${item.payslip_number})`);
     setTimeout(() => setMessage(''), 4000);
 
     // Auto-collapse after successful processing
@@ -254,36 +254,39 @@ function SalaryProcessingContent() {
     <div>
       {/* Top Header */}
       <div className="page-head">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="page-title">Salary Processing (Bank Payouts)</h1>
-          <p className="page-purpose">Review employee bank details, copy pre-generated payslip numbers for bank narration, and record payment transaction references.</p>
+          <p className="page-purpose">Review employee bank details, copy pre-generated payslip numbers for bank narration, and record payment transaction references</p>
         </div>
-        <a href="/payroll" className="btn-secondary" style={{ textDecoration: 'none' }}>
+        <a href="/payroll" className="btn-secondary shrink-0">
           ← Back to Payroll Calculation
         </a>
       </div>
 
       {/* Notifications */}
       {message && (
-        <div style={{ background: '#ecfdf5', border: '1px solid #10b981', color: '#065f46', padding: '10px 16px', borderRadius: 6, marginBottom: 16, fontWeight: 500 }}>
+        <div className="panel rounded-card border-good bg-good-wash px-4 py-3 mb-4 text-sm text-good">
           {message}
         </div>
       )}
       {error && (
-        <div style={{ background: '#fee2e2', border: '1px solid #f87171', color: '#991b1b', padding: '10px 16px', borderRadius: 6, marginBottom: 16, fontWeight: 500 }}>
+        <div className="panel rounded-card border-bad bg-bad-wash px-4 py-3 mb-4 text-sm text-bad">
           {error}
         </div>
       )}
 
       {/* Run Selection & Overview Bar */}
-      <div style={{ background: 'white', padding: 18, borderRadius: 8, boxShadow: '0 1px 3px rgba(0,0,0,0.08)', marginBottom: 20 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <label style={{ fontSize: 14, fontWeight: 'bold', color: '#1f2937' }}>Select Payroll Run:</label>
+      <div className="panel panel-body mb-6">
+        <div className="flex justify-between items-center flex-wrap gap-4">
+          <div className="flex items-center gap-3">
+            <label htmlFor="processing-run" className="text-sm font-medium text-ink">
+              Select Payroll Run:
+            </label>
             <select
+              id="processing-run"
               value={selectedRunId}
               onChange={e => setSelectedRunId(e.target.value)}
-              style={{ padding: '8px 12px', borderRadius: 6, border: '1px solid #ccc', fontSize: 14, fontWeight: 500 }}
+              className="field w-auto max-w-md"
             >
               {runs.map(r => (
                 <option key={r.id} value={r.id.toString()}>
@@ -294,67 +297,53 @@ function SalaryProcessingContent() {
           </div>
 
           {currentRun && (
-            <div style={{ fontSize: 13, color: '#6b7280' }}>
-              Period: <strong>{currentRun.period_start && currentRun.period_end ? `${currentRun.period_start} to ${currentRun.period_end}` : currentRun.period}</strong>
+            <div className="text-xs text-ink-muted">
+              Period: <span className="text-ink font-medium">{currentRun.period_start && currentRun.period_end ? `${currentRun.period_start} to ${currentRun.period_end}` : currentRun.period}</span>
             </div>
           )}
         </div>
 
         {/* Progress KPI Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginTop: 16 }}>
-          <div style={{ background: '#f8fafc', padding: 12, borderRadius: 6, border: '1px solid #e2e8f0' }}>
-            <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>TOTAL PAYOUT</div>
-            <div style={{ fontSize: 20, fontWeight: 'bold', color: '#0f172a', marginTop: 2 }}>
-              ₹{totalAmount.toLocaleString('en-IN')}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6">
+          <div className="rounded-card border border-rule bg-page px-4 py-3">
+            <div className="figure-tile">
+              <div className="figure">₹{totalAmount.toLocaleString('en-IN')}</div>
+              <div className="figure-label">Total payout · {totalCount} Employees</div>
             </div>
-            <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>{totalCount} Employees</div>
           </div>
 
-          <div style={{ background: '#ecfdf5', padding: 12, borderRadius: 6, border: '1px solid #a7f3d0' }}>
-            <div style={{ fontSize: 12, color: '#047857', fontWeight: 600 }}>PROCESSED (PAID)</div>
-            <div style={{ fontSize: 20, fontWeight: 'bold', color: '#065f46', marginTop: 2 }}>
-              ₹{processedAmount.toLocaleString('en-IN')}
-            </div>
-            <div style={{ fontSize: 11, color: '#047857', marginTop: 2 }}>{processedCount} of {totalCount} completed</div>
+          <div className="rounded-card border border-rule bg-good-wash px-4 py-3">
+            <div className="text-2xs font-medium uppercase tracking-wide text-good">Processed (Paid)</div>
+            <div className="text-xl font-medium text-good mt-1 tnum">₹{processedAmount.toLocaleString('en-IN')}</div>
+            <div className="text-2xs text-good mt-1">{processedCount} of {totalCount} completed</div>
           </div>
 
-          <div style={{ background: '#fffbeb', padding: 12, borderRadius: 6, border: '1px solid #fde68a' }}>
-            <div style={{ fontSize: 12, color: '#b45309', fontWeight: 600 }}>PENDING PROCESSING</div>
-            <div style={{ fontSize: 20, fontWeight: 'bold', color: '#92400e', marginTop: 2 }}>
-              ₹{pendingAmount.toLocaleString('en-IN')}
-            </div>
-            <div style={{ fontSize: 11, color: '#b45309', marginTop: 2 }}>{pendingCount} remaining</div>
+          <div className="rounded-card border border-rule bg-warn-wash px-4 py-3">
+            <div className="text-2xs font-medium uppercase tracking-wide text-warn">Pending processing</div>
+            <div className="text-xl font-medium text-warn mt-1 tnum">₹{pendingAmount.toLocaleString('en-IN')}</div>
+            <div className="text-2xs text-warn mt-1">{pendingCount} remaining</div>
           </div>
         </div>
       </div>
 
       {/* Filter and Search Toolbar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
-        <div style={{ display: 'flex', gap: 8 }}>
+      <div className="flex justify-between items-center mb-4 flex-wrap gap-3">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setFilter('all')}
-            style={{
-              padding: '6px 14px', borderRadius: 20, border: '1px solid #d1d5db', cursor: 'pointer', fontSize: 13, fontWeight: 500,
-              background: filter === 'all' ? '#1f2937' : 'white', color: filter === 'all' ? 'white' : '#374151'
-            }}
+            className={`btn ${filter === 'all' ? 'btn-primary' : 'btn-secondary'}`}
           >
             All ({totalCount})
           </button>
           <button
             onClick={() => setFilter('pending')}
-            style={{
-              padding: '6px 14px', borderRadius: 20, border: '1px solid #fde68a', cursor: 'pointer', fontSize: 13, fontWeight: 500,
-              background: filter === 'pending' ? '#f59e0b' : '#fffbeb', color: filter === 'pending' ? 'white' : '#92400e'
-            }}
+            className={`btn ${filter === 'pending' ? 'btn-primary' : 'btn-secondary'}`}
           >
             Pending ({pendingCount})
           </button>
           <button
             onClick={() => setFilter('processed')}
-            style={{
-              padding: '6px 14px', borderRadius: 20, border: '1px solid #a7f3d0', cursor: 'pointer', fontSize: 13, fontWeight: 500,
-              background: filter === 'processed' ? '#059669' : '#ecfdf5', color: filter === 'processed' ? 'white' : '#065f46'
-            }}
+            className={`btn ${filter === 'processed' ? 'btn-primary' : 'btn-secondary'}`}
           >
             Processed ({processedCount})
           </button>
@@ -362,24 +351,24 @@ function SalaryProcessingContent() {
 
         <input
           type="text"
-          placeholder="🔍 Search name, ID, payslip #, bank ref..."
+          placeholder="Search name, ID, payslip #, bank ref..."
           value={searchQuery}
           onChange={e => setSearchQuery(e.target.value)}
-          style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid #d1d5db', width: 260, fontSize: 13 }}
+          className="field w-80 max-w-full"
         />
       </div>
 
       {/* Employee Accordion List */}
       {loading ? (
-        <div style={{ background: 'white', padding: 40, textAlign: 'center', borderRadius: 8, color: '#6b7280' }}>
+        <div className="panel rounded-card p-12 text-center text-sm text-ink-muted">
           Loading salary processing data...
         </div>
       ) : filteredItems.length === 0 ? (
-        <div style={{ background: 'white', padding: 40, textAlign: 'center', borderRadius: 8, color: '#6b7280' }}>
+        <div className="note text-center">
           No employees found matching the filter or search query.
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="flex flex-col gap-3">
           {filteredItems.map(item => {
             const emp = employeesMap[item.employee_id] || {};
             const sensitive = sensitiveInfoMap[item.employee_id] || {};
@@ -391,89 +380,65 @@ function SalaryProcessingContent() {
             return (
               <div
                 key={item.id}
-                style={{
-                  background: isProcessed ? '#f0fdf4' : 'white',
-                  border: isProcessed ? '1px solid #86efac' : '1px solid #e5e7eb',
-                  borderRadius: 8,
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
-                  overflow: 'hidden',
-                  transition: 'all 0.15s ease'
-                }}
+                className={`panel rounded-card overflow-hidden ${isProcessed ? 'bg-good-wash' : 'bg-surface'}`}
               >
                 {/* Accordion Row Header */}
                 <div
                   onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                  style={{
-                    padding: '14px 18px',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    cursor: 'pointer',
-                    userSelect: 'none',
-                    background: isProcessed ? '#f0fdf4' : isExpanded ? '#f9fafb' : 'white'
-                  }}
+                  className={`px-5 py-4 flex justify-between items-center cursor-pointer select-none transition-colors ${
+                    isProcessed ? 'bg-good-wash' : isExpanded ? 'bg-page' : 'bg-surface'
+                  }`}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 1, minWidth: 0 }}>
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
                     {/* Status Pill */}
-                    <span
-                      style={{
-                        padding: '4px 10px', borderRadius: 14, fontSize: 11, fontWeight: 'bold',
-                        background: isProcessed ? '#dcfce7' : '#fef3c7',
-                        color: isProcessed ? '#15803d' : '#b45309',
-                        display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap'
-                      }}
-                    >
-                      {isProcessed ? '✓ PROCESSED' : '⏳ PENDING'}
+                    <span className={`pill ${isProcessed ? 'pill-good' : 'pill-warn'}`}>
+                      {isProcessed ? 'Processed' : 'Pending'}
                     </span>
 
                     {/* Employee Info */}
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 'bold', fontSize: 15, color: '#111827' }}>
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-ink">
                         {emp.name || item.employee_id}
-                        <span style={{ fontWeight: 'normal', fontSize: 12, color: '#6b7280', marginLeft: 8 }}>
+                        <span className="font-normal text-xs text-ink-muted ml-2">
                           (ID: {item.employee_id}) • {emp.department || '—'} • {emp.designation || '—'}
                         </span>
                       </div>
                       {isProcessed && item.bank_reference_number && (
-                        <div style={{ fontSize: 11, color: '#15803d', marginTop: 2 }}>
-                          Paid on {item.salary_paid_date || '—'} • Bank Ref: <strong>{item.bank_reference_number}</strong>
+                        <div className="text-2xs text-good mt-1">
+                          Paid on {item.salary_paid_date || '—'} • Bank Ref: <span className="font-medium">{item.bank_reference_number}</span>
                         </div>
                       )}
                     </div>
                   </div>
 
                   {/* Right side of row header: Payslip ID, Amount, Chevron */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginLeft: 12 }}>
+                  <div className="flex items-center gap-4 ml-3">
                     {/* Payslip & Bank Narration badge */}
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
-                      <div
+                    <div className="flex flex-col items-end gap-0.5">
+                      <button
                         onClick={e => {
                           e.stopPropagation();
                           const narration = getBankNarration(item.payslip_number, emp.name);
                           copyToClipboard(narration, `header-ps-${item.id}`);
                         }}
                         title="Click to copy Bank Narration (e.g. ATLEMP00023Manai)"
-                        style={{
-                          background: '#e0f2fe', color: '#0369a1', padding: '3px 8px', borderRadius: 4,
-                          fontSize: 12, fontWeight: 'bold', display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer',
-                          fontFamily: 'monospace'
-                        }}
+                        className="rounded-control border border-rule bg-page px-2 py-1 text-xs text-ink tnum hover:bg-page"
                       >
-                        📄 {getBankNarration(item.payslip_number, emp.name)}
-                        <span style={{ fontSize: 10 }}>{copiedField === `header-ps-${item.id}` ? '✓ Copied' : '📋'}</span>
-                      </div>
-                      <span style={{ fontSize: 10, color: '#64748b' }}>Payslip: {item.payslip_number}</span>
+                        {getBankNarration(item.payslip_number, emp.name)}
+                        <span className="text-2xs text-ink-muted ml-2">{copiedField === `header-ps-${item.id}` ? 'Copied' : 'Copy'}</span>
+                      </button>
+                      <span className="text-2xs text-ink-muted">Payslip: {item.payslip_number}</span>
                     </div>
 
                     {/* Amount Due */}
-                    <div style={{ textAlign: 'right', minWidth: 90 }}>
-                      <div style={{ fontSize: 16, fontWeight: 'bold', color: '#059669' }}>
+                    <div className="text-right min-w-[6rem]">
+                      <div className="text-base font-medium text-good tnum">
                         ₹{dueAmount.toLocaleString('en-IN')}
                       </div>
                     </div>
 
                     {/* Chevron Icon */}
-                    <span style={{ fontSize: 14, color: '#9ca3af', transform: isExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>
+                    <span className={`text-xs text-ink-muted transition-transform ${isExpanded ? 'rotate-180' : ''}`}>
                       ▼
                     </span>
                   </div>
@@ -481,76 +446,76 @@ function SalaryProcessingContent() {
 
                 {/* Expanded Accordion Body */}
                 {isExpanded && (
-                  <div style={{ padding: '0 18px 18px 18px', borderTop: '1px solid #f3f4f6' }}>
+                  <div className="px-5 pb-5 pt-4 border-t border-rule-soft">
 
                     {/* Section 1: Bank Account Details (Highlighted for Transfer) */}
-                    <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 6, padding: 14, marginTop: 14 }}>
-                      <div style={{ fontSize: 13, fontWeight: 'bold', color: '#0f172a', marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span>🏦 Bank Transfer Details</span>
-                        <span style={{ fontSize: 11, fontWeight: 'normal', color: '#64748b' }}>Use these details in your banking portal</span>
+                    <div className="rounded-card border border-rule bg-page px-4 py-3 mt-3">
+                      <div className="text-sm font-medium text-ink mb-3 flex justify-between items-center gap-3 flex-wrap">
+                        <span>Bank Transfer Details</span>
+                        <span className="text-2xs font-normal text-ink-muted">Use these details in your banking portal</span>
                       </div>
 
                       {sensitive.bank_account_number ? (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                           <div>
-                            <span style={{ fontSize: 11, color: '#64748b', display: 'block' }}>Account Holder</span>
-                            <strong style={{ fontSize: 13, color: '#1e293b' }}>
+                            <span className="text-2xs text-ink-muted block">Account Holder</span>
+                            <span className="text-sm font-medium text-ink">
                               {sensitive.bank_account_holder_name || emp.name || '—'}
-                            </strong>
+                            </span>
                           </div>
 
                           <div>
-                            <span style={{ fontSize: 11, color: '#64748b', display: 'block' }}>Bank Name</span>
-                            <strong style={{ fontSize: 13, color: '#1e293b' }}>
+                            <span className="text-2xs text-ink-muted block">Bank Name</span>
+                            <span className="text-sm font-medium text-ink">
                               {sensitive.bank_name || '—'}
-                            </strong>
+                            </span>
                           </div>
 
                           <div>
-                            <span style={{ fontSize: 11, color: '#64748b', display: 'block' }}>Account Number</span>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <strong style={{ fontSize: 14, color: '#1e293b', letterSpacing: 0.5 }}>
+                            <span className="text-2xs text-ink-muted block">Account Number</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-medium text-ink tnum">
                                 {sensitive.bank_account_number}
-                              </strong>
+                              </span>
                               <button
                                 type="button"
                                 onClick={() => copyToClipboard(sensitive.bank_account_number, `acc-${item.id}`)}
-                                style={{ background: '#e2e8f0', border: 'none', borderRadius: 4, padding: '2px 6px', fontSize: 11, cursor: 'pointer' }}
+                                className="btn-secondary px-2 py-0.5 text-2xs"
                               >
-                                {copiedField === `acc-${item.id}` ? '✓ Copied' : 'Copy'}
+                                {copiedField === `acc-${item.id}` ? 'Copied' : 'Copy'}
                               </button>
                             </div>
                           </div>
 
                           <div>
-                            <span style={{ fontSize: 11, color: '#64748b', display: 'block' }}>IFSC Code</span>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <strong style={{ fontSize: 14, color: '#1e293b' }}>
+                            <span className="text-2xs text-ink-muted block">IFSC Code</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-medium text-ink tnum">
                                 {sensitive.bank_ifsc_code}
-                              </strong>
+                              </span>
                               <button
                                 type="button"
                                 onClick={() => copyToClipboard(sensitive.bank_ifsc_code, `ifsc-${item.id}`)}
-                                style={{ background: '#e2e8f0', border: 'none', borderRadius: 4, padding: '2px 6px', fontSize: 11, cursor: 'pointer' }}
+                                className="btn-secondary px-2 py-0.5 text-2xs"
                               >
-                                {copiedField === `ifsc-${item.id}` ? '✓ Copied' : 'Copy'}
+                                {copiedField === `ifsc-${item.id}` ? 'Copied' : 'Copy'}
                               </button>
                             </div>
                           </div>
                         </div>
                       ) : (
-                        <div style={{ fontSize: 12, color: '#dc2626', background: '#fef2f2', padding: 8, borderRadius: 4 }}>
-                          ⚠️ Bank details not added in employee profile. Please check sensitive info table or employee record.
+                        <div className="rounded-card border border-bad bg-bad-wash px-3 py-2 text-xs text-bad">
+                          Bank details not added in employee profile. Please check sensitive info table or employee record.
                         </div>
                       )}
 
                       {/* Payslip Number for Narration */}
-                      <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px dashed #cbd5e1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                        <div style={{ fontSize: 13, color: '#334155' }}>
+                      <div className="mt-3 pt-3 border-t border-rule-soft flex justify-between items-center flex-wrap gap-2">
+                        <div className="text-xs text-ink-soft">
                           Bank Narration / Remarks (no special characters):
-                          <strong style={{ color: '#0369a1', marginLeft: 6, fontSize: 14, fontFamily: 'monospace', letterSpacing: 0.5 }}>
+                          <span className="text-ink font-medium ml-1.5 text-sm tnum">
                             {getBankNarration(item.payslip_number, emp.name)}
-                          </strong>
+                          </span>
                         </div>
                         <button
                           type="button"
@@ -558,70 +523,67 @@ function SalaryProcessingContent() {
                             const narration = getBankNarration(item.payslip_number, emp.name);
                             copyToClipboard(narration, `narration-${item.id}`);
                           }}
-                          style={{
-                            background: '#0284c7', color: 'white', border: 'none', borderRadius: 4,
-                            padding: '5px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4
-                          }}
+                          className="btn-secondary text-xs"
                         >
-                          {copiedField === `narration-${item.id}` ? '✓ Copied Narration' : '📋 Copy Narration for Bank'}
+                          {copiedField === `narration-${item.id}` ? 'Copied Narration' : 'Copy Narration for Bank'}
                         </button>
                       </div>
                     </div>
 
                     {/* Section 2: Salary Calculation Details */}
-                    <div style={{ marginTop: 14, background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 6, padding: 14 }}>
-                      <div style={{ fontSize: 13, fontWeight: 'bold', color: '#1e293b', marginBottom: 8 }}>
-                        📊 Calculation Summary
+                    <div className="mt-3 rounded-card border border-rule bg-surface px-4 py-3">
+                      <div className="text-sm font-medium text-ink mb-3">
+                        Calculation Summary
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, fontSize: 12 }}>
-                        <div><span style={{ color: '#64748b' }}>Present:</span> <strong>{item.days_present ?? '—'} days</strong></div>
-                        <div><span style={{ color: '#64748b' }}>Absent:</span> <strong>{item.days_absent ?? '—'} days</strong></div>
-                        <div><span style={{ color: '#64748b' }}>Paid Offs:</span> <strong>{item.offs_paid ?? '—'} days</strong></div>
-                        <div><span style={{ color: '#64748b' }}>Total Paid Days:</span> <strong>{item.total_paid_days ?? '—'}</strong></div>
-                        <div><span style={{ color: '#64748b' }}>Expected Hours:</span> <strong>{item.expected_hours ?? '—'} hrs</strong></div>
-                        <div><span style={{ color: '#64748b' }}>Actual Hours:</span> <strong>{item.actual_hours ?? '—'} hrs</strong></div>
-                        <div><span style={{ color: '#64748b' }}>Per-Day Salary:</span> <strong>₹{item.per_day_salary ?? '—'}</strong></div>
-                        <div><span style={{ color: '#64748b' }}>Fixed Pay:</span> <strong>₹{(item.fixed_pay || 0).toLocaleString('en-IN')}</strong></div>
-                        <div><span style={{ color: '#64748b' }}>Variable ({item.variable_percent || 0}%):</span> <strong>₹{(item.variable_pay || 0).toLocaleString('en-IN')}</strong></div>
-                        <div><span style={{ color: '#64748b' }}>Bonus:</span> <strong>₹{(item.bonus_pay || 0).toLocaleString('en-IN')}</strong> {item.bonus_description && `(${item.bonus_description})`}</div>
-                        <div><span style={{ color: '#64748b' }}>Deductions:</span> <strong style={{ color: '#dc2626' }}>-₹{(item.deduction_amount || 0).toLocaleString('en-IN')}</strong> {item.deduction_reason && `(${item.deduction_reason})`}</div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 text-xs">
+                        <div><span className="text-ink-muted">Present:</span> <span className="font-medium text-ink">{item.days_present ?? '—'} days</span></div>
+                        <div><span className="text-ink-muted">Absent:</span> <span className="font-medium text-ink">{item.days_absent ?? '—'} days</span></div>
+                        <div><span className="text-ink-muted">Paid Offs:</span> <span className="font-medium text-ink">{item.offs_paid ?? '—'} days</span></div>
+                        <div><span className="text-ink-muted">Total Paid Days:</span> <span className="font-medium text-ink">{item.total_paid_days ?? '—'}</span></div>
+                        <div><span className="text-ink-muted">Expected Hours:</span> <span className="font-medium text-ink">{item.expected_hours ?? '—'} hrs</span></div>
+                        <div><span className="text-ink-muted">Actual Hours:</span> <span className="font-medium text-ink">{item.actual_hours ?? '—'} hrs</span></div>
+                        <div><span className="text-ink-muted">Per-Day Salary:</span> <span className="font-medium text-ink">₹{item.per_day_salary ?? '—'}</span></div>
+                        <div><span className="text-ink-muted">Fixed Pay:</span> <span className="font-medium text-ink">₹{(item.fixed_pay || 0).toLocaleString('en-IN')}</span></div>
+                        <div><span className="text-ink-muted">Variable ({item.variable_percent || 0}%):</span> <span className="font-medium text-ink">₹{(item.variable_pay || 0).toLocaleString('en-IN')}</span></div>
+                        <div><span className="text-ink-muted">Bonus:</span> <span className="font-medium text-ink">₹{(item.bonus_pay || 0).toLocaleString('en-IN')}</span> {item.bonus_description && `(${item.bonus_description})`}</div>
+                        <div><span className="text-ink-muted">Deductions:</span> <span className="font-medium text-bad">-₹{(item.deduction_amount || 0).toLocaleString('en-IN')}</span> {item.deduction_reason && `(${item.deduction_reason})`}</div>
                         {item.prior_payouts_deduction > 0 && (
-                          <div style={{ gridColumn: 'span 2', color: '#b91c1c', background: '#fef2f2', padding: '4px 8px', borderRadius: 4 }}>
-                            <span>Less Mid-term Payouts:</span> <strong>-₹{Number(item.prior_payouts_deduction).toLocaleString('en-IN')}</strong>
-                            {item.prior_payouts_notes && <span style={{ fontSize: 11, marginLeft: 6, color: '#7f1d1d' }}>({item.prior_payouts_notes})</span>}
+                          <div className="col-span-2 rounded-control bg-bad-wash px-2 py-1 text-bad">
+                            <span>Less Mid-term Payouts:</span> <span className="font-medium">-₹{Number(item.prior_payouts_deduction).toLocaleString('en-IN')}</span>
+                            {item.prior_payouts_notes && <span className="text-2xs ml-1.5 text-bad">({item.prior_payouts_notes})</span>}
                           </div>
                         )}
-                        <div style={{ fontSize: 13, color: '#059669', gridColumn: 'span 2' }}>
-                          <span>Final Net Payout Due:</span> <strong style={{ fontSize: 16 }}>₹{dueAmount.toLocaleString('en-IN')}</strong>
+                        <div className="col-span-2 text-sm text-ink">
+                          <span>Final Net Payout Due:</span> <span className="font-medium text-good text-base">₹{dueAmount.toLocaleString('en-IN')}</span>
                         </div>
                       </div>
                     </div>
 
                     {/* Section 3: Payment Confirmation Form */}
-                    <div style={{ marginTop: 14, background: isProcessed ? '#ecfdf5' : '#fffbeb', border: isProcessed ? '1px solid #a7f3d0' : '1px solid #fde68a', borderRadius: 6, padding: 14 }}>
-                      <div style={{ fontSize: 13, fontWeight: 'bold', color: isProcessed ? '#065f46' : '#92400e', marginBottom: 10 }}>
-                        {isProcessed ? '✓ Payment Details Recorded' : '💳 Record Bank Payment'}
+                    <div className={`mt-3 rounded-card border px-4 py-3 ${isProcessed ? 'border-good bg-good-wash' : 'border-warn bg-warn-wash'}`}>
+                      <div className={`text-sm font-medium mb-3 ${isProcessed ? 'text-good' : 'text-warn'}`}>
+                        {isProcessed ? 'Payment Details Recorded' : 'Record Bank Payment'}
                       </div>
 
-                      <div style={{ display: 'flex', gap: 14, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-                        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 500, color: '#374151' }}>
-                          Salary Paid Date
+                      <div className="flex gap-4 items-end flex-wrap">
+                        <label className="block">
+                          <span className="field-label">Salary Paid Date</span>
                           <input
                             type="date"
                             value={form.paidDate}
                             onChange={e => handleFormChange(item.id, 'paidDate', e.target.value)}
-                            style={{ padding: '6px 10px', borderRadius: 4, border: '1px solid #ccc', fontSize: 13 }}
+                            className="field text-sm"
                           />
                         </label>
 
-                        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 500, color: '#374151', flex: 1, minWidth: 220 }}>
-                          Bank Payment Reference / UTR Number *
+                        <label className="block flex-1 min-w-[14rem]">
+                          <span className="field-label">Bank Payment Reference / UTR Number *</span>
                           <input
                             type="text"
                             placeholder="e.g. UTR1234567890 or IMPS transaction ref"
                             value={form.bankRef}
                             onChange={e => handleFormChange(item.id, 'bankRef', e.target.value)}
-                            style={{ padding: '6px 10px', borderRadius: 4, border: '1px solid #ccc', fontSize: 13 }}
+                            className="field text-sm"
                           />
                         </label>
 
@@ -629,19 +591,9 @@ function SalaryProcessingContent() {
                           type="button"
                           onClick={() => handleSavePayment(item)}
                           disabled={processingId === item.id}
-                          style={{
-                            background: isProcessed ? '#0284c7' : '#059669',
-                            color: 'white',
-                            border: 'none',
-                            padding: '8px 20px',
-                            borderRadius: 6,
-                            cursor: 'pointer',
-                            fontWeight: 'bold',
-                            fontSize: 13,
-                            whiteSpace: 'nowrap'
-                          }}
+                          className="btn-primary whitespace-nowrap"
                         >
-                          {processingId === item.id ? 'Saving...' : isProcessed ? 'Update Reference' : '✓ Mark as Processed'}
+                          {processingId === item.id ? 'Saving...' : isProcessed ? 'Update Reference' : 'Mark as Processed'}
                         </button>
 
                         {isProcessed && (
@@ -650,34 +602,15 @@ function SalaryProcessingContent() {
                               href={`/payslips/${encodeURIComponent(item.payslip_number || item.id)}`}
                               target="_blank"
                               rel="noreferrer"
-                              style={{
-                                background: '#10b981',
-                                color: 'white',
-                                padding: '8px 16px',
-                                borderRadius: 6,
-                                textDecoration: 'none',
-                                fontWeight: 'bold',
-                                fontSize: 13,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 4
-                              }}
+                              className="btn-secondary whitespace-nowrap"
                             >
-                              📄 View Payslip
+                              View Payslip
                             </a>
                             <button
                               type="button"
                               onClick={() => handleRevertToPending(item)}
                               disabled={processingId === item.id}
-                              style={{
-                                background: 'transparent',
-                                color: '#6b7280',
-                                border: '1px solid #d1d5db',
-                                padding: '8px 12px',
-                                borderRadius: 6,
-                                cursor: 'pointer',
-                                fontSize: 12
-                              }}
+                              className="btn-secondary whitespace-nowrap"
                             >
                               Reset to Pending
                             </button>
@@ -699,7 +632,7 @@ function SalaryProcessingContent() {
 
 export default function SalaryProcessingPage() {
   return (
-    <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', color: '#6b7280' }}>Loading salary processing...</div>}>
+    <Suspense fallback={<div className="py-12 text-center text-sm text-ink-muted">Loading salary processing...</div>}>
       <SalaryProcessingContent />
     </Suspense>
   );

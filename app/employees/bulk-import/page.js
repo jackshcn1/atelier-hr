@@ -3,6 +3,7 @@ import { useState } from 'react';
 import * as XLSX from 'xlsx';
 import { createClient } from '../../../lib/supabaseClient';
 import { computeSalarySplit } from '../../../lib/salarySplit';
+import { saveSalary } from '../../../lib/employeeSalary';
 import { syncEmployeeAccess } from '../../../lib/employeeAccess';
 
 // Fields that live on the main employees table and are safe for anyone
@@ -18,6 +19,10 @@ const CORE_FIELDS = [
   'previous_work_history', 'education_history', 'notes',
   'update_salaries'  // When true, force updates of salary fields even if blank
 ];
+
+// **The salary is not a field of the employee's record any more.** It has a
+// table of its own, and these two columns of the sheet are written there.
+const SALARY_FIELDS = ['current_fixed_salary', 'current_variable_salary'];
 
 // Fields that only an admin can write — routed to employee_sensitive_info.
 // Included in the template so a full migration can capture everything in
@@ -232,10 +237,15 @@ export default function BulkImport() {
 
       if (r._mode === 'create') {
         const employeeRow = { employee_id: id };
+        // The salary is written to the table of its own, so it is kept out
+        // of the row that goes to the employee's own record.
+        const newFixed = Number(r.current_fixed_salary) || 0;
+        const newVariable = Number(r.current_variable_salary) || 0;
         CORE_FIELDS.forEach(f => {
           if (f === 'employee_id' || isBlank(r[f])) return;
+          if (SALARY_FIELDS.includes(f)) return;
           if (['pf_applicable', 'esi_applicable', 'accommodation_provided'].includes(f)) employeeRow[f] = toBool(r[f]);
-          else if (['standard_hours_per_day', 'current_fixed_salary', 'current_variable_salary'].includes(f)) employeeRow[f] = Number(r[f]) || 0;
+          else if (f === 'standard_hours_per_day') employeeRow[f] = Number(r[f]) || 0;
           else if (f !== 'reporting_manager_id') employeeRow[f] = r[f];
         });
         if (!employeeRow.standard_hours_per_day) employeeRow.standard_hours_per_day = 10;
@@ -245,11 +255,13 @@ export default function BulkImport() {
         if (insertError) { failed++; failedRows.push({ id, error: insertError.message }); continue; }
         created++;
 
-        const fixedSalary = employeeRow.current_fixed_salary || 0;
+        await saveSalary(supabase, id, { fixed: newFixed, variable: newVariable });
+
+        const fixedSalary = newFixed;
         if (fixedSalary > 0) {
           const split = computeSalarySplit(fixedSalary, payrollSettings);
           await supabase.from('salary_history').insert([{
-            employee_id: id, fixed: fixedSalary, variable: employeeRow.current_variable_salary || 0, ...split,
+            employee_id: id, fixed: fixedSalary, variable: newVariable, ...split,
             effective_from: employeeRow.date_of_joining || new Date().toISOString().slice(0, 10),
             reason: 'Bulk import — starting salary'
           }]);
@@ -278,17 +290,37 @@ export default function BulkImport() {
           // The update_salaries flag can be 'TRUE', 'YES', '1', or boolean true
           const updateSalariesEnabled = r.update_salaries === true || r.update_salaries === 'TRUE' || r.update_salaries === 'YES' || r.update_salaries === '1';
           const shouldUpdate = r[f] !== undefined && r[f] !== null && r[f] !== '';
-          const isSalaryField = ['current_fixed_salary', 'current_variable_salary'].includes(f);
+          const isSalaryField = SALARY_FIELDS.includes(f);
 
           if (shouldUpdate || (updateSalariesEnabled && isSalaryField)) {
+            if (SALARY_FIELDS.includes(f)) return; // the salary has its own table
             if (['pf_applicable', 'esi_applicable', 'accommodation_provided'].includes(f)) updateRow[f] = toBool(r[f]);
-            else if (['standard_hours_per_day', 'current_fixed_salary', 'current_variable_salary'].includes(f)) updateRow[f] = Number(r[f]);
+            else if (f === 'standard_hours_per_day') updateRow[f] = Number(r[f]);
             else updateRow[f] = r[f];
           }
         });
         if (Object.keys(updateRow).length > 0) {
           const { error: updateError } = await supabase.from('employees').update(updateRow).eq('employee_id', id);
           if (updateError) { failed++; failedRows.push({ id, error: updateError.message }); continue; }
+        }
+
+        // **The salary is written to the table of its own.** With the flag
+        // on, a blank cell in the sheet means zero — the sheet is the whole
+        // salary. With the flag off, only the halves that are on the sheet
+        // change, and the other half stays as it was.
+        const forceSalaryUpdate = r.update_salaries === true || r.update_salaries === 'TRUE' || r.update_salaries === 'YES' || r.update_salaries === '1';
+        const fixedGiven = !isBlank(r.current_fixed_salary);
+        const variableGiven = !isBlank(r.current_variable_salary);
+        if (forceSalaryUpdate) {
+          await saveSalary(supabase, id, {
+            fixed: Number(r.current_fixed_salary) || 0,
+            variable: Number(r.current_variable_salary) || 0,
+          });
+        } else if (fixedGiven || variableGiven) {
+          await saveSalary(supabase, id, {
+            ...(fixedGiven ? { fixed: Number(r.current_fixed_salary) || 0 } : {}),
+            ...(variableGiven ? { variable: Number(r.current_variable_salary) || 0 } : {}),
+          });
         }
         updated++;
       }
@@ -320,86 +352,90 @@ export default function BulkImport() {
   }
 
   return (
-    <div>
-      <h1>Bulk import / update employees</h1>
-      <p style={{ color: '#777' }}>
+    <div className="pb-10">
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">Bulk import / update employees</h1>
+          <p className="page-purpose">Bring a whole spreadsheet of people in, or update the ones already on file</p>
+        </div>
+      </div>
+
+      <p className="text-sm text-ink-soft max-w-prose mb-6">
         Rows with a new employee_id create a new employee (with starting salary history and deposits, same as adding
         one at a time). Rows with an employee_id that already exists UPDATE that employee instead — only cells you've
         filled in are changed, blank cells leave existing data alone. Salary itself is never touched here; use "Record
         salary change" on an employee's own page for that, so it stays properly logged with a reason.
       </p>
-      {error && <p style={{ color: 'crimson' }}>{error}</p>}
 
-      <div style={{ background: 'white', padding: 16, borderRadius: 8, marginBottom: 20, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-        <button onClick={downloadTemplate}>Download template</button>
-        <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFile} />
-        {rows.length > 0 && <button onClick={runValidation}>Validate</button>}
+      {error && (
+        <div className="panel bg-bad-wash border-bad rounded-card p-4 mb-6 text-sm text-bad">{error}</div>
+      )}
+
+      <div className="panel p-4 mb-6 flex items-center gap-3 flex-wrap">
+        <button onClick={downloadTemplate} className="btn-secondary">Download template</button>
+        <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFile} className="field max-w-xs" />
+        {rows.length > 0 && <button onClick={runValidation} className="btn-secondary">Validate</button>}
       </div>
 
       {rows.length > 0 && (
         <>
-          <table style={{ width: '100%', borderCollapse: 'collapse', background: 'white', fontSize: 13 }}>
-            <thead>
-              <tr style={{ textAlign: 'left', borderBottom: '2px solid #ddd' }}>
-                <th style={{ padding: 6 }}>employee_id</th><th>name</th><th>department</th><th>Mode</th><th>Issues / Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={i} style={{ borderBottom: '1px solid #eee', background: r._errors?.length > 0 ? '#fff5f5' : 'white' }}>
-                  <td style={{ padding: 6 }}>{r.employee_id}</td>
-                  <td>{r.name || r._deletedInfo?.name}</td>
-                  <td>{r.department}</td>
-                  <td>
-                    {r._mode === 'deleted' ? (
-                      <span style={{ color: '#e67e22' }}>⚠️ deleted</span>
-                    ) : (
-                      r._mode || '—'
-                    )}
-                  </td>
-                  <td>
-                    {r._mode === 'deleted' ? (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ color: '#c0392b' }}>{(r._errors || []).join('; ')}</span>
-                        <button
-                          onClick={() => restoreAndUpdate(r)}
-                          style={{
-                            padding: '4px 8px',
-                            fontSize: 12,
-                            background: '#27ae60',
-                            color: 'white',
-                            border: 'none',
-                            borderRadius: 4,
-                            cursor: 'pointer'
-                          }}
-                        >
-                          Restore & Update
-                        </button>
-                      </div>
-                    ) : (
-                      <span style={{ color: '#c0392b' }}>{(r._errors || []).join('; ')}</span>
-                    )}
-                  </td>
+          <div className="panel overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr>
+                  <th className="table-head">employee_id</th>
+                  <th className="table-head">name</th>
+                  <th className="table-head">department</th>
+                  <th className="table-head">Mode</th>
+                  <th className="table-head">Issues / Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <p style={{ color: '#777', marginTop: 8 }}>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i} className={r._errors?.length > 0 ? 'bg-bad-wash' : ''}>
+                    <td className="table-cell font-mono">{r.employee_id}</td>
+                    <td className="table-cell">{r.name || r._deletedInfo?.name}</td>
+                    <td className="table-cell">{r.department}</td>
+                    <td className="table-cell">
+                      {r._mode === 'deleted' ? (
+                        <span className="pill pill-warn">deleted</span>
+                      ) : (
+                        r._mode || '—'
+                      )}
+                    </td>
+                    <td className="table-cell">
+                      {r._mode === 'deleted' ? (
+                        <div className="flex items-center gap-3">
+                          <span className="text-bad">{(r._errors || []).join('; ')}</span>
+                          <button onClick={() => restoreAndUpdate(r)} className="btn-primary text-xs">
+                            Restore &amp; Update
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-bad">{(r._errors || []).join('; ')}</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-ink-muted mt-2">
             Rows with an issue are skipped entirely on import. Fix them in your file and re-upload if needed.
           </p>
-          <button onClick={runImport} disabled={importing} style={{ marginTop: 12, padding: '10px 20px' }}>
+          <button onClick={runImport} disabled={importing} className="btn-primary mt-3">
             {importing ? 'Importing…' : 'Import / update valid rows'}
           </button>
         </>
       )}
 
       {result && (
-        <div style={{ background: 'white', padding: 16, borderRadius: 8, marginTop: 20 }}>
-          <p><strong>{result.created} created, {result.updated} updated, {result.failed} failed, {result.skipped} skipped.</strong></p>
+        <div className="panel p-4 mt-6">
+          <p className="text-sm text-ink"><strong>{result.created} created, {result.updated} updated, {result.failed} failed, {result.skipped} skipped.</strong></p>
           {result.failedRows.length > 0 && (
-            <ul>{result.failedRows.map((f, i) => <li key={i} style={{ color: 'crimson' }}>{f.id}: {f.error}</li>)}</ul>
+            <ul className="mt-2 text-sm text-bad">{result.failedRows.map((f, i) => <li key={i}>{f.id}: {f.error}</li>)}</ul>
           )}
-          <p><a href="/employees">Go to employees →</a></p>
+          <p className="mt-3"><a href="/employees" className="text-sm text-accent hover:underline">Go to employees →</a></p>
         </div>
       )}
     </div>

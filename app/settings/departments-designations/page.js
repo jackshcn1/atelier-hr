@@ -105,7 +105,7 @@ function DeptsAndDesignationsContent() {
         await supabase.from('designations').update({ department: cleanName }).eq('department', editingDept.name);
       }
 
-      setMessage(`✓ Department "${cleanName}" updated successfully.`);
+      setMessage(`Department "${cleanName}" updated successfully.`);
     } else {
       // Check for duplicate
       if (departments.some(d => d.name.toLowerCase() === cleanName.toLowerCase())) {
@@ -128,7 +128,7 @@ function DeptsAndDesignationsContent() {
         return;
       }
 
-      setMessage(`✓ Department "${cleanName}" created successfully.`);
+      setMessage(`Department "${cleanName}" created successfully.`);
     }
 
     setShowDeptModal(false);
@@ -161,7 +161,7 @@ function DeptsAndDesignationsContent() {
     if (delErr) {
       setError(`Failed to delete department: ${delErr.message}`);
     } else {
-      setMessage(`✓ Department "${dept.name}" removed.`);
+      setMessage(`Department "${dept.name}" removed.`);
       loadAllData();
     }
   }
@@ -222,7 +222,7 @@ function DeptsAndDesignationsContent() {
         await supabase.from('employees').update({ designation: cleanName }).eq('designation', editingDesig.name);
       }
 
-      setMessage(`✓ Designation "${cleanName}" updated successfully.`);
+      setMessage(`Designation "${cleanName}" updated successfully.`);
     } else {
       if (designations.some(d => d.name.toLowerCase() === cleanName.toLowerCase())) {
         setError(`A designation named "${cleanName}" already exists.`);
@@ -244,7 +244,7 @@ function DeptsAndDesignationsContent() {
         return;
       }
 
-      setMessage(`✓ Designation "${cleanName}" created successfully.`);
+      setMessage(`Designation "${cleanName}" created successfully.`);
     }
 
     setShowDesigModal(false);
@@ -277,7 +277,7 @@ function DeptsAndDesignationsContent() {
     if (delErr) {
       setError(`Failed to delete designation: ${delErr.message}`);
     } else {
-      setMessage(`✓ Designation "${desig.name}" removed.`);
+      setMessage(`Designation "${desig.name}" removed.`);
       loadAllData();
     }
   }
@@ -287,147 +287,113 @@ function DeptsAndDesignationsContent() {
     : designations.filter(d => d.department === selectedDeptFilter);
 
   return (
-    <div style={{ maxWidth: 1000, margin: '0 auto', paddingBottom: 50 }}>
+    <div className="pb-20">
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
+      <div className="page-head">
         <div>
-          <h1 style={{ margin: '0 0 4px 0' }}>Departments & Designations</h1>
-          <p style={{ color: '#666', margin: 0, fontSize: 14 }}>
-            Configure organization departments, role designations, and department heads for dropdown menus across onboarding and employee profiles.
+          <h1 className="page-title">Departments &amp; Designations</h1>
+          <p className="page-purpose">
+            Configure organization departments, role designations, and department heads
+            for dropdown menus across onboarding and employee profiles
           </p>
         </div>
-        <a
-          href="/settings"
-          style={{
-            background: '#f3f4f6', color: '#374151', border: '1px solid #d1d5db',
-            padding: '8px 16px', borderRadius: 6, textDecoration: 'none', fontWeight: 600, fontSize: 13
-          }}
-        >
-          ← Back to Settings
-        </a>
+        <a href="/settings" className="btn-secondary">&larr; Back to Settings</a>
       </div>
 
       {/* Notifications */}
       {message && (
-        <div style={{ background: '#ecfdf5', border: '1px solid #10b981', color: '#065f46', padding: '10px 16px', borderRadius: 6, marginBottom: 16, fontWeight: 500 }}>
+        <div className="mb-6 rounded-card border border-good/30 bg-good-wash px-4 py-3 text-sm text-good">
           {message}
         </div>
       )}
       {error && (
-        <div style={{ background: '#fee2e2', border: '1px solid #f87171', color: '#991b1b', padding: '10px 16px', borderRadius: 6, marginBottom: 16, fontWeight: 500 }}>
+        <div className="mb-6 rounded-card border border-bad/30 bg-bad-wash px-4 py-3 text-sm text-bad">
           {error}
         </div>
       )}
 
       {/* Navigation Tabs */}
-      <div style={{ display: 'flex', gap: 10, borderBottom: '2px solid #e5e7eb', marginBottom: 20 }}>
+      <div className="flex flex-wrap gap-1 border-b border-rule-soft mb-8 -mx-1 px-1">
         <button
+          type="button"
           onClick={() => setActiveTab('departments')}
-          style={{
-            background: 'none', border: 'none',
-            padding: '10px 18px', fontSize: 14, fontWeight: 700,
-            color: activeTab === 'departments' ? '#2563eb' : '#6b7280',
-            borderBottom: activeTab === 'departments' ? '2.5px solid #2563eb' : '2.5px solid transparent',
-            marginBottom: -2, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6
-          }}
+          className={`px-3 py-2 text-sm border-b-2 -mb-px transition-colors ${
+            activeTab === 'departments'
+              ? 'border-accent text-ink font-medium'
+              : 'border-transparent text-ink-muted hover:text-ink'
+          }`}
         >
-          🏢 Departments ({departments.length})
+          Departments ({departments.length})
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('designations')}
-          style={{
-            background: 'none', border: 'none',
-            padding: '10px 18px', fontSize: 14, fontWeight: 700,
-            color: activeTab === 'designations' ? '#2563eb' : '#6b7280',
-            borderBottom: activeTab === 'designations' ? '2.5px solid #2563eb' : '2.5px solid transparent',
-            marginBottom: -2, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6
-          }}
+          className={`px-3 py-2 text-sm border-b-2 -mb-px transition-colors ${
+            activeTab === 'designations'
+              ? 'border-accent text-ink font-medium'
+              : 'border-transparent text-ink-muted hover:text-ink'
+          }`}
         >
-          💼 Designations ({designations.length})
+          Designations ({designations.length})
         </button>
       </div>
 
       {/* TAB 1: DEPARTMENTS */}
       {activeTab === 'departments' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
+          <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
             <div>
-              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#111827' }}>
-                Configured Company Departments
-              </h2>
-              <span style={{ fontSize: 12, color: '#6b7280' }}>
+              <h2 className="panel-title">Configured Company Departments</h2>
+              <p className="text-sm text-ink-muted mt-1 max-w-prose">
                 These appear as primary department choices during onboarding and checklist scheduling.
-              </span>
+              </p>
             </div>
-            <button
-              onClick={handleOpenAddDept}
-              style={{
-                background: '#2563eb', color: 'white', border: 'none',
-                padding: '8px 16px', borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: 'pointer'
-              }}
-            >
+            <button onClick={handleOpenAddDept} className="btn-primary">
               + Add New Department
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {departments.map(dept => {
               const staffCount = allEmployees.filter(e => e.department === dept.name).length;
               const headEmp = allEmployees.find(e => e.employee_id === dept.head_employee_id);
               const deptDesigs = designations.filter(d => d.department === dept.name);
 
               return (
-                <div
-                  key={dept.name}
-                  style={{
-                    background: 'white', border: '1px solid #e5e7eb', borderRadius: 8,
-                    padding: 16, boxShadow: '0 1px 3px rgba(0,0,0,0.04)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between'
-                  }}
-                >
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
-                      <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#111827' }}>
-                        {dept.name}
-                      </h3>
-                      <span style={{
-                        background: '#eff6ff', color: '#1d4ed8', padding: '2px 8px', borderRadius: 12,
-                        fontSize: 11, fontWeight: 700, border: '1px solid #bfdbfe'
-                      }}>
+                <div key={dept.name} className="panel flex flex-col justify-between">
+                  <div className="panel-body">
+                    <div className="flex items-start justify-between gap-3 mb-2">
+                      <h3 className="panel-title">{dept.name}</h3>
+                      <span className="pill pill-quiet text-xs whitespace-nowrap">
                         {staffCount} Staff Member{staffCount !== 1 ? 's' : ''}
                       </span>
                     </div>
 
-                    <p style={{ fontSize: 12, color: '#4b5563', margin: '0 0 10px 0', minHeight: 32 }}>
+                    <p className="text-sm text-ink-soft mb-4">
                       {dept.description || 'No description provided.'}
                     </p>
 
-                    <div style={{ fontSize: 11, color: '#6b7280', borderTop: '1px solid #f3f4f6', paddingTop: 8, marginBottom: 12 }}>
-                      <div>
-                        👤 Department Head:{' '}
+                    <div className="hairline-list text-xs text-ink-muted">
+                      <div className="pt-2">
+                        Department Head:{' '}
                         {headEmp ? (
-                          <strong style={{ color: '#1e293b' }}>{headEmp.name} ({headEmp.designation || 'Lead'})</strong>
+                          <span className="text-ink font-medium">{headEmp.name} ({headEmp.designation || 'Lead'})</span>
                         ) : (
-                          <span style={{ fontStyle: 'italic', color: '#9ca3af' }}>Unassigned</span>
+                          <span className="italic">Unassigned</span>
                         )}
                       </div>
-                      <div style={{ marginTop: 3 }}>
-                        💼 Linked Designations: <strong>{deptDesigs.length} configured</strong>
+                      <div className="pt-2">
+                        Linked Designations: <span className="text-ink font-medium">{deptDesigs.length} configured</span>
                       </div>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, borderTop: '1px solid #f3f4f6', paddingTop: 10 }}>
-                    <button
-                      onClick={() => handleOpenEditDept(dept)}
-                      style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', color: '#334155', padding: '4px 10px', borderRadius: 4, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
-                    >
-                      ✏️ Edit
+                  <div className="flex items-center justify-end gap-2 border-t border-rule-soft px-6 py-3">
+                    <button onClick={() => handleOpenEditDept(dept)} className="btn-secondary text-xs">
+                      Edit
                     </button>
-                    <button
-                      onClick={() => handleDeleteDepartment(dept)}
-                      style={{ background: 'none', border: 'none', color: '#dc2626', fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: '4px 8px' }}
-                    >
-                      🗑️ Delete
+                    <button onClick={() => handleDeleteDepartment(dept)} className="btn-quiet text-xs text-bad">
+                      Delete
                     </button>
                   </div>
                 </div>
@@ -440,21 +406,19 @@ function DeptsAndDesignationsContent() {
       {/* TAB 2: DESIGNATIONS */}
       {activeTab === 'designations' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
+          <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
             <div>
-              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#111827' }}>
-                Configured Role Designations
-              </h2>
-              <span style={{ fontSize: 12, color: '#6b7280' }}>
+              <h2 className="panel-title">Configured Role Designations</h2>
+              <p className="text-sm text-ink-muted mt-1 max-w-prose">
                 These appear in the designation dropdown when adding or updating employees.
-              </span>
+              </p>
             </div>
 
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <div className="flex flex-wrap items-center gap-3">
               <select
                 value={selectedDeptFilter}
                 onChange={e => setSelectedDeptFilter(e.target.value)}
-                style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: 'white' }}
+                className="field text-sm w-auto"
               >
                 <option value="all">All Departments ({designations.length})</option>
                 {departments.map(d => (
@@ -462,74 +426,68 @@ function DeptsAndDesignationsContent() {
                 ))}
               </select>
 
-              <button
-                onClick={handleOpenAddDesig}
-                style={{
-                  background: '#059669', color: 'white', border: 'none',
-                  padding: '8px 16px', borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: 'pointer'
-                }}
-              >
+              <button onClick={handleOpenAddDesig} className="btn-primary">
                 + Add New Designation
               </button>
             </div>
           </div>
 
-          <div style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: 8, overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-              <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '2px solid #e5e7eb', background: '#f9fafb', color: '#6b7280', fontSize: 12, textTransform: 'uppercase' }}>
-                  <th style={{ padding: '10px 14px' }}>Designation Title</th>
-                  <th>Department</th>
-                  <th>Description / Responsibilities</th>
-                  <th>Staff Count</th>
-                  <th style={{ textAlign: 'right', paddingRight: 14 }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredDesignations.map(desig => {
-                  const staffCount = allEmployees.filter(e => e.designation === desig.name).length;
+          <div className="panel overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr>
+                    <th className="table-head">Designation Title</th>
+                    <th className="table-head">Department</th>
+                    <th className="table-head">Description / Responsibilities</th>
+                    <th className="table-head">Staff Count</th>
+                    <th className="table-head text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-rule-soft">
+                  {filteredDesignations.map(desig => {
+                    const staffCount = allEmployees.filter(e => e.designation === desig.name).length;
 
-                  return (
-                    <tr key={desig.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                      <td style={{ padding: '10px 14px', fontWeight: 700, color: '#111827' }}>
-                        {desig.name}
-                      </td>
-                      <td>
-                        <span style={{ background: '#f1f5f9', color: '#334155', padding: '2px 8px', borderRadius: 4, fontSize: 11, fontWeight: 600 }}>
-                          {desig.department || 'All Departments'}
-                        </span>
-                      </td>
-                      <td style={{ color: '#4b5563', fontSize: 12 }}>
-                        {desig.description || '—'}
-                      </td>
-                      <td>
-                        <span style={{ fontWeight: 600, color: staffCount > 0 ? '#059669' : '#9ca3af' }}>
-                          {staffCount} {staffCount === 1 ? 'employee' : 'employees'}
-                        </span>
-                      </td>
-                      <td style={{ textAlign: 'right', paddingRight: 14 }}>
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                    return (
+                      <tr key={desig.id}>
+                        <td className="table-cell align-top font-medium text-ink">
+                          {desig.name}
+                        </td>
+                        <td className="table-cell align-top">
+                          <span className="pill pill-quiet text-xs">
+                            {desig.department || 'All Departments'}
+                          </span>
+                        </td>
+                        <td className="table-cell align-top text-ink-muted">
+                          {desig.description || '—'}
+                        </td>
+                        <td className="table-cell align-top whitespace-nowrap">
+                          <span className={staffCount > 0 ? 'text-good font-medium' : 'text-ink-muted'}>
+                            {staffCount} {staffCount === 1 ? 'employee' : 'employees'}
+                          </span>
+                        </td>
+                        <td className="table-cell align-top text-right whitespace-nowrap">
                           <button
                             onClick={() => handleOpenEditDesig(desig)}
-                            style={{ background: 'none', border: 'none', color: '#2563eb', fontWeight: 600, cursor: 'pointer', fontSize: 12 }}
+                            className="btn-secondary text-xs"
                           >
-                            ✏️ Edit
-                          </button>
+                            Edit
+                          </button>{' '}
                           <button
                             onClick={() => handleDeleteDesignation(desig)}
-                            style={{ background: 'none', border: 'none', color: '#dc2626', fontWeight: 600, cursor: 'pointer', fontSize: 12 }}
+                            className="btn-quiet text-xs text-bad"
                           >
-                            🗑️ Delete
+                            Delete
                           </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
             {filteredDesignations.length === 0 && (
-              <div style={{ padding: 30, textAlign: 'center', color: '#6b7280' }}>
+              <div className="px-6 py-8 text-center text-sm text-ink-muted">
                 No designations configured for this filter.
               </div>
             )}
@@ -539,168 +497,158 @@ function DeptsAndDesignationsContent() {
 
       {/* MODAL: ADD / EDIT DEPARTMENT */}
       {showDeptModal && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0,0,0,0.5)', zIndex: 9999,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16
-        }}>
-          <div style={{
-            background: 'white', borderRadius: 8, padding: 24,
-            maxWidth: 500, width: '100%', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, borderBottom: '1px solid #e5e7eb', paddingBottom: 10 }}>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#111827' }}>
-                {editingDept ? `Edit Department: ${editingDept.name}` : '+ Add New Department'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowDeptModal(false)}
-                style={{ background: 'none', border: 'none', fontSize: 18, color: '#9ca3af', cursor: 'pointer' }}
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveDepartment} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
-                Department Name *
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Service, Kitchen, Bar, Admin"
-                  value={deptForm.name}
-                  onChange={e => setDeptForm({ ...deptForm, name: e.target.value })}
-                  style={{ width: '100%', padding: '8px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
-                />
-              </label>
-
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
-                Department Head (Manager)
-                <select
-                  value={deptForm.head_employee_id}
-                  onChange={e => setDeptForm({ ...deptForm, head_employee_id: e.target.value })}
-                  style={{ width: '100%', padding: '8px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, background: 'white', boxSizing: 'border-box' }}
-                >
-                  <option value="">None / Unassigned</option>
-                  {allEmployees.map(emp => (
-                    <option key={emp.employee_id} value={emp.employee_id}>
-                      {emp.name} ({emp.designation || 'Staff'} • {emp.department || 'General'})
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
-                Description / Operational Scope
-                <textarea
-                  placeholder="Brief summary of functions managed by this department"
-                  value={deptForm.description}
-                  onChange={e => setDeptForm({ ...deptForm, description: e.target.value })}
-                  rows={3}
-                  style={{ width: '100%', padding: '8px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
-                />
-              </label>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 10 }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4">
+          <div className="panel shadow-float max-w-lg w-full">
+            <div className="panel-body">
+              <div className="flex items-start justify-between gap-4 border-b border-rule-soft pb-3 mb-4">
+                <h3 className="panel-title">
+                  {editingDept ? `Edit Department: ${editingDept.name}` : '+ Add New Department'}
+                </h3>
                 <button
                   type="button"
                   onClick={() => setShowDeptModal(false)}
-                  style={{ background: '#f3f4f6', color: '#374151', border: '1px solid #d1d5db', padding: '8px 16px', borderRadius: 6, fontWeight: 600, fontSize: 13, cursor: 'pointer' }}
+                  className="btn-quiet text-xs"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  style={{ background: '#2563eb', color: 'white', border: 'none', padding: '8px 20px', borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}
-                >
-                  {saving ? 'Saving...' : '💾 Save Department'}
+                  ✕
                 </button>
               </div>
-            </form>
+
+              <form onSubmit={handleSaveDepartment} className="space-y-4">
+                <label className="block">
+                  <span className="field-label">Department Name *</span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Service, Kitchen, Bar, Admin"
+                    value={deptForm.name}
+                    onChange={e => setDeptForm({ ...deptForm, name: e.target.value })}
+                    className="field"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="field-label">Department Head (Manager)</span>
+                  <select
+                    value={deptForm.head_employee_id}
+                    onChange={e => setDeptForm({ ...deptForm, head_employee_id: e.target.value })}
+                    className="field"
+                  >
+                    <option value="">None / Unassigned</option>
+                    {allEmployees.map(emp => (
+                      <option key={emp.employee_id} value={emp.employee_id}>
+                        {emp.name} ({emp.designation || 'Staff'} • {emp.department || 'General'})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block">
+                  <span className="field-label">Description / Operational Scope</span>
+                  <textarea
+                    placeholder="Brief summary of functions managed by this department"
+                    value={deptForm.description}
+                    onChange={e => setDeptForm({ ...deptForm, description: e.target.value })}
+                    rows={3}
+                    className="field"
+                  />
+                </label>
+
+                <div className="flex justify-end gap-3 pt-2 border-t border-rule-soft">
+                  <button
+                    type="button"
+                    onClick={() => setShowDeptModal(false)}
+                    className="btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="btn-primary"
+                  >
+                    {saving ? 'Saving...' : 'Save Department'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}
 
       {/* MODAL: ADD / EDIT DESIGNATION */}
       {showDesigModal && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0,0,0,0.5)', zIndex: 9999,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16
-        }}>
-          <div style={{
-            background: 'white', borderRadius: 8, padding: 24,
-            maxWidth: 500, width: '100%', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, borderBottom: '1px solid #e5e7eb', paddingBottom: 10 }}>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#111827' }}>
-                {editingDesig ? `Edit Designation: ${editingDesig.name}` : '+ Add New Designation'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowDesigModal(false)}
-                style={{ background: 'none', border: 'none', fontSize: 18, color: '#9ca3af', cursor: 'pointer' }}
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveDesignation} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
-                Designation Title *
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Captain, Line Cook, Barista"
-                  value={desigForm.name}
-                  onChange={e => setDesigForm({ ...desigForm, name: e.target.value })}
-                  style={{ width: '100%', padding: '8px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
-                />
-              </label>
-
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
-                Associated Department
-                <select
-                  value={desigForm.department}
-                  onChange={e => setDesigForm({ ...desigForm, department: e.target.value })}
-                  style={{ width: '100%', padding: '8px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, background: 'white', boxSizing: 'border-box' }}
-                >
-                  <option value="">General / All Departments</option>
-                  {departments.map(d => (
-                    <option key={d.name} value={d.name}>{d.name}</option>
-                  ))}
-                </select>
-              </label>
-
-              <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
-                Role Description / Notes
-                <textarea
-                  placeholder="Responsibilities or level description"
-                  value={desigForm.description}
-                  onChange={e => setDesigForm({ ...desigForm, description: e.target.value })}
-                  rows={3}
-                  style={{ width: '100%', padding: '8px 10px', marginTop: 4, borderRadius: 4, border: '1px solid #94a3b8', fontSize: 13, boxSizing: 'border-box' }}
-                />
-              </label>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 10 }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4">
+          <div className="panel shadow-float max-w-lg w-full">
+            <div className="panel-body">
+              <div className="flex items-start justify-between gap-4 border-b border-rule-soft pb-3 mb-4">
+                <h3 className="panel-title">
+                  {editingDesig ? `Edit Designation: ${editingDesig.name}` : '+ Add New Designation'}
+                </h3>
                 <button
                   type="button"
                   onClick={() => setShowDesigModal(false)}
-                  style={{ background: '#f3f4f6', color: '#374151', border: '1px solid #d1d5db', padding: '8px 16px', borderRadius: 6, fontWeight: 600, fontSize: 13, cursor: 'pointer' }}
+                  className="btn-quiet text-xs"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  style={{ background: '#059669', color: 'white', border: 'none', padding: '8px 20px', borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}
-                >
-                  {saving ? 'Saving...' : '💾 Save Designation'}
+                  ✕
                 </button>
               </div>
-            </form>
+
+              <form onSubmit={handleSaveDesignation} className="space-y-4">
+                <label className="block">
+                  <span className="field-label">Designation Title *</span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Captain, Line Cook, Barista"
+                    value={desigForm.name}
+                    onChange={e => setDesigForm({ ...desigForm, name: e.target.value })}
+                    className="field"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="field-label">Associated Department</span>
+                  <select
+                    value={desigForm.department}
+                    onChange={e => setDesigForm({ ...desigForm, department: e.target.value })}
+                    className="field"
+                  >
+                    <option value="">General / All Departments</option>
+                    {departments.map(d => (
+                      <option key={d.name} value={d.name}>{d.name}</option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block">
+                  <span className="field-label">Role Description / Notes</span>
+                  <textarea
+                    placeholder="Responsibilities or level description"
+                    value={desigForm.description}
+                    onChange={e => setDesigForm({ ...desigForm, description: e.target.value })}
+                    rows={3}
+                    className="field"
+                  />
+                </label>
+
+                <div className="flex justify-end gap-3 pt-2 border-t border-rule-soft">
+                  <button
+                    type="button"
+                    onClick={() => setShowDesigModal(false)}
+                    className="btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="btn-primary"
+                  >
+                    {saving ? 'Saving...' : 'Save Designation'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}
@@ -710,7 +658,7 @@ function DeptsAndDesignationsContent() {
 
 export default function DepartmentsDesignationsPage() {
   return (
-    <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', color: '#6b7280' }}>Loading departments & designations...</div>}>
+    <Suspense fallback={<div className="py-24 text-center text-sm text-ink-muted">Loading departments &amp; designations…</div>}>
       <DeptsAndDesignationsContent />
     </Suspense>
   );

@@ -43,10 +43,10 @@ export default function PnLPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#f6f4f2] text-[#1e1812]">
+      <div className="min-h-screen bg-page text-ink">
         <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
           <div className="text-center py-12">
-            <p className="text-[#8b6f4e] text-sm">Loading P&L...</p>
+            <p className="text-ink-muted text-sm">Loading P&L...</p>
           </div>
         </div>
       </div>
@@ -55,10 +55,10 @@ export default function PnLPage() {
 
   if (!data) {
     return (
-      <div className="min-h-screen bg-[#f6f4f2] text-[#1e1812]">
+      <div className="min-h-screen bg-page text-ink">
         <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
           <div className="text-center py-12">
-            <p className="text-[#8b6f4e] text-sm">No P&L data available</p>
+            <p className="text-ink-muted text-sm">No P&L data available</p>
           </div>
         </div>
       </div>
@@ -90,31 +90,31 @@ export default function PnLPage() {
         : { tone: 'bad', label: 'At a loss', text: `The month's costs are above its revenue by ${Math.abs(profit_margin).toFixed(1)}% of revenue` };
 
   const toneClass = {
-    good: 'bg-emerald-500',
-    warn: 'bg-amber-500',
-    bad: 'bg-rose-600',
+    good: 'pill-good',
+    warn: 'pill-warn',
+    bad: 'pill-bad',
   }[health.tone];
 
   // A profit that has not had its fixed costs subtracted is not a profit
   // yet, so the net line says so in words rather than only in colour.
   const netLine = isProfit
-    ? { label: 'Net Profit', tone: 'good', border: 'border-emerald-200', text: 'text-emerald-700' }
-    : { label: 'Net Loss', tone: 'bad', border: 'border-rose-200', text: 'text-rose-700' };
+    ? { label: 'Net Profit', tone: 'good', border: 'border-good/40', text: 'text-good' }
+    : { label: 'Net Loss', tone: 'bad', border: 'border-bad/40', text: 'text-bad' };
 
   return (
-    <div className="min-h-screen bg-[#f6f4f2] text-[#1e1812]">
+    <div className="min-h-screen bg-page text-ink">
       <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
         <div className="flex items-center gap-3 mb-6">
           <Link href="/finance" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
             ← Back to Finance
           </Link>
-          <span className="text-[#8b6f4e] text-sm">Finance / P&L</span>
+          <span className="text-ink-muted text-sm">Finance / P&L</span>
         </div>
 
         <div className="page-head mb-8 flex flex-wrap items-end justify-between gap-6">
           <div className="min-w-0 flex-1">
             <h1 className="page-title font-serif text-4xl lg:text-5xl">P&L Statement</h1>
-            <p className="page-purpose text-[#6b635c] text-base lg:text-lg mt-3">
+            <p className="page-purpose text-ink-soft text-base lg:text-lg mt-3">
               {period.label} — calendar month
               {period.isCurrentMonth ? `, month so far (1 – ${period.through})` : ''}
             </p>
@@ -123,41 +123,41 @@ export default function PnLPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
-            <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Revenue</p>
-            <p className="text-[#1e1812] text-3xl font-medium">₹{revenue.toLocaleString('en-IN')}</p>
-            <p className="text-xs text-[#8b6f4e] mt-2">
+          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+            <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Revenue</p>
+            <p className="text-ink text-3xl font-medium">₹{revenue.toLocaleString('en-IN')}</p>
+            <p className="text-xs text-ink-muted mt-2">
               {revenue_synced ? `Petpooja sales to ${revenue_as_of}` : 'Not synced yet for this month'}
             </p>
           </div>
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
-            <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Total Expenses</p>
-            <p className="text-[#1e1812] text-3xl font-medium">₹{total_expenses.toLocaleString('en-IN')}</p>
-            <p className="text-xs text-[#8b6f4e] mt-2">
+          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+            <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Total Expenses</p>
+            <p className="text-ink text-3xl font-medium">₹{total_expenses.toLocaleString('en-IN')}</p>
+            <p className="text-xs text-ink-muted mt-2">
               Cost of revenue ₹{cost_of_revenue.toLocaleString('en-IN')} + operating ₹{operating_costs.toLocaleString('en-IN')}
             </p>
           </div>
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
-            <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Gross Profit</p>
-            <p className="text-[#1e1812] text-3xl font-medium">₹{gross_profit.toLocaleString('en-IN')}</p>
-            <p className="text-xs text-[#8b6f4e] mt-2">Revenue minus the variable costs of the month</p>
+          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+            <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Gross Profit</p>
+            <p className="text-ink text-3xl font-medium">₹{gross_profit.toLocaleString('en-IN')}</p>
+            <p className="text-xs text-ink-muted mt-2">Revenue minus the variable costs of the month</p>
           </div>
-          <div className="panel bg-white border border-[#1e1812] rounded-card shadow-sm p-6">
-            <p className="text-[#1e1812] text-sm font-medium mb-2 uppercase tracking-wide">Operating Profit</p>
-            <p className="text-[#1e1812] text-3xl font-medium">₹{operating_profit.toLocaleString('en-IN')}</p>
-            <p className="text-xs text-[#8b6f4e] mt-2">After the month's standing costs</p>
+          <div className="panel bg-white border border-accent rounded-card shadow-sm p-6">
+            <p className="text-ink text-sm font-medium mb-2 uppercase tracking-wide">Operating Profit</p>
+            <p className="text-ink text-3xl font-medium">₹{operating_profit.toLocaleString('en-IN')}</p>
+            <p className="text-xs text-ink-muted mt-2">After the month's standing costs</p>
           </div>
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
-            <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Operating Costs</p>
-            <p className="text-[#1e1812] text-3xl font-medium">₹{operating_costs.toLocaleString('en-IN')}</p>
-            <p className="text-xs text-[#8b6f4e] mt-2">
+          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+            <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Operating Costs</p>
+            <p className="text-ink text-3xl font-medium">₹{operating_costs.toLocaleString('en-IN')}</p>
+            <p className="text-xs text-ink-muted mt-2">
               Staff salary ₹{(salary?.amount || 0).toLocaleString('en-IN')} · fixed costs and petty cash
             </p>
           </div>
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6">
-            <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">Staff Salary</p>
-            <p className="text-[#1e1812] text-3xl font-medium">₹{(salary?.amount || 0).toLocaleString('en-IN')}</p>
-            <p className="text-xs text-[#8b6f4e] mt-2">
+          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+            <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Staff Salary</p>
+            <p className="text-ink text-3xl font-medium">₹{(salary?.amount || 0).toLocaleString('en-IN')}</p>
+            <p className="text-xs text-ink-muted mt-2">
               {salary?.state === 'actual'
                 ? `Actual — the payroll for ${salary.cycle.start} → ${salary.cycle.end} has been processed`
                 : `Forecast — every active employee a full month, for ${salary?.cycle?.start} → ${salary?.cycle?.end}`}
@@ -166,25 +166,25 @@ export default function PnLPage() {
           <div className={`panel bg-white border ${netLine.border} rounded-card shadow-sm p-6`}>
             <p className={`${netLine.text} text-sm font-medium mb-2 uppercase tracking-wide`}>{netLine.label}</p>
             <p className={`${netLine.text} text-3xl font-medium`}>₹{Math.abs(net_profit).toLocaleString('en-IN')}</p>
-            <p className="text-xs text-[#8b6f4e] mt-2">
+            <p className="text-xs text-ink-muted mt-2">
               {isProfit ? 'Operating profit' : 'Operating loss'} — no interest, depreciation or tax is on the books yet
             </p>
           </div>
-          <div className="panel bg-white border border-[#6b635c] rounded-card shadow-sm p-6">
-            <p className="text-[#6b635c] text-sm font-medium mb-2 uppercase tracking-wide">Profit Margin</p>
-            <p className="text-[#6b635c] text-2xl font-medium">{profit_margin.toFixed(1)}%</p>
-            <p className="text-xs text-[#8b6f4e] mt-2">Net profit as a share of the month's revenue</p>
+          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+            <p className="text-ink-soft text-sm font-medium mb-2 uppercase tracking-wide">Profit Margin</p>
+            <p className="text-ink-soft text-2xl font-medium">{profit_margin.toFixed(1)}%</p>
+            <p className="text-xs text-ink-muted mt-2">Net profit as a share of the month's revenue</p>
           </div>
         </div>
 
         <div className="space-y-4">
-          <h2 className="text-lg font-medium text-[#1e1812] mb-4">Financial Health</h2>
+          <h2 className="text-lg font-medium text-ink mb-4">Financial Health</h2>
           <div className="flex items-center justify-between space-x-6">
             <div className="flex items-center">
-              <div className={`p-2 ${toneClass} rounded-full text-white text-xs`}>
+              <div className={toneClass}>
                 {health.label}
               </div>
-              <p className="ml-2 text-[#1e1812]">{health.text}</p>
+              <p className="ml-2 text-ink">{health.text}</p>
             </div>
           </div>
         </div>
@@ -194,18 +194,18 @@ export default function PnLPage() {
             the missing parts are named here rather than left for the owner
             to work out. */}
         {missing?.length > 0 && (
-          <div className="mt-8 px-5 py-4 rounded-xl bg-amber-50 border border-amber-200">
-            <p className="text-amber-900 text-sm font-medium mb-2">
+          <div className="mt-8 px-5 py-4 rounded-xl bg-warn-wash border border-warn/40">
+            <p className="text-warn text-sm font-medium mb-2">
               This month is not fully on the books yet
             </p>
             <ul className="space-y-1">
               {missing.map((item) => (
-                <li key={item.label} className="text-amber-900 text-sm">
+                <li key={item.label} className="text-warn text-sm">
                   <span className="font-medium">{item.label}:</span> {item.message}
                 </li>
               ))}
             </ul>
-            <Link href="/finance/costs/fixed" className="inline-block mt-3 text-xs text-amber-900 underline">
+            <Link href="/finance/costs/fixed" className="inline-block mt-3 text-xs text-warn underline">
               Enter the fixed costs →
             </Link>
           </div>

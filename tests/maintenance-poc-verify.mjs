@@ -179,7 +179,9 @@ try {
   await page.waitForTimeout(1500);
 
   await check('the picker shows the rating', async () => {
-    const stars = await page.locator('.text-amber-500').first().innerText().catch(() => '');
+    // The stars, not the colour they are painted in. The rating is the thing
+    // this checks; a restyle is free to change the colour.
+    const stars = await page.locator('span').filter({ hasText: /^[★☆]+$/ }).first().innerText().catch(() => '');
     return /★/.test(stars);
   });
 

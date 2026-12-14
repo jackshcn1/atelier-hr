@@ -86,290 +86,261 @@ export default function DocumentReaderPage() {
 
   if (loading) {
     return (
-      <div style={{ padding: 60, textAlign: 'center', color: '#6b7280' }}>
-        Loading document in protected viewer...
-      </div>
+      <main className="min-h-screen bg-page text-ink">
+        <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
+          <p className="text-sm text-ink-muted">Loading document in protected viewer...</p>
+        </div>
+      </main>
     );
   }
 
   if (error || !document) {
     return (
-      <div style={{ padding: 30, maxWidth: 600, margin: '0 auto', textAlign: 'center' }}>
-        <div style={{ background: '#fee2e2', border: '1px solid #f87171', color: '#991b1b', padding: 16, borderRadius: 8 }}>
-          {error || 'Document not found.'}
+      <main className="min-h-screen bg-page text-ink">
+        <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
+          <div className="max-w-xl mx-auto text-center">
+            <div className="note bg-bad-wash border-bad-rule text-bad">
+              {error || 'Document not found.'}
+            </div>
+            <div className="mt-4">
+              <a href="/documents" className="text-accent font-medium hover:underline">
+                ← Back to Training & SOPs Hub
+              </a>
+            </div>
+          </div>
         </div>
-        <div style={{ marginTop: 16 }}>
-          <a href="/documents" style={{ color: '#2563eb', fontWeight: 600, textDecoration: 'none' }}>
-            ← Back to Training & SOPs Hub
-          </a>
-        </div>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div
-      onContextMenu={e => e.preventDefault()}
-      style={{
-        position: 'relative',
-        minHeight: '85vh',
-        maxWidth: 900,
-        margin: '0 auto',
-        userSelect: 'none',
-        WebkitUserSelect: 'none'
-      }}
-    >
-      {/* Top Reader Navigation Bar */}
-      <div
-        className="no-print"
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          background: '#111827',
-          color: 'white',
-          padding: '12px 18px',
-          borderRadius: 8,
-          marginBottom: 16,
-          flexWrap: 'wrap',
-          gap: 10
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <a
-            href="/documents"
-            style={{ color: '#93c5fd', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}
-          >
-            ← Back
-          </a>
-          <span style={{ color: '#4b5563' }}>|</span>
-          <span style={{ fontSize: 12, background: '#374151', padding: '2px 8px', borderRadius: 4 }}>
-            {document.category.toUpperCase()}
-          </span>
-          <span style={{ fontSize: 13, fontWeight: 700, color: '#f3f4f6' }}>
-            {document.title}
-          </span>
-        </div>
+    <main className="min-h-screen bg-page text-ink">
+      <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
 
-        <div style={{ fontSize: 11, color: '#9ca3af', display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span>🔒 Protected Reader</span>
-          <span>•</span>
-          <span>Viewing as: {viewerName}</span>
-        </div>
-      </div>
-
-      {/* Reader Container with Forensic Watermark Overlay */}
-      <div
-        style={{
-          position: 'relative',
-          background: 'white',
-          borderRadius: 10,
-          border: '1px solid #d1d5db',
-          boxShadow: '0 4px 12px rgba(0,0,0,0.06)',
-          overflow: 'hidden',
-          padding: document.doc_type === 'article' ? '32px 28px' : '0'
-        }}
-      >
-        {/* Repeating Dynamic Forensic Watermark Shield */}
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            pointerEvents: 'none',
-            zIndex: 20,
-            opacity: 0.07,
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignContent: 'space-around',
-            justifyContent: 'space-around',
-            padding: 20,
-            overflow: 'hidden'
-          }}
-        >
-          {Array.from({ length: 24 }).map((_, i) => (
-            <div
-              key={i}
-              style={{
-                transform: 'rotate(-28deg)',
-                fontSize: 13,
-                fontWeight: 900,
-                color: '#000000',
-                letterSpacing: 2,
-                whiteSpace: 'nowrap',
-                margin: '25px 20px',
-                userSelect: 'none'
-              }}
-            >
-              {watermarkText}
-            </div>
-          ))}
-        </div>
-
-        {/* Content Type 1: In-App Authored Article / SOP */}
-        {document.doc_type === 'article' ? (
-          <div style={{ position: 'relative', zIndex: 10 }}>
-            <div style={{ borderBottom: '2px solid #111827', paddingBottom: 14, marginBottom: 20 }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#059669', textTransform: 'uppercase' }}>
-                Atelier Restaurant Standard Operating Procedure
-              </span>
-              <h1 style={{ margin: '6px 0 6px 0', fontSize: 24, fontWeight: 800, color: '#111827' }}>
-                {document.title}
-              </h1>
-              {document.description && (
-                <p style={{ margin: 0, fontSize: 14, color: '#4b5563', lineHeight: 1.5 }}>
-                  {document.description}
-                </p>
-              )}
-            </div>
-
-            {/* Rendered HTML Content */}
-            <div
-              className="document-prose"
-              style={{
-                fontSize: 15,
-                lineHeight: 1.7,
-                color: '#1f2937'
-              }}
-              dangerouslySetInnerHTML={{ __html: document.content_html || '<p>No content added yet.</p>' }}
-            />
+        {/* Top Reader Navigation Bar */}
+        <div className="no-print flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div className="flex items-center gap-3">
+            <a href="/documents" className="btn-secondary text-xs px-3 py-1.5">
+              ← Back
+            </a>
+            <span className="text-ink-muted text-sm">Documents</span>
           </div>
-        ) : (
-          /* Content Type 2: Embedded Protected PDF Viewer */
-          <div style={{ position: 'relative', height: '80vh', width: '100%' }}>
-            {pdfSignedUrl ? (
-              <iframe
-                src={`${pdfSignedUrl}#toolbar=0&navpanes=0&scrollbar=0`}
-                title={document.title}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  border: 'none',
-                  display: 'block'
-                }}
-              />
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="pill pill-quiet">Protected Reader</span>
+            <span className="text-xs text-ink-muted">Viewing as: {viewerName}</span>
+          </div>
+        </div>
+
+        {/* The document, and the person reading it */}
+        <div className="page-head mb-8">
+          <div className="flex-1 min-w-0">
+            <h1 className="page-title">{document.title}</h1>
+            {document.description && (
+              <p className="page-purpose text-ink-muted text-base lg:text-lg mt-3">
+                {document.description}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-2 ml-auto">
+            <span className="pill pill-quiet">{document.category.toUpperCase()}</span>
+          </div>
+        </div>
+
+        {/* Reader Container with Forensic Watermark Overlay */}
+        <div
+          onContextMenu={e => e.preventDefault()}
+          className="relative mx-auto max-w-[900px] min-h-[85vh] select-none"
+        >
+          <div
+            className={`relative bg-surface border border-rule rounded-card overflow-hidden ${document.doc_type === 'article' ? 'p-8' : ''}`}
+          >
+            {/* Repeating Dynamic Forensic Watermark Shield */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 z-20 opacity-[0.07] pointer-events-none flex flex-wrap content-around justify-around p-5 overflow-hidden"
+            >
+              {Array.from({ length: 24 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="rotate-[-28deg] text-2xs font-medium text-ink tracking-widest whitespace-nowrap m-6 select-none"
+                >
+                  {watermarkText}
+                </div>
+              ))}
+            </div>
+
+            {/* Content Type 1: In-App Authored Article / SOP */}
+            {document.doc_type === 'article' ? (
+              <div className="relative z-10">
+                <div className="border-b-2 border-ink pb-4 mb-6">
+                  <span className="text-2xs uppercase tracking-wide text-good">
+                    Atelier Restaurant Standard Operating Procedure
+                  </span>
+                </div>
+
+                {/* Rendered HTML Content */}
+                <div
+                  className="document-prose"
+                  dangerouslySetInnerHTML={{ __html: document.content_html || '<p>No content added yet.</p>' }}
+                />
+              </div>
             ) : (
-              <div style={{ padding: 40, textAlign: 'center', color: '#6b7280' }}>
-                Generating secure document link...
+              /* Content Type 2: Embedded Protected PDF Viewer */
+              <div className="relative h-[80vh] w-full">
+                {pdfSignedUrl ? (
+                  <iframe
+                    src={`${pdfSignedUrl}#toolbar=0&navpanes=0&scrollbar=0`}
+                    title={document.title}
+                    className="block h-full w-full border-0"
+                  />
+                ) : (
+                  <div className="p-10 text-center text-ink-muted">
+                    Generating secure document link...
+                  </div>
+                )}
               </div>
             )}
           </div>
-        )}
-      </div>
+        </div>
 
-      {/* Strict Anti-Print & Rich Article Content Styles */}
-      <style jsx global>{`
-        @media print {
-          body {
-            display: none !important;
+        {/* Strict Anti-Print & Rich Article Content Styles */}
+        <style jsx global>{`
+          /* The Atelier tokens, spelled out for the article body. The HTML
+             inside a document is written by hand and stored in the database,
+             so it cannot carry Tailwind classes of its own — these are the
+             same values the rest of the app uses. */
+          :root {
+            --doc-ink: #1A1613;
+            --doc-ink-soft: #57504A;
+            --doc-ink-muted: #7A7168;
+            --doc-rule: #E2DCD2;
+            --doc-rule-soft: #EFE9E0;
+            --doc-page: #F7F4EF;
+            --doc-surface: #FFFDFA;
+            --doc-accent: #A8410F;
+            --doc-accent-wash: #FBEEE3;
+            --doc-good: #15803D;
+            --doc-good-wash: #F1F6EF;
+            --doc-good-rule: #C9E0C4;
+            --doc-warn: #B45309;
+            --doc-warn-wash: #FBF4E8;
+            --doc-warn-rule: #EBD9B6;
           }
-        }
-        .document-prose h2 {
-          font-size: 18px;
-          font-weight: 800;
-          color: #111827;
-          margin: 28px 0 12px 0;
-          padding-bottom: 6px;
-          border-bottom: 1.5px solid #e5e7eb;
-        }
-        .document-prose h3 {
-          font-size: 16px;
-          font-weight: 700;
-          color: #1e3a8a;
-          margin: 22px 0 8px 0;
-        }
-        .document-prose h4 {
-          font-size: 14px;
-          font-weight: 700;
-          color: #374151;
-          margin: 16px 0 6px 0;
-        }
-        .document-prose p {
-          margin: 0 0 12px 0;
-        }
-        .document-prose ul, .document-prose ol {
-          margin: 0 0 16px 0;
-          padding-left: 22px;
-        }
-        .document-prose li {
-          margin-bottom: 6px;
-        }
-        .document-prose table {
-          width: 100%;
-          border-collapse: collapse;
-          margin: 14px 0 20px 0;
-          font-size: 13px;
-          background: white;
-          border-radius: 6px;
-          overflow: hidden;
-          box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-        }
-        .document-prose th {
-          background: #f1f5f9;
-          color: #0f172a;
-          font-weight: 700;
-          text-align: left;
-          padding: 10px 12px;
-          border: 1px solid #cbd5e1;
-        }
-        .document-prose td {
-          padding: 10px 12px;
-          border: 1px solid #e2e8f0;
-          vertical-align: top;
-          color: #334155;
-        }
-        .document-prose tr:nth-child(even) {
-          background: #f8fafc;
-        }
-        .document-prose .badge-binary {
-          display: inline-block;
-          padding: 2px 8px;
-          border-radius: 12px;
-          font-size: 11px;
-          font-weight: 700;
-          background: #fef3c7;
-          color: #92400e;
-          border: 1px solid #fde68a;
-        }
-        .document-prose .badge-proportional {
-          display: inline-block;
-          padding: 2px 8px;
-          border-radius: 12px;
-          font-size: 11px;
-          font-weight: 700;
-          background: #e0f2fe;
-          color: #0369a1;
-          border: 1px solid #bae6fd;
-        }
-        .document-prose .callout-box {
-          background: #f0fdf4;
-          border: 1px solid #86efac;
-          border-left: 4px solid #10b981;
-          border-radius: 6px;
-          padding: 14px 16px;
-          margin: 16px 0 20px 0;
-          font-size: 13px;
-          color: #166534;
-        }
-        .document-prose .example-box {
-          background: #f8fafc;
-          border: 1px solid #cbd5e1;
-          border-left: 4px solid #3b82f6;
-          border-radius: 6px;
-          padding: 14px 16px;
-          margin: 14px 0 20px 0;
-          font-size: 13px;
-          color: #1e293b;
-        }
-        .document-prose code {
-          background: #f1f5f9;
-          color: #0f172a;
-          padding: 2px 6px;
-          border-radius: 4px;
-          font-size: 12px;
-          font-family: monospace;
-        }
-      `}</style>
-    </div>
+          @media print {
+            body {
+              display: none !important;
+            }
+          }
+          .document-prose {
+            font-size: 15px;
+            line-height: 1.7;
+            color: var(--doc-ink);
+          }
+          .document-prose h2 {
+            font-size: 18px;
+            font-weight: 500;
+            color: var(--doc-ink);
+            margin: 28px 0 12px 0;
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--doc-rule);
+          }
+          .document-prose h3 {
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--doc-ink-soft);
+            margin: 22px 0 8px 0;
+          }
+          .document-prose h4 {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--doc-ink-soft);
+            margin: 16px 0 6px 0;
+          }
+          .document-prose p {
+            margin: 0 0 12px 0;
+          }
+          .document-prose ul, .document-prose ol {
+            margin: 0 0 16px 0;
+            padding-left: 22px;
+          }
+          .document-prose li {
+            margin-bottom: 6px;
+          }
+          .document-prose table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 14px 0 20px 0;
+            font-size: 13px;
+            background: var(--doc-surface);
+            border: 1px solid var(--doc-rule);
+          }
+          .document-prose th {
+            background: var(--doc-page);
+            color: var(--doc-ink);
+            font-weight: 500;
+            text-align: left;
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--doc-rule);
+          }
+          .document-prose td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--doc-rule-soft);
+            vertical-align: top;
+            color: var(--doc-ink-soft);
+          }
+          .document-prose tr:nth-child(even) {
+            background: var(--doc-page);
+          }
+          .document-prose .badge-binary {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 500;
+            background: var(--doc-warn-wash);
+            color: var(--doc-warn);
+            border: 1px solid var(--doc-warn-rule);
+          }
+          .document-prose .badge-proportional {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 500;
+            background: var(--doc-accent-wash);
+            color: var(--doc-accent);
+            border: 1px solid var(--doc-warn-rule);
+          }
+          .document-prose .callout-box {
+            background: var(--doc-good-wash);
+            border: 1px solid var(--doc-good-rule);
+            border-left: 3px solid var(--doc-good);
+            border-radius: 2px;
+            padding: 14px 16px;
+            margin: 16px 0 20px 0;
+            font-size: 13px;
+            color: var(--doc-good);
+          }
+          .document-prose .example-box {
+            background: var(--doc-page);
+            border: 1px solid var(--doc-rule);
+            border-left: 3px solid var(--doc-accent);
+            border-radius: 2px;
+            padding: 14px 16px;
+            margin: 14px 0 20px 0;
+            font-size: 13px;
+            color: var(--doc-ink-soft);
+          }
+          .document-prose code {
+            background: var(--doc-page);
+            color: var(--doc-ink);
+            padding: 2px 6px;
+            border-radius: 2px;
+            font-size: 12px;
+            font-family: monospace;
+          }
+        `}</style>
+      </div>
+    </main>
   );
 }

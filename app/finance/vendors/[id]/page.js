@@ -317,7 +317,7 @@ export default function SupplierDetailPage({ params }) {
                     {ledger.rows.map((row) => (
                       <tr key={row.key}>
                         <td className="table-cell whitespace-nowrap">{dateText(row.date)}</td>
-                        <td className={`table-cell ${row.kind === 'note' ? 'text-emerald-700' : ''}`}>
+                        <td className={`table-cell ${row.kind === 'note' ? 'text-good' : ''}`}>
                           {row.number}
                           {row.kind === 'bill' && row.file && (
                             <a
@@ -335,7 +335,7 @@ export default function SupplierDetailPage({ params }) {
                         </td>
                         <td
                           className={`table-cell text-right font-medium ${
-                            row.kind === 'note' ? 'text-emerald-700' : ''
+                            row.kind === 'note' ? 'text-good' : ''
                           }`}
                         >
                           {row.kind === 'note' ? `− ${money(row.amount)}` : ''}

@@ -91,11 +91,11 @@ export default function MaintenancePage() {
   const pendingApprovalJobs = jobs.filter(j => j.status === 'pending_approval');
 
   return (
-    <main className="min-h-screen bg-[#f6f4f2] text-[#1e1812]">
+    <main className="min-h-screen bg-page text-ink">
       <div className="max-w-6xl mx-auto px-6 py-16 lg:py-24">
         <div className="flex items-center gap-3 mb-6">
           <Link href="/operations" className="btn-secondary text-xs px-3 py-1.5">← Operations</Link>
-          <span className="text-[#8b6f4e] text-sm">Operations / Maintenance</span>
+          <span className="text-ink-muted text-sm">Operations / Maintenance</span>
         </div>
         <div className="page-head mb-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
@@ -106,14 +106,14 @@ export default function MaintenancePage() {
 
         {/* Super Admin Approval Banner */}
         {isAdmin && pendingApprovalJobs.length > 0 && (
-          <div className="mb-8 p-5 bg-[#fffbeb] border border-[#fef3c7] rounded-card shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="mb-8 p-5 bg-warn-wash border border-warn/40 rounded-card shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
-              <h3 className="font-serif text-lg text-[#92400e]">⚠️ Approval Action Required</h3>
-              <p className="text-xs text-[#b45309] mt-1">There are {pendingApprovalJobs.length} maintenance request(s) waiting for super-admin approval.</p>
+              <h3 className="font-serif text-lg text-warn">Approval Action Required</h3>
+              <p className="text-xs text-warn mt-1">There are {pendingApprovalJobs.length} maintenance request(s) waiting for super-admin approval.</p>
             </div>
             <div className="flex gap-2 flex-wrap">
               {pendingApprovalJobs.map(j => (
-                <div key={j.id} className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-control border border-[#fde68a] text-xs">
+                <div key={j.id} className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-control border border-warn/40 text-xs">
                   <span>{j.id}</span>
                   <Link href={`/operations/maintenance/${j.id}`} className="hover:underline text-ink font-medium">Open Job →</Link>
                 </div>
@@ -125,7 +125,7 @@ export default function MaintenancePage() {
         {/* Filters/Sort */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6 items-end">
             <div>
-                <span className="text-xs font-medium text-[#6b635c] mb-1 block">Raised in last:</span>
+                <span className="text-xs font-medium text-ink-soft mb-1 block">Raised in last:</span>
                 <select className="field text-sm bg-white" onChange={e => { setDateRange(e.target.value); setRequestFilter(e.target.value); }}>
                     <option value="All">All time</option>
                     <option value="3 days">3 days</option>
@@ -136,7 +136,7 @@ export default function MaintenancePage() {
                 </select>
             </div>
             <div>
-                <span className="text-xs font-medium text-[#6b635c] mb-1 block">Service type:</span>
+                <span className="text-xs font-medium text-ink-soft mb-1 block">Service type:</span>
                 <select className="field text-sm bg-white" value={serviceFilter} onChange={e => setServiceFilter(e.target.value)}>
                     <option value="All">All</option>
                     <option value="Routine Service">Routine Service</option>
@@ -153,7 +153,7 @@ export default function MaintenancePage() {
                 />
             </div>
             <div>
-                <span className="text-xs font-medium text-[#6b635c] mb-1 block">Completion:</span>
+                <span className="text-xs font-medium text-ink-soft mb-1 block">Completion:</span>
                 <select className="field text-sm bg-white" value={completionFilter} onChange={e => setCompletionFilter(e.target.value)}>
                     <option value="All">All</option>
                     <option value="Completed">Completed</option>
@@ -163,14 +163,14 @@ export default function MaintenancePage() {
             {dateRange === 'custom' && (
                 <div className="sm:col-span-2 lg:col-span-4 flex items-center gap-2">
                     <input type="number" min="1" max="365" value={customDays} onChange={e => setCustomDays(Number(e.target.value))} className="field text-sm w-24 bg-white" />
-                    <span className="text-xs text-[#8b6f4e]">days ago</span>
+                    <span className="text-xs text-ink-muted">days ago</span>
                 </div>
             )}
         </div>
 
-        <table className="w-full text-sm bg-white border border-[#ebe8e4] rounded-card p-4">
+        <table className="w-full text-sm bg-white border border-rule rounded-card p-4">
           <thead>
-            <tr className="border-b border-[#ebe8e4]">
+            <tr className="border-b border-rule">
               <th className="px-4 py-3 text-left">Job ID</th>
               <th className="px-4 py-3 text-left">Asset number</th>
               <th className="px-4 py-3 text-left">Asset name</th>
@@ -181,8 +181,8 @@ export default function MaintenancePage() {
           </thead>
           <tbody>
             {filteredJobs.map(job => (
-              <tr key={job.id} className="border-b border-[#ebe8e4]">
-                <td className="px-4 py-3"><Link href={`/operations/maintenance/${job.id}`} className="text-[#8b6f4e] hover:underline">{job.id}</Link></td>
+              <tr key={job.id} className="border-b border-rule">
+                <td className="px-4 py-3"><Link href={`/operations/maintenance/${job.id}`} className="text-accent hover:underline">{job.id}</Link></td>
                 <td className="px-4 py-3">{job.asset_serial || '-'}</td>
                 <td className="px-4 py-3">{job.assets ? (job.assets.name || '-') : (job.asset_name || '-')}</td>
                 <td className="px-4 py-3">{job.requested_at ? new Date(job.requested_at).toLocaleDateString() : '-'}</td>

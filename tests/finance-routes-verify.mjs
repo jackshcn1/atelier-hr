@@ -515,7 +515,13 @@ await check('a salary advance is cash out, not cost', () => {
 // the month replaces the expected amount rather than adding to it, so the
 // same rent is never counted twice.
 const standingGET = (await import('../app/api/finance/fixed-costs/route.js')).GET;
-const standing = await json(await standingGET(req('/api/finance/fixed-costs?month=2026-11')));
+const pettyGET = (await import('../app/api/finance/petty-cash/route.js')).GET;
+// The standing costs of **the month the P&L answered for**. A fixed month
+// here would compare two different months and blame the books for it — this
+// check was written in November 2026, when the current month and the fixed
+// month were the same one.
+const pnlPeriod = pnl.body.data.period;
+const standing = await json(await standingGET(req(`/api/finance/fixed-costs?month=${pnlPeriod.key}`)));
 
 await check('the standing costs answer with what the month is expected to cost', () => {
   if (standing.status !== 200) throw new Error(`status ${standing.status}`);
@@ -538,12 +544,65 @@ await check('a standing cost is counted once — the invoice replaces the expect
   }
 });
 
-await check('the standing costs are counted as costs of the month', () => {
-  const d = pnl.body.data;
-  const expected = standing.body.totals.recognised;
-  if (Math.abs(d.operating_costs - (d.salary.amount + expected)) > 0.01) {
-    throw new Error(`operating costs ₹${d.operating_costs}, but salary ₹${d.salary.amount} + standing ₹${expected}`);
+/**
+ * The operating costs of the month, and the three figures they are made of,
+ * read one after another.
+ *
+ * **The books move during the working day.** A bill that lands between two
+ * reads of the same figure makes the two disagree, and the bill is real — the
+ * figures are not wrong, the book moved. So the P&L is read a second time at
+ * the end: if it came back different, the book moved while the three were
+ * being read, and the comparison cannot say anything.
+ *
+ * The three are read together on purpose. Read apart — the P&L now and the
+ * standing costs some minutes later — the book has that whole gap in which to
+ * move, and the check then fails for a figure that was right when it was
+ * read.
+ */
+async function readOperatingCosts() {
+  const pnl = await json(await pnlGET(req('/api/finance/pnl')));
+  const period = pnl.body.data.period;
+  const standing = await json(await standingGET(req(`/api/finance/fixed-costs?month=${period.key}`)));
+  const petty = await json(await pettyGET(req('/api/finance/petty-cash')));
+  const pettyOfMonth = (petty.body.data || [])
+    .filter((row) => row.type === 'expense' && row.date >= period.start && row.date <= period.end)
+    .reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  const closing = await json(await pnlGET(req('/api/finance/pnl')));
+
+  return {
+    operating: pnl.body.data.operating_costs,
+    salary: pnl.body.data.salary.amount,
+    recognised: standing.body.totals.recognised,
+    pettyOfMonth,
+    expected: pnl.body.data.salary.amount + standing.body.totals.recognised + pettyOfMonth,
+    // **The book moved while the three were being read.** Only the figures
+    // this check compares can move it — a fixed invoice, a petty expense, the
+    // salary — so this says whether the disagreement is the P&L's own.
+    moved: Math.abs(closing.body.data.operating_costs - pnl.body.data.operating_costs) > 0.01,
+  };
+}
+
+await check('the standing costs are counted as costs of the month', async () => {
+  const figures = await readOperatingCosts();
+  if (Math.abs(figures.operating - figures.expected) <= 0.01) return;
+
+  // **They disagree.** The book did not move while they were read, so the
+  // disagreement is the P&L's own and it is reported.
+  if (!figures.moved) {
+    throw new Error(`operating costs ₹${figures.operating}, but salary ₹${figures.salary} + standing ₹${figures.recognised} + petty ₹${figures.pettyOfMonth}`);
   }
+
+  // The book moved while the three were read, so the figures are read again
+  // before the disagreement is believed.
+  const again = await readOperatingCosts();
+  if (Math.abs(again.operating - again.expected) <= 0.01) return;
+  if (!again.moved) {
+    throw new Error(`operating costs ₹${again.operating}, but salary ₹${again.salary} + standing ₹${again.recognised} + petty ₹${again.pettyOfMonth}`);
+  }
+
+  // The book moved twice over. The comparison cannot say anything about the
+  // P&L, so it says so — and the check is worth running again on its own.
+  throw new Error('the books moved while the check was running — run it again on its own');
 });
 
 const bills = await json(await expensesGET(req('/api/finance/expenses?view=bills')));

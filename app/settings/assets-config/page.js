@@ -183,12 +183,12 @@ export default function AssetConfigPage() {
 
         {message && (
           <div className="panel bg-white border border-rule-soft rounded-card mb-5">
-            <div className="panel-body p-4 text-sm text-[#15803D]">{message}</div>
+            <div className="panel-body p-4 text-sm text-good">{message}</div>
           </div>
         )}
         {error && (
-          <div className="panel bg-white border border-[#EBC9C2] rounded-card mb-5">
-            <div className="panel-body p-4 text-sm text-[#A41B1B]">{error}</div>
+          <div className="panel bg-white border border-bad/40 rounded-card mb-5">
+            <div className="panel-body p-4 text-sm text-bad">{error}</div>
           </div>
         )}
 

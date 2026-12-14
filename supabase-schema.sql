@@ -60,6 +60,28 @@ create table employees (
   created_at timestamptz default now()
 );
 
+-- 2b. Employee salary -------------------------------------------------
+-- What each employee is paid, on a table of its own.
+--
+-- The salary used to ride on the employee's own record, and the rule that
+-- let a colleague's row be read let the salary be read with it — in the page
+-- and through the API. Here it has a rule of its own: a super admin reads
+-- every salary, and everybody else reads their own and nobody else's.
+--
+-- The two columns on `employees` are still there and still hold the figures,
+-- so that an app which reads them keeps working; they are dropped by the
+-- migration that follows the deploy. Until then the two are kept in step by
+-- the trigger below.
+create table employee_salary (
+  employee_id text primary key references employees(employee_id) on delete cascade,
+  current_fixed_salary numeric not null default 0,
+  current_variable_salary numeric not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+comment on table employee_salary is
+  'What each employee is paid. Read by a super admin, and by the person whose salary it is.';
+
 -- 3. Salary history -------------------------------------------------
 create table salary_history (
   id bigint generated always as identity primary key,
@@ -381,6 +403,7 @@ insert into payroll_settings (id) values (1);
 -- =====================================================================
 
 alter table employees enable row level security;
+alter table employee_salary enable row level security;
 alter table salary_history enable row level security;
 alter table track_record enable row level security;
 alter table documents enable row level security;
@@ -410,6 +433,29 @@ create or replace function my_department() returns text as $$
   select department from profiles where id = auth.uid();
 $$ language sql security definer;
 
+-- helper: is the logged-in user a super admin? The salary is theirs alone.
+--
+-- **This file is the simplified shape** — a fresh project with one admin and
+-- a set of department heads. There is no super-admin flag and no permission
+-- map here, so the admin is the super admin. The live project draws the
+-- line differently (a flag, or the role, and not `edit_employees`); see
+-- `supabase/migrations/20261214120000_salary_leaves_the_employee_record.sql`.
+create or replace function is_super_admin() returns boolean as $$
+  select exists (
+    select 1 from profiles
+     where id = auth.uid() and role = 'admin'
+  );
+$$ language sql security definer;
+
+-- helper: the employee id of the person signed in
+create or replace function my_employee_id() returns text as $$
+  select e.employee_id
+    from employees e
+   where lower(e.email) = lower(auth.jwt() ->> 'email')
+     and e.deleted_at is null
+   limit 1;
+$$ language sql stable security definer;
+
 -- Employees: admins see all, department heads see their department
 create policy "employees_select" on employees for select
   using (is_admin() or department = my_department());
@@ -436,11 +482,92 @@ for each row execute function guard_employee_delete_toggle();
 
 -- Salary history / track record / documents / training: scoped by the
 -- employee's department, admins see all
+--
+-- **The salary history is not department-scoped any more.** It carries the
+-- same figures with the dates against them, and a super admin and the person
+-- whose history it is are the only two who may read it.
 create policy "salary_history_all" on salary_history for all
-  using (is_admin() or exists (
-    select 1 from employees e where e.employee_id = salary_history.employee_id
-    and e.department = my_department()
-  ));
+  using (is_super_admin() or employee_id = my_employee_id());
+
+-- **The salary itself.** A super admin reads every salary; everybody else
+-- reads their own, and nobody else's.
+create policy "employee_salary_read" on employee_salary for select
+  using (is_super_admin() or employee_id = my_employee_id());
+create policy "employee_salary_write" on employee_salary for all
+  using (is_admin())
+  with check (is_admin());
+
+-- **The two copies are kept in step by the database**, in both directions:
+-- the old app writes the employee's own record and this table follows, and
+-- the new app writes this table and the old columns follow. Each side is
+-- only written when the figure there is different, so the second pass finds
+-- nothing to change and the chain stops.
+create or replace function sync_employee_salary() returns trigger as $$
+declare
+  target_id text;
+  fixed_amount numeric;
+  variable_amount numeric;
+begin
+  target_id := NEW.employee_id;
+  fixed_amount := coalesce(NEW.current_fixed_salary, 0);
+  variable_amount := coalesce(NEW.current_variable_salary, 0);
+
+  insert into employee_salary as es
+         (employee_id, current_fixed_salary, current_variable_salary, updated_at)
+  values (target_id, fixed_amount, variable_amount, now())
+  on conflict (employee_id) do update
+     set current_fixed_salary = excluded.current_fixed_salary,
+         current_variable_salary = excluded.current_variable_salary,
+         updated_at = now()
+   where es.current_fixed_salary is distinct from excluded.current_fixed_salary
+      or es.current_variable_salary is distinct from excluded.current_variable_salary;
+
+  perform set_config('app.salary_sync', 'on', true);
+  update employees
+     set current_fixed_salary = fixed_amount,
+         current_variable_salary = variable_amount
+   where employee_id = target_id
+     and (current_fixed_salary is distinct from fixed_amount
+       or current_variable_salary is distinct from variable_amount);
+  perform set_config('app.salary_sync', 'off', true);
+
+  return NEW;
+end;
+$$ language plpgsql security definer;
+
+create trigger employees_salary_sync
+  after insert or update of current_fixed_salary, current_variable_salary
+  on employees
+  for each row execute function sync_employee_salary();
+
+create trigger employee_salary_sync
+  after insert or update on employee_salary
+  for each row execute function sync_employee_salary();
+
+-- The guard on the old columns, with the one way past it. The sync is not
+-- a person changing a salary — it is the database carrying one change to
+-- the other side of the same fact — so it must not be stopped by the guard
+-- that is there to stop a person. The flag is set by the sync alone.
+create or replace function guard_salary_columns() returns trigger as $$
+begin
+  if coalesce(current_setting('app.salary_sync', true), '') = 'on' then
+    return NEW;
+  end if;
+
+  if (
+    NEW.current_fixed_salary   is distinct from OLD.current_fixed_salary or
+    NEW.current_variable_salary is distinct from OLD.current_variable_salary or
+    NEW.variable_pay_scheme    is distinct from OLD.variable_pay_scheme
+  ) and not is_admin() then
+    raise exception 'Only the owner or a payroll admin can change salary details';
+  end if;
+  return NEW;
+end;
+$$ language plpgsql security definer;
+
+create trigger employees_salary_guard
+  before update on employees
+  for each row execute function guard_salary_columns();
 
 create policy "track_record_all" on track_record for all
   using (is_admin() or exists (
@@ -463,7 +590,7 @@ create policy "training_all" on training_records for all
 -- Departments and templates: everyone logged in can read, only admin edits
 create policy "departments_read" on departments for select using (true);
 create policy "departments_write" on departments for all using (is_admin());
-create policy "doc_templates_read" on doc_templates for select using (true);
+create policy "doc_templates_read" on doc_templates for select to authenticated using (true);
 create policy "doc_templates_write" on doc_templates for all using (is_admin());
 
 -- Payroll and exit records: admin only (sensitive company-wide data)
@@ -524,7 +651,7 @@ create policy "payroll_settings_read_all" on payroll_settings for select using (
 create policy "employee_sensitive_info_admin" on employee_sensitive_info for all using (is_admin());
 
 -- Company policies: everyone logged in can read (for onboarding docs), admin writes
-create policy "company_policies_read" on company_policies for select using (true);
+create policy "company_policies_read" on company_policies for select to authenticated using (true);
 create policy "company_policies_write" on company_policies for all using (is_admin());
 
 -- Deposit settings: admin only
@@ -640,10 +767,16 @@ create policy "interview_evaluations_write" on interview_evaluations for all to 
 create policy "offers_read" on offers for select to authenticated using (true);
 create policy "offers_write" on offers for all to authenticated using (is_admin());
 
-create policy "candidates_anon_read_token" on candidates for select to anon using (true);
-create policy "interview_evaluations_anon_insert" on interview_evaluations for insert to anon with check (
-  candidate_id is not null and interviewer_name is not null and interviewer_name != ''
-);
+-- The interview sheet is served by the server: /api/interview/<token> checks
+-- the token and hands over the one candidate it names, with the service key.
+-- The anon role has nothing here.
+--
+-- It used to have the lot. The policy was written `using (true)` while its
+-- own comment said the token decided the row, so anybody with the public
+-- anon key could read every candidate in the book - names, emails, phone
+-- numbers, the CV paths, the salary expectations, the rejection notes - and
+-- the token of every candidate, which is the secret the interview link is
+-- made of. Do not give anon a rule on this module.
 
 -- =====================================================================
 -- 19. Marketing Spend Tracking

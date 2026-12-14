@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { createClient } from '../../../../lib/supabaseClient';
 import { computeSalarySplit } from '../../../../lib/salarySplit';
+import { attachSalary, salaryText, saveSalary, EMPLOYEE_DIRECTORY_COLUMNS } from '../../../../lib/employeeSalary';
 
 const RATING_LABELS = {
   5: 'Outstanding',
@@ -12,12 +13,13 @@ const RATING_LABELS = {
   1: 'Unsatisfactory',
 };
 
+/** The tone each rating wears on the screen. */
 const RATING_COLOURS = {
-  5: { bg: '#ecfdf5', fg: '#065f46' },
-  4: { bg: '#f0fdf4', fg: '#166534' },
-  3: { bg: '#fffbeb', fg: '#92400e' },
-  2: { bg: '#fff7ed', fg: '#9a3412' },
-  1: { bg: '#fef2f2', fg: '#991b1b' },
+  5: 'pill-good',
+  4: 'pill-good',
+  3: 'pill-warn',
+  2: 'pill-warn',
+  1: 'pill-bad',
 };
 
 const EMPTY_FORM = {
@@ -50,10 +52,12 @@ export default function EmployeeAppraisalPage() {
   async function load() {
     setLoading(true);
     const [{ data: emp }, { data: list }, { data: desig }] = await Promise.all([
-      supabase.from('employees').select('*').eq('employee_id', id).maybeSingle(),
+      supabase.from('employees').select(EMPLOYEE_DIRECTORY_COLUMNS).eq('employee_id', id).maybeSingle(),
       supabase.from('employee_appraisals').select('*').eq('employee_id', id).order('appraisal_date', { ascending: false }),
       supabase.from('designations').select('name').order('name'),
     ]);
+    // The salary is put on afterwards, and only where the reader may see it.
+    if (emp) await attachSalary(supabase, [emp]);
     setEmployee(emp || null);
     setAppraisals(list || []);
     setDesignations((desig || []).map(d => d.name));
@@ -94,10 +98,12 @@ export default function EmployeeAppraisalPage() {
         const prevFixed = Number(employee?.current_fixed_salary || 0);
         const prevVariable = Number(employee?.current_variable_salary || 0);
 
-        await supabase.from('employees').update({
-          current_fixed_salary: Number(form.new_fixed),
-          current_variable_salary: Number(form.new_variable || 0),
-        }).eq('employee_id', id);
+        // **The salary is written to its own table**, which is where it is
+        // read from now on too.
+        await saveSalary(supabase, id, {
+          fixed: Number(form.new_fixed),
+          variable: Number(form.new_variable || 0),
+        });
 
         await supabase.from('audit_log').insert([{
           actor: user?.email || 'unknown',
@@ -129,7 +135,7 @@ export default function EmployeeAppraisalPage() {
         await supabase.from('employees').update({ designation: form.new_designation }).eq('employee_id', id);
       }
 
-      setMessage('✓ Appraisal recorded.');
+      setMessage('Appraisal recorded.');
       setForm({ ...EMPTY_FORM, appraisal_date: new Date().toISOString().slice(0, 10) });
       await load();
     } catch (err) {
@@ -146,8 +152,8 @@ export default function EmployeeAppraisalPage() {
     await load();
   }
 
-  if (loading) return <div style={{ padding: 40, textAlign: 'center', color: '#6b7280' }}>Loading appraisals…</div>;
-  if (!employee) return <div style={{ padding: 40, textAlign: 'center', color: '#6b7280' }}>Employee not found.</div>;
+  if (loading) return <div className="py-12 text-center text-sm text-ink-muted">Loading appraisals…</div>;
+  if (!employee) return <div className="py-12 text-center text-sm text-ink-muted">Employee not found.</div>;
 
   const rated = appraisals.filter(a => a.rating);
   const avgRating = rated.length > 0
@@ -156,71 +162,72 @@ export default function EmployeeAppraisalPage() {
   const latest = appraisals[0] || null;
 
   return (
-    <div style={{ maxWidth: 1000, margin: '0 auto', paddingBottom: 60 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
+    <div className="pb-16">
+      <div className="page-head">
         <div>
-          <h1 style={{ margin: '0 0 4px 0', fontSize: 22, fontWeight: 800, color: '#111827' }}>
-            Performance Appraisals
-          </h1>
-          <p style={{ color: '#666', margin: 0, fontSize: 14 }}>
+          <h1 className="page-title">Performance Appraisals</h1>
+          <p className="page-purpose">
             {employee.name} · {employee.designation || 'Staff'} · {employee.department || 'All'}
           </p>
         </div>
-        <a href={`/employees/${id}`}
-          style={{ background: '#6b7280', color: 'white', padding: '7px 14px', borderRadius: 6, textDecoration: 'none', fontWeight: 700, fontSize: 12 }}>
-          ← Back to employee
-        </a>
+        <div className="flex items-center gap-2">
+          <a href={`/employees/${id}`} className="btn-secondary">← Back to employee</a>
+        </div>
       </div>
 
-      {error && <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 6, padding: 12, marginBottom: 14, color: '#991b1b', fontSize: 13 }}>{error}</div>}
-      {message && <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 6, padding: 12, marginBottom: 14, color: '#065f46', fontSize: 13 }}>{message}</div>}
+      {error && (
+        <div className="panel bg-bad-wash border-bad rounded-card p-4 mb-6 text-sm text-bad">{error}</div>
+      )}
+      {message && (
+        <div className="panel bg-good-wash border-good rounded-card p-4 mb-6 text-sm text-good">{message}</div>
+      )}
 
       {/* Summary */}
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
+      <div className="flex gap-3 flex-wrap mb-8">
         {[
           { label: 'Appraisals recorded', value: appraisals.length },
           { label: 'Average rating', value: avgRating !== null ? `${avgRating} / 5` : '—' },
           { label: 'Latest rating', value: latest ? `${latest.rating} / 5` : '—' },
           { label: 'Next review due', value: latest?.next_review_date || '—' },
         ].map(s => (
-          <div key={s.label} style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: 8, padding: '12px 18px', flex: '1 1 170px' }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', textTransform: 'uppercase' }}>{s.label}</div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: '#111827', marginTop: 2 }}>{s.value}</div>
+          <div key={s.label} className="panel flex-1 basis-[170px] px-4 py-3">
+            <div className="text-2xs uppercase tracking-wide text-ink-muted">{s.label}</div>
+            <div className="font-serif text-xl text-ink mt-1">{s.value}</div>
           </div>
         ))}
       </div>
 
       {/* Record a new appraisal */}
-      <form onSubmit={saveAppraisal} style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: 10, padding: 18, marginBottom: 24 }}>
-        <h2 style={{ margin: '0 0 14px 0', fontSize: 16, fontWeight: 800, color: '#111827' }}>Record an appraisal</h2>
+      <form onSubmit={saveAppraisal} className="panel panel-body mb-8">
+        <h2 className="panel-title mb-4">Record an appraisal</h2>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12, marginBottom: 12 }}>
-          <label style={{ fontSize: 12, fontWeight: 700, color: '#374151' }}>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3 mb-3">
+          <label className="field-label">
             Appraisal date
             <input type="date" required value={form.appraisal_date}
               onChange={e => setForm({ ...form, appraisal_date: e.target.value })}
-              style={{ display: 'block', width: '100%', marginTop: 4, padding: '7px 10px', borderRadius: 6, border: '1.5px solid #cbd5e1' }} />
+              className="field" />
           </label>
 
-          <label style={{ fontSize: 12, fontWeight: 700, color: '#374151' }}>
+          <label className="field-label">
             Period covered
             <input type="text" placeholder="e.g. Aug 20 – Sep 19" value={form.period_covered}
               onChange={e => setForm({ ...form, period_covered: e.target.value })}
-              style={{ display: 'block', width: '100%', marginTop: 4, padding: '7px 10px', borderRadius: 6, border: '1.5px solid #cbd5e1' }} />
+              className="field" />
           </label>
 
-          <label style={{ fontSize: 12, fontWeight: 700, color: '#374151' }}>
+          <label className="field-label">
             Rating
             <select value={form.rating} onChange={e => setForm({ ...form, rating: Number(e.target.value) })}
-              style={{ display: 'block', width: '100%', marginTop: 4, padding: '7px 10px', borderRadius: 6, border: '1.5px solid #cbd5e1' }}>
+              className="field">
               {[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{n} — {RATING_LABELS[n]}</option>)}
             </select>
           </label>
 
-          <label style={{ fontSize: 12, fontWeight: 700, color: '#374151' }}>
+          <label className="field-label">
             Change designation
             <select value={form.new_designation} onChange={e => setForm({ ...form, new_designation: e.target.value })}
-              style={{ display: 'block', width: '100%', marginTop: 4, padding: '7px 10px', borderRadius: 6, border: '1.5px solid #cbd5e1' }}>
+              className="field">
               <option value="">No change</option>
               {designations.map(d => <option key={d} value={d}>{d}</option>)}
             </select>
@@ -228,104 +235,100 @@ export default function EmployeeAppraisalPage() {
         </div>
 
         {/* Optional salary change */}
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700, color: '#374151', marginBottom: 10, cursor: 'pointer' }}>
-          <input type="checkbox" checked={form.apply_salary_change}
+        <label className="flex items-center gap-2 text-sm text-ink mb-3 cursor-pointer">
+          <input type="checkbox" className="accent-ink" checked={form.apply_salary_change}
             onChange={e => setForm({ ...form, apply_salary_change: e.target.checked })} />
           Increase salary as part of this appraisal
         </label>
 
         {form.apply_salary_change && (
-          <div style={{ background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: 8, padding: 12, marginBottom: 12 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
-              <label style={{ fontSize: 12, fontWeight: 700, color: '#374151' }}>
+          <div className="bg-page border border-rule-soft rounded-card p-4 mb-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
+              <label className="field-label">
                 New fixed salary
-                <input type="number" required value={form.new_fixed} placeholder={String(employee.current_fixed_salary || 0)}
+                <input type="number" required value={form.new_fixed} placeholder={salaryText(employee.current_fixed_salary).replace('₹', '')}
                   onChange={e => setForm({ ...form, new_fixed: e.target.value })}
-                  style={{ display: 'block', width: '100%', marginTop: 4, padding: '7px 10px', borderRadius: 6, border: '1.5px solid #cbd5e1' }} />
+                  className="field" />
               </label>
-              <label style={{ fontSize: 12, fontWeight: 700, color: '#374151' }}>
+              <label className="field-label">
                 New variable salary
-                <input type="number" value={form.new_variable} placeholder={String(employee.current_variable_salary || 0)}
+                <input type="number" value={form.new_variable} placeholder={salaryText(employee.current_variable_salary).replace('₹', '')}
                   onChange={e => setForm({ ...form, new_variable: e.target.value })}
-                  style={{ display: 'block', width: '100%', marginTop: 4, padding: '7px 10px', borderRadius: 6, border: '1.5px solid #cbd5e1' }} />
+                  className="field" />
               </label>
-              <label style={{ fontSize: 12, fontWeight: 700, color: '#374151' }}>
+              <label className="field-label">
                 Reason
                 <input type="text" value={form.salary_reason}
                   onChange={e => setForm({ ...form, salary_reason: e.target.value })}
-                  style={{ display: 'block', width: '100%', marginTop: 4, padding: '7px 10px', borderRadius: 6, border: '1.5px solid #cbd5e1' }} />
+                  className="field" />
               </label>
             </div>
-            <p style={{ fontSize: 11, color: '#6b7280', marginTop: 8, marginBottom: 0 }}>
-              Currently ₹{Number(employee.current_fixed_salary || 0).toLocaleString('en-IN')} fixed +
-              ₹{Number(employee.current_variable_salary || 0).toLocaleString('en-IN')} variable. This writes a dated
+            <p className="text-2xs text-ink-muted mt-2">
+              Currently {salaryText(employee.current_fixed_salary)} fixed +
+              {salaryText(employee.current_variable_salary)} variable. This writes a dated
               salary history row and is recorded in the audit trail.
             </p>
           </div>
         )}
 
-        <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#374151', marginBottom: 12 }}>
+        <label className="field-label">
           Remarks
           <textarea value={form.remarks} rows={3} onChange={e => setForm({ ...form, remarks: e.target.value })}
-            style={{ display: 'block', width: '100%', marginTop: 4, padding: '7px 10px', borderRadius: 6, border: '1.5px solid #cbd5e1', fontFamily: 'inherit' }} />
+            className="field" />
         </label>
 
-        <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#374151', marginBottom: 14 }}>
+        <label className="field-label mt-3">
           Next review date
           <input type="date" value={form.next_review_date}
             onChange={e => setForm({ ...form, next_review_date: e.target.value })}
-            style={{ display: 'block', width: '190px', marginTop: 4, padding: '7px 10px', borderRadius: 6, border: '1.5px solid #cbd5e1' }} />
+            className="field block max-w-[190px]" />
         </label>
 
-        <button type="submit" disabled={saving}
-          style={{ background: saving ? '#9ca3af' : '#2563eb', color: 'white', border: 'none', padding: '9px 20px', borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: saving ? 'not-allowed' : 'pointer' }}>
+        <button type="submit" disabled={saving} className="btn-primary mt-4">
           {saving ? 'Saving…' : 'Save appraisal'}
         </button>
       </form>
 
       {/* History */}
-      <h2 style={{ margin: '0 0 12px 0', fontSize: 16, fontWeight: 800, color: '#111827' }}>
-        Appraisal history ({appraisals.length})
-      </h2>
+      <h2 className="panel-title mb-3">Appraisal history ({appraisals.length})</h2>
 
       {appraisals.length === 0 ? (
-        <div style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: 8, padding: 32, textAlign: 'center', color: '#6b7280' }}>
+        <div className="note text-center">
           No appraisals recorded yet.
         </div>
       ) : (
         appraisals.map(a => {
           const tone = RATING_COLOURS[Number(a.rating)] || RATING_COLOURS[3];
           return (
-            <div key={a.id} style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: 8, padding: 16, marginBottom: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10 }}>
+            <div key={a.id} className="panel p-4 mb-3">
+              <div className="flex justify-between items-start flex-wrap gap-3">
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 14, fontWeight: 800, color: '#111827' }}>{a.appraisal_date}</span>
-                    <span style={{ background: tone.bg, color: tone.fg, padding: '2px 10px', borderRadius: 12, fontSize: 12, fontWeight: 800 }}>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-medium text-ink">{a.appraisal_date}</span>
+                    <span className={`pill ${tone}`}>
                       {a.rating} / 5 — {a.rating_label}
                     </span>
                     {a.salary_change_applied && (
-                      <span style={{ background: '#ecfdf5', color: '#065f46', padding: '2px 8px', borderRadius: 12, fontSize: 11, fontWeight: 700 }}>💰 Salary updated</span>
+                      <span className="pill pill-good">Salary updated</span>
                     )}
                   </div>
-                  <div style={{ fontSize: 12, color: '#6b7280', marginTop: 4 }}>
+                  <div className="text-xs text-ink-muted mt-1">
                     Reviewed by {a.reviewer}
                     {a.period_covered && <> · Period: {a.period_covered}</>}
                     {a.next_review_date && <> · Next review {a.next_review_date}</>}
                   </div>
                   {a.new_designation && a.new_designation !== a.previous_designation && (
-                    <div style={{ fontSize: 12, color: '#0369a1', marginTop: 3 }}>
-                      Designation: {a.previous_designation || '—'} → <strong>{a.new_designation}</strong>
+                    <div className="text-xs text-ink-soft mt-1">
+                      Designation: {a.previous_designation || '—'} → <strong className="text-ink">{a.new_designation}</strong>
                     </div>
                   )}
                 </div>
-                <button onClick={() => deleteAppraisal(a.id)}
-                  style={{ background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', padding: '5px 12px', borderRadius: 5, fontWeight: 700, fontSize: 11, cursor: 'pointer' }}>
-                    Delete
-                  </button>
+                <button onClick={() => deleteAppraisal(a.id)} className="btn-danger text-xs">
+                  Delete
+                </button>
               </div>
               {a.remarks && (
-                <p style={{ fontSize: 13, color: '#374151', marginTop: 10, marginBottom: 0, whiteSpace: 'pre-wrap' }}>{a.remarks}</p>
+                <p className="text-sm text-ink-soft mt-3 whitespace-pre-wrap">{a.remarks}</p>
               )}
             </div>
           );

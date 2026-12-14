@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { createClient } from '../../../lib/supabaseClient';
+import { attachSalary, salaryText, EMPLOYEE_DIRECTORY_COLUMNS } from '../../../lib/employeeSalary';
 
 function VariableTargetPolicyContent() {
   const supabase = createClient();
@@ -58,10 +59,15 @@ function VariableTargetPolicyContent() {
       // Fetch all employees if manager
       const { data: empList } = await supabase
         .from('employees')
-        .select('*')
+        .select(EMPLOYEE_DIRECTORY_COLUMNS)
         .is('deleted_at', null)
         .order('name');
-      setAllEmployees(empList || []);
+      const empRows = empList || [];
+      // The fixed and the variable are salaries. They are read from the table
+      // of their own — a super admin reads every employee's, and an ordinary
+      // employee reads only their own.
+      await attachSalary(supabase, empRows);
+      setAllEmployees(empRows);
 
       // Resolve which employee to display
       let selectedEmp = null;
@@ -96,6 +102,11 @@ function VariableTargetPolicyContent() {
     if (!targetEmployee) return null;
 
     const scheme = schemes.find(s => s.name === targetEmployee.variable_pay_scheme) || schemes[0] || null;
+    // **Whether the reader may see this employee's salary.** Every figure on
+    // this document is worked out of it, so when it is not visible none of
+    // them is printed — a figure of zero on a money page is a wrong figure.
+    const salaryVisible = targetEmployee.current_fixed_salary !== null
+      && targetEmployee.current_fixed_salary !== undefined;
     const fixedMonthly = Number(targetEmployee.current_fixed_salary || 0);
     const variablePoolMonthly = Number(targetEmployee.current_variable_salary || 0);
     const totalMonthlyCTC = fixedMonthly + variablePoolMonthly;
@@ -137,6 +148,7 @@ function VariableTargetPolicyContent() {
     return {
       employee: targetEmployee,
       scheme,
+      salaryVisible,
       fixedMonthly,
       variablePoolMonthly,
       totalMonthlyCTC,
@@ -151,7 +163,6 @@ function VariableTargetPolicyContent() {
   if (loading) {
     return (
       <div className="py-24 text-center">
-        <div className="inline-block animate-spin text-2xl mb-3">⏳</div>
         <p className="text-sm text-ink-muted">Generating personalized variable pay policy document…</p>
       </div>
     );
@@ -161,7 +172,6 @@ function VariableTargetPolicyContent() {
     return (
       <div className="max-w-2xl mx-auto py-16 px-4 text-center">
         <div className="panel panel-body">
-          <div className="text-3xl mb-3">🎯</div>
           <h2 className="panel-title mb-2">No Personalized Target Policy Found</h2>
           <p className="text-sm text-ink-muted mb-6">
             {error || 'No employee record with variable compensation targets is linked to your account.'}
@@ -179,16 +189,16 @@ function VariableTargetPolicyContent() {
       {/* Top Header & Actions (Screen Only) */}
       <div className="print:hidden flex flex-wrap items-center justify-between gap-4 mb-6 pt-2">
         <div className="flex items-center gap-3">
-          <a href="/documents?category=targets" className="btn-quiet text-xs font-semibold">
+          <a href="/documents?category=targets" className="btn-quiet text-xs">
             ← Documents
           </a>
           <span className="text-ink-muted">•</span>
-          <span className="text-xs font-mono text-ink-muted">
+          <span className="text-xs text-ink-muted">
             Ref: <strong className="text-ink">{docModel.employee.employee_id}</strong>
           </span>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           {/* Manager Switcher */}
           {isManager && employees.length > 0 && (
             <div className="flex items-center gap-2 bg-surface border border-rule px-2.5 py-1 rounded-control text-xs">
@@ -196,7 +206,7 @@ function VariableTargetPolicyContent() {
               <select
                 value={docModel.employee.employee_id}
                 onChange={e => router.push(`/documents/my-variable-pay-target?employee_id=${e.target.value}`)}
-                className="bg-transparent font-semibold text-ink border-none focus:outline-none cursor-pointer"
+                className="bg-transparent font-medium text-ink border-none focus:outline-none cursor-pointer max-w-xs"
               >
                 {employees.map(emp => (
                   <option key={emp.employee_id} value={emp.employee_id}>
@@ -210,9 +220,9 @@ function VariableTargetPolicyContent() {
           <button
             type="button"
             onClick={() => window.print()}
-            className="btn-primary text-xs flex items-center gap-1.5 shadow-sm"
+            className="btn-primary text-xs"
           >
-            <span>🖨️</span> Print / Save PDF
+            Print / Save PDF
           </button>
         </div>
       </div>
@@ -220,91 +230,97 @@ function VariableTargetPolicyContent() {
       {/* =========================================================================
           OFFICIAL LETTERHEAD POLICY DOCUMENT (Rendered on Screen & Printed on A4)
           ========================================================================= */}
-      <div className="bg-surface border border-rule rounded-card shadow-sm p-6 sm:p-10 text-ink leading-relaxed print:border-none print:shadow-none print:p-0">
+      <div className="bg-surface border border-rule rounded-card p-6 sm:p-10 text-ink leading-relaxed print:border-none print:p-0">
 
         {/* Document Letterhead */}
         <div className="border-b-2 border-ink pb-5 mb-6 flex flex-wrap justify-between items-end gap-4">
           <div>
-            <div className="text-3xs font-bold uppercase tracking-widest text-ink-muted">
+            <div className="text-2xs uppercase tracking-widest text-ink-muted">
               ATELIER HOSPITALITY · OFFICIAL COMPENSATION POLICY
             </div>
-            <h1 className="font-serif text-2.5xl sm:text-3xl font-bold text-ink mt-1">
+            <h1 className="page-title mt-2">
               Variable Pay & Incentive Scheme Policy
             </h1>
-            <div className="text-xs text-ink-muted font-medium mt-0.5">
+            <p className="page-purpose">
               Personalized Performance Targets & Component Breakdown Schedule
-            </div>
+            </p>
           </div>
-          <div className="text-right text-3xs font-mono text-ink-muted">
-            <div>Document Ref: <strong>VP-DOC-{docModel.employee.employee_id}</strong></div>
-            <div>Scheme: <strong>{docModel.scheme?.display_name || 'Standard'}</strong></div>
+          <div className="text-right text-2xs text-ink-muted ml-auto">
+            <div>Document Ref: <strong className="text-ink">VP-DOC-{docModel.employee.employee_id}</strong></div>
+            <div>Scheme: <strong className="text-ink">{docModel.scheme?.display_name || 'Standard'}</strong></div>
             <div>Effective Date: {docModel.employee.date_of_joining || new Date().toISOString().slice(0, 10)}</div>
           </div>
         </div>
 
         {/* Employee Summary Box */}
-        <div className="bg-page/70 border border-rule-soft rounded-control p-4 mb-6 grid grid-cols-2 sm:grid-cols-4 gap-3.5 text-xs">
+        <div className="bg-page border border-rule-soft rounded-card p-4 mb-6 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
           <div>
-            <span className="text-3xs uppercase text-ink-muted font-bold block">Employee Name</span>
+            <span className="text-2xs uppercase tracking-wide text-ink-muted block">Employee Name</span>
             <strong className="text-sm text-ink">{docModel.employee.name}</strong>
           </div>
           <div>
-            <span className="text-3xs uppercase text-ink-muted font-bold block">Role / Designation</span>
-            <span className="text-ink font-semibold">{docModel.employee.designation || 'Staff Member'}</span>
+            <span className="text-2xs uppercase tracking-wide text-ink-muted block">Role / Designation</span>
+            <span className="text-ink font-medium">{docModel.employee.designation || 'Staff Member'}</span>
           </div>
           <div>
-            <span className="text-3xs uppercase text-ink-muted font-bold block">Department</span>
-            <span className="text-ink font-semibold">{docModel.employee.department || 'General Operations'}</span>
+            <span className="text-2xs uppercase tracking-wide text-ink-muted block">Department</span>
+            <span className="text-ink font-medium">{docModel.employee.department || 'General Operations'}</span>
           </div>
           <div>
-            <span className="text-3xs uppercase text-ink-muted font-bold block">Employee ID</span>
-            <span className="text-ink font-mono font-bold">{docModel.employee.employee_id}</span>
+            <span className="text-2xs uppercase tracking-wide text-ink-muted block">Employee ID</span>
+            <span className="text-ink font-mono font-medium">{docModel.employee.employee_id}</span>
           </div>
         </div>
 
         {/* 1. Compensation Split Breakdown */}
         <div className="mb-8">
-          <div className="flex items-baseline justify-between border-b border-rule-soft pb-2 mb-3">
-            <h2 className="font-serif text-base font-bold text-ink">
+          <div className="flex items-baseline justify-between border-b border-rule-soft pb-2 mb-3 gap-4">
+            <h2 className="panel-title">
               1. Monthly CTC Breakdown & Fixed vs Variable Ratio
             </h2>
-            <span className="text-3xs font-mono text-ink-muted">
-              Total Potential CTC: ₹{docModel.totalMonthlyCTC.toLocaleString('en-IN')}/mo (₹{docModel.annualCTC.toLocaleString('en-IN')}/year)
+            <span className="text-2xs text-ink-muted text-right">
+              Total Potential CTC: {docModel.salaryVisible ? `₹${docModel.totalMonthlyCTC.toLocaleString('en-IN')}/mo (₹${docModel.annualCTC.toLocaleString('en-IN')}/year)` : '—'}
             </span>
           </div>
 
-          <p className="text-xs text-ink-muted mb-4">
+          <p className="text-sm text-ink-muted mb-4">
             Your total compensation package is structured into a guaranteed monthly Fixed Gross CTC and a performance-linked Variable Incentive Pool:
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-            <div className="panel p-3.5 bg-surface border-rule">
-              <div className="text-3xs uppercase font-bold text-ink-muted">Fixed Monthly CTC</div>
-              <div className="font-serif text-xl font-bold text-ink mt-0.5">
-                ₹{docModel.fixedMonthly.toLocaleString('en-IN')}
+            <div className="panel p-4">
+              <div className="figure-tile">
+                <div className="text-2xs uppercase tracking-wide text-ink-muted">Fixed Monthly CTC</div>
+                <div className="figure mt-1">
+                  {docModel.salaryVisible ? `₹${docModel.fixedMonthly.toLocaleString('en-IN')}` : '—'}
+                </div>
+                <div className="text-xs text-ink-muted mt-1">{docModel.fixedRatio}% of total target earnings</div>
               </div>
-              <div className="text-3xs text-ink-muted mt-1">{docModel.fixedRatio}% of total target earnings</div>
             </div>
 
-            <div className="panel p-3.5 bg-accent/5 border-accent/20">
-              <div className="text-3xs uppercase font-bold text-accent">Monthly Variable Pool (100%)</div>
-              <div className="font-serif text-xl font-bold text-accent mt-0.5">
-                ₹{docModel.variablePoolMonthly.toLocaleString('en-IN')}
+            <div className="panel p-4">
+              <div className="figure-tile">
+                <div className="text-2xs uppercase tracking-wide text-ink-muted">Monthly Variable Pool (100%)</div>
+                <div className="figure mt-1">
+                  {docModel.salaryVisible ? `₹${docModel.variablePoolMonthly.toLocaleString('en-IN')}` : '—'}
+                </div>
+                <div className="text-xs text-ink-muted mt-1">{docModel.variableRatio}% performance weighting</div>
               </div>
-              <div className="text-3xs text-accent/80 mt-1">{docModel.variableRatio}% performance weighting</div>
             </div>
 
-            <div className="panel p-3.5 bg-good/5 border-good/20">
-              <div className="text-3xs uppercase font-bold text-good">Maximum Annual Variable Potential</div>
-              <div className="font-serif text-xl font-bold text-good mt-0.5">
-                ₹{(docModel.variablePoolMonthly * 12).toLocaleString('en-IN')}
+            <div className="panel p-4">
+              <div className="figure-tile">
+                <div className="text-2xs uppercase tracking-wide text-ink-muted">Maximum Annual Variable Potential</div>
+                <div className="figure text-accent mt-1">
+                  ₹{(docModel.variablePoolMonthly * 12).toLocaleString('en-IN')}
+                </div>
+                <div className="text-xs text-ink-muted mt-1">Disbursed monthly based on performance</div>
               </div>
-              <div className="text-3xs text-good/80 mt-1">Disbursed monthly based on performance</div>
             </div>
           </div>
 
           {/* Visual Ratio Bar */}
-          <div className="w-full h-3 bg-rule-soft rounded-full overflow-hidden flex text-3xs font-bold text-white mb-2">
+          <div className="w-full h-3 bg-rule-soft rounded-control overflow-hidden flex text-2xs font-medium text-white mb-2">
             <div
               style={{ width: `${docModel.fixedRatio}%` }}
               className="bg-ink flex items-center justify-center overflow-hidden"
@@ -320,63 +336,69 @@ function VariableTargetPolicyContent() {
               {docModel.variableRatio > 15 ? `Variable ${docModel.variableRatio}%` : ''}
             </div>
           </div>
-          <div className="flex justify-between text-3xs text-ink-muted font-medium">
-            <span>■ Fixed Gross Salary (Guaranteed)</span>
-            <span>■ Variable Incentive Pool (Target-Linked)</span>
+          <div className="flex justify-between text-2xs text-ink-muted">
+            <span className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-card bg-ink shrink-0" aria-hidden="true" />
+              Fixed Gross Salary (Guaranteed)
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-card bg-accent shrink-0" aria-hidden="true" />
+              Variable Incentive Pool (Target-Linked)
+            </span>
           </div>
         </div>
 
         {/* 2. Variable Pay Component Distribution Table */}
         <div className="mb-8">
-          <div className="flex items-baseline justify-between border-b border-rule-soft pb-2 mb-3">
-            <h2 className="font-serif text-base font-bold text-ink">
+          <div className="flex items-baseline justify-between border-b border-rule-soft pb-2 mb-3 gap-4">
+            <h2 className="panel-title">
               2. Variable Component Distribution & Target Metrics
             </h2>
-            <span className="text-3xs font-semibold text-accent">
+            <span className="text-xs text-accent">
               Scheme: {docModel.scheme?.display_name || 'Standard'}
             </span>
           </div>
 
-          <p className="text-xs text-ink-muted mb-3">
-            Your monthly variable pool of <strong>₹{docModel.variablePoolMonthly.toLocaleString('en-IN')}</strong> is allocated across the following performance criteria. Each component is evaluated independently each monthly cycle:
+          <p className="text-sm text-ink-muted mb-3">
+            Your monthly variable pool of <strong className="text-ink">₹{docModel.variablePoolMonthly.toLocaleString('en-IN')}</strong> is allocated across the following performance criteria. Each component is evaluated independently each monthly cycle:
           </p>
 
-          <div className="overflow-x-auto border border-rule rounded-control">
-            <table className="w-full text-xs text-left border-collapse">
+          <div className="overflow-x-auto border border-rule rounded-card">
+            <table className="w-full">
               <thead>
-                <tr className="bg-page/70 border-b border-rule text-3xs uppercase font-bold text-ink-muted">
-                  <th className="py-2.5 px-3">Performance Metric</th>
-                  <th className="py-2.5 px-3">Weight (%)</th>
-                  <th className="py-2.5 px-3">Max Monthly Payout</th>
-                  <th className="py-2.5 px-3">Benchmark Target</th>
-                  <th className="py-2.5 px-3">Calculation Logic & Thresholds</th>
+                <tr>
+                  <th className="table-head">Performance Metric</th>
+                  <th className="table-head">Weight (%)</th>
+                  <th className="table-head">Max Monthly Payout</th>
+                  <th className="table-head">Benchmark Target</th>
+                  <th className="table-head">Calculation Logic & Thresholds</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-rule-soft text-ink">
+              <tbody>
                 {docModel.metricsBreakdown.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-ink-muted italic">
+                    <td colSpan={5} className="table-cell text-center text-ink-muted italic">
                       No metrics configured in this scheme.
                     </td>
                   </tr>
                 ) : (
                   docModel.metricsBreakdown.map((m, idx) => (
-                    <tr key={m.id || idx} className="hover:bg-page/40">
-                      <td className="py-3 px-3">
-                        <div className="font-bold text-ink">{m.name}</div>
-                        {m.comments && <div className="text-3xs text-ink-muted mt-0.5">{m.comments}</div>}
+                    <tr key={m.id || idx} className="hover:bg-page">
+                      <td className="table-cell align-top">
+                        <div className="font-medium text-ink">{m.name}</div>
+                        {m.comments && <div className="text-xs text-ink-muted mt-1">{m.comments}</div>}
                       </td>
-                      <td className="py-3 px-3 font-bold font-mono text-accent">
+                      <td className="table-cell align-top font-mono text-accent tnum">
                         {m.weightPct}%
                       </td>
-                      <td className="py-3 px-3 font-bold text-good">
+                      <td className="table-cell align-top font-medium text-good tnum">
                         ₹{m.monthlyAmount.toLocaleString('en-IN')}/mo
                       </td>
-                      <td className="py-3 px-3 font-semibold font-mono text-3xs">
+                      <td className="table-cell align-top font-mono text-xs">
                         {m.target} {m.unit} ({m.direction === 'higher' ? 'Higher is better' : 'Lower is better'})
                       </td>
-                      <td className="py-3 px-3 text-3xs text-ink-muted">
-                        <div className="capitalize font-semibold text-ink">{m.type} rate</div>
+                      <td className="table-cell align-top text-xs text-ink-muted">
+                        <div className="capitalize font-medium text-ink">{m.type} rate</div>
                         {m.floor !== null && m.floor !== undefined && (
                           <div>Min Floor: {m.floor} {m.unit} (0% below)</div>
                         )}
@@ -388,16 +410,16 @@ function VariableTargetPolicyContent() {
                   ))
                 )}
               </tbody>
-              <tfoot className="bg-page/80 font-bold border-t border-rule text-ink">
-                <tr>
-                  <td className="py-2.5 px-3">Total Scheme Allocation</td>
-                  <td className="py-2.5 px-3 text-accent">
+              <tfoot>
+                <tr className="bg-page">
+                  <td className="table-cell font-medium">Total Scheme Allocation</td>
+                  <td className="table-cell font-mono text-accent tnum">
                     {docModel.metricsBreakdown.reduce((s, m) => s + m.weightPct, 0)}%
                   </td>
-                  <td className="py-2.5 px-3 text-good font-serif text-sm">
+                  <td className="table-cell font-medium text-good tnum">
                     ₹{docModel.variablePoolMonthly.toLocaleString('en-IN')}/mo
                   </td>
-                  <td colSpan={2} className="py-2.5 px-3 text-3xs font-normal text-ink-muted text-right">
+                  <td colSpan={2} className="table-cell text-right text-ink-muted">
                     100% On-Target Earning Potential
                   </td>
                 </tr>
@@ -408,18 +430,18 @@ function VariableTargetPolicyContent() {
 
         {/* 3. Attainment & Payout Example Tiers */}
         <div className="mb-8">
-          <h2 className="font-serif text-base font-bold text-ink border-b border-rule-soft pb-2 mb-3">
+          <h2 className="panel-title border-b border-rule-soft pb-2 mb-3">
             3. Payout Realization Scenarios
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {docModel.payoutTiers.map(t => (
-              <div key={t.pct} className="p-3 bg-page/50 border border-rule-soft rounded-control text-xs">
-                <div className="text-3xs uppercase font-bold text-ink-muted">{t.level}</div>
-                <div className="text-base font-bold text-ink mt-1">
-                  ₹{t.amount.toLocaleString('en-IN')} <span className="text-3xs font-normal text-ink-muted">/ month</span>
+              <div key={t.pct} className="panel p-4">
+                <div className="text-2xs uppercase tracking-wide text-ink-muted">{t.level}</div>
+                <div className="text-lg font-medium text-ink tnum mt-1">
+                  ₹{t.amount.toLocaleString('en-IN')} <span className="text-xs text-ink-muted font-normal">/ month</span>
                 </div>
-                <div className="text-3xs text-ink-muted mt-1">
-                  Total Monthly Earnings: <strong>₹{(docModel.fixedMonthly + t.amount).toLocaleString('en-IN')}</strong>
+                <div className="text-xs text-ink-muted mt-1">
+                  Total Monthly Earnings: <strong className="text-ink">{docModel.salaryVisible ? `₹${(docModel.fixedMonthly + t.amount).toLocaleString('en-IN')}` : '—'}</strong>
                 </div>
               </div>
             ))}
@@ -427,9 +449,9 @@ function VariableTargetPolicyContent() {
         </div>
 
         {/* 4. Terms & Operational Governance (Rendered from Scheme Template) */}
-        <div className="mb-8 bg-page/40 p-4 border border-rule-soft rounded-control text-3xs text-ink-muted space-y-2">
+        <div className="mb-8 bg-page p-4 border border-rule-soft rounded-card text-xs text-ink-muted space-y-2">
           <div className="flex justify-between items-center mb-1">
-            <div className="font-bold text-xs text-ink uppercase tracking-wider">
+            <div className="text-2xs uppercase tracking-wide text-ink font-medium">
               4. Governance & Operational Guidelines
             </div>
           </div>
@@ -440,13 +462,13 @@ function VariableTargetPolicyContent() {
           ) : (
             <>
               <p>
-                • <strong>Measurement Period</strong>: Variable performance cycles run monthly from the 20th of the previous month to the 19th of the current month.
+                • <strong className="text-ink">Measurement Period</strong>: Variable performance cycles run monthly from the 20th of the previous month to the 19th of the current month.
               </p>
               <p>
-                • <strong>Data Verification & Disbursal</strong>: Metrics are synced directly from Petpooja POS and management audits. Monthly payouts are disbursed alongside the monthly salary following attendance review.
+                • <strong className="text-ink">Data Verification & Disbursal</strong>: Metrics are synced directly from Petpooja POS and management audits. Monthly payouts are disbursed alongside the monthly salary following attendance review.
               </p>
               <p>
-                • <strong>Attendance Floor</strong>: Payout eligibility requires satisfactory attendance during the designated cycle. Unexcused absences or disciplinary actions may result in forfeiture.
+                • <strong className="text-ink">Attendance Floor</strong>: Payout eligibility requires satisfactory attendance during the designated cycle. Unexcused absences or disciplinary actions may result in forfeiture.
               </p>
             </>
           )}
@@ -454,8 +476,8 @@ function VariableTargetPolicyContent() {
 
         {/* 5. Acknowledgment & Signatures */}
         {docModel.scheme?.terms_and_conditions && (
-          <div className="mb-6 p-3 bg-page/60 border border-rule-soft rounded-control text-3xs text-ink italic leading-normal">
-            <strong>Declaration:</strong> &ldquo;{docModel.scheme.terms_and_conditions}&rdquo;
+          <div className="mb-6 p-3 bg-page border border-rule-soft rounded-card text-xs text-ink italic leading-normal">
+            <strong className="text-ink">Declaration:</strong> &ldquo;{docModel.scheme.terms_and_conditions}&rdquo;
           </div>
         )}
 
@@ -463,12 +485,12 @@ function VariableTargetPolicyContent() {
           <div>
             <div className="border-b border-ink/40 pb-10 mb-2"></div>
             <strong className="text-ink">{docModel.employee.name}</strong>
-            <div className="text-3xs text-ink-muted uppercase font-semibold">Employee Signature & Date</div>
+            <div className="text-2xs text-ink-muted">Employee Signature & Date</div>
           </div>
           <div>
             <div className="border-b border-ink/40 pb-10 mb-2"></div>
             <strong className="text-ink">Atelier Operations / HR</strong>
-            <div className="text-3xs text-ink-muted uppercase font-semibold">Authorized Management Signatory</div>
+            <div className="text-2xs text-ink-muted">Authorized Management Signatory</div>
           </div>
         </div>
       </div>
@@ -480,8 +502,8 @@ function VariableTargetPolicyContent() {
             display: none !important;
           }
           body {
-            background: white !important;
-            color: #111827 !important;
+            background: #FFFDFA !important;
+            color: #1A1613 !important;
             font-size: 11px !important;
           }
           @page {

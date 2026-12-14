@@ -436,7 +436,7 @@ export default function CustomerReviewsPage() {
                   >
                     {pulling ? 'Reading Google…' : 'Read the Google reviews'}
                   </button>
-                  <p className="text-xs text-[#6b635c]">
+                  <p className="text-xs text-ink-soft">
                     Reads every review on our Google listing, as {google.email}. The nightly sync
                     brings them in too.
                   </p>
@@ -449,7 +449,7 @@ export default function CustomerReviewsPage() {
                   >
                     Connect the Google listing
                   </a>
-                  <p className="text-xs text-[#6b635c]">
+                  <p className="text-xs text-ink-soft">
                     The Google reviews are read as a manager of the listing, so one has to sign in
                     with Google once. Only an administrator can do it.
                   </p>
@@ -458,31 +458,31 @@ export default function CustomerReviewsPage() {
             </div>
 
             {connectNote ? (
-              <div className="mb-6 panel border rounded-card px-5 py-4 bg-white border-[#ebe8e4]">
-                <p className="text-sm text-[#1e1812] whitespace-pre-line">{connectNote}</p>
+              <div className="mb-6 panel border rounded-card px-5 py-4 bg-white border-rule">
+                <p className="text-sm text-ink whitespace-pre-line">{connectNote}</p>
               </div>
             ) : null}
 
             {pullResult ? (
               <div
                 className={`mb-6 panel border rounded-card px-5 py-4 ${
-                  pullResult.ok ? 'bg-white border-[#ebe8e4]' : 'bg-[#fdf6f5] border-[#f0d9d4]'
+                  pullResult.ok ? 'bg-white border-rule' : 'bg-bad-wash border-bad/40'
                 }`}
               >
                 {pullResult.ok ? (
                   <>
-                    <p className="text-sm text-[#1e1812]">
+                    <p className="text-sm text-ink">
                       Read {count(pullResult.reviews)} Google review
                       {pullResult.reviews === 1 ? '' : 's'}. They are on the books now.
                     </p>
                     {(pullResult.lines || []).map((line) => (
-                      <p key={line} className="text-xs text-[#6b635c] mt-1">
+                      <p key={line} className="text-xs text-ink-soft mt-1">
                         {line.replace(/^[^\w(]*/, '')}
                       </p>
                     ))}
                   </>
                 ) : (
-                  <p className="text-sm text-[#8b3a2e] whitespace-pre-line">
+                  <p className="text-sm text-bad whitespace-pre-line">
                     The Google reviews could not be read: {pullResult.error}
                   </p>
                 )}

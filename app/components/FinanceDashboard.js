@@ -19,10 +19,10 @@ import { monthLabel } from '../../lib/financePeriod.js';
  * long is one.
  */
 const BAR_COLOR = {
-  good: 'bg-emerald-600',
-  warn: 'bg-[#c08a3e]',
-  bad: 'bg-rose-600',
-  none: 'bg-[#c9c2ba]',
+  good: 'bg-good',
+  warn: 'bg-warn',
+  bad: 'bg-bad',
+  none: 'bg-rule-soft',
 };
 
 /** 'up' — more is better. 'down' — less is better. */
@@ -49,12 +49,12 @@ function varianceText(actual, forecast) {
 }
 
 function varianceTone(actual, forecast, direction) {
-  if (!forecast || !actual) return 'text-[#8b6f4e]';
+  if (!forecast || !actual) return 'text-ink-muted';
   const diff = actual - forecast;
   // Within a couple of per cent, it is on forecast — not a miss.
-  if (Math.abs(diff / forecast) <= 0.02) return 'text-[#6b635c]';
+  if (Math.abs(diff / forecast) <= 0.02) return 'text-ink-soft';
   const good = direction === 'up' ? diff > 0 : diff < 0;
-  return good ? 'text-emerald-700' : 'text-rose-700';
+  return good ? 'text-good' : 'text-bad';
 }
 
 /** The day's number as an ordinal — the 19th, the 1st, the 23rd. */
@@ -116,8 +116,8 @@ export default function FinanceDashboard() {
     load(monthFromLocation(), rangeFromLocation());
   }, [load]);
 
-  if (loading) return <div className="text-sm text-[#6b635c] p-6 animate-pulse">Loading telemetry...</div>;
-  if (!data) return <div className="text-sm text-red-600 p-6">Load failed.</div>;
+  if (loading) return <div className="text-sm text-ink-soft p-6 animate-pulse">Loading telemetry...</div>;
+  if (!data) return <div className="text-sm text-bad p-6">Load failed.</div>;
 
   const isProfit = data.net_pl >= 0;
   const formatINR = (num) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(num);
@@ -158,15 +158,15 @@ export default function FinanceDashboard() {
       <div className="bg-white rounded-2xl w-full max-w-lg p-6 max-h-[80vh] overflow-y-auto">
         <div className="flex justify-between items-center mb-4">
           <h4 className="font-serif text-lg">{title}</h4>
-          <button onClick={onClose} className="text-gray-500">Close</button>
+          <button onClick={onClose} className="text-ink-muted">Close</button>
         </div>
         {items.length === 0 ? (
-          <p className="text-sm text-[#6b635c]">Nothing recorded for this month.</p>
+          <p className="text-sm text-ink-soft">Nothing recorded for this month.</p>
         ) : (
           <div className="space-y-2">
             {items.map((item, i) => (
-              <div key={i} className="flex justify-between p-3 border-b border-[#f2efec]">
-                <span className="text-sm text-[#6b635c]">{item.label}</span>
+              <div key={i} className="flex justify-between p-3 border-b border-rule-soft">
+                <span className="text-sm text-ink-soft">{item.label}</span>
                 <span className="text-sm font-semibold">{formatINR(item.amount)}</span>
               </div>
             ))}
@@ -191,26 +191,26 @@ export default function FinanceDashboard() {
 
     return (
       <button
-        className="mb-4 w-full text-left hover:bg-[#faf8f6] p-2 rounded-lg transition"
+        className="mb-4 w-full text-left hover:bg-page p-2 rounded-lg transition"
         onClick={onClick}
         disabled={!onClick}
       >
         <div className="flex justify-between text-xs mb-1">
-          <span className="text-[#6b635c]">{label}</span>
-          <span className="font-semibold text-[#1e1812]">{formatINR(actual)}</span>
+          <span className="text-ink-soft">{label}</span>
+          <span className="font-semibold text-ink">{formatINR(actual)}</span>
         </div>
-        <div className="relative w-full h-3 bg-[#f2efec] rounded-full">
+        <div className="relative w-full h-3 bg-rule-soft rounded-full">
           <div className={`h-full rounded-full ${color}`} style={{ width: `${fill}%` }} />
           {marker !== null && marker < 99 && (
-            <div className="absolute top-0 h-full w-[2px] bg-[#1e1812]/70" style={{ left: `${marker}%` }} />
+            <div className="absolute top-0 h-full w-[2px] bg-ink/70" style={{ left: `${marker}%` }} />
           )}
         </div>
-        <div className="text-[11px] text-[#8b6f4e] mt-1">
+        <div className="text-[11px] text-ink-muted mt-1">
           {forecast > 0
             ? `${fill.toFixed(0)}% of the ${formatINR(forecast)} forecast`
             : 'No forecast for this month yet'}
         </div>
-        {hint && <div className="text-[11px] text-[#6b635c] mt-0.5">{hint}</div>}
+        {hint && <div className="text-[11px] text-ink-soft mt-0.5">{hint}</div>}
       </button>
     );
   };
@@ -248,8 +248,8 @@ export default function FinanceDashboard() {
               {varianceText(projected, forecast)}
             </span>
           </div>
-          <div className="text-[11px] text-[#6b635c]">on this pace · {formatINR(actual)} so far</div>
-          <div className="text-[11px] text-[#8b6f4e]">forecast {formatINR(forecast)}</div>
+          <div className="text-[11px] text-ink-soft">on this pace · {formatINR(actual)} so far</div>
+          <div className="text-[11px] text-ink-muted">forecast {formatINR(forecast)}</div>
         </>
       );
     }
@@ -258,7 +258,7 @@ export default function FinanceDashboard() {
       return (
         <>
           <div className="font-medium">{formatINR(forecast)}</div>
-          <div className="text-[11px] text-[#8b6f4e]">expected</div>
+          <div className="text-[11px] text-ink-muted">expected</div>
         </>
       );
     }
@@ -271,7 +271,7 @@ export default function FinanceDashboard() {
             {varianceText(actual, forecast)}
           </span>
         </div>
-        <div className="text-[11px] text-[#8b6f4e]">forecast {formatINR(forecast)}</div>
+        <div className="text-[11px] text-ink-muted">forecast {formatINR(forecast)}</div>
       </>
     );
   };
@@ -285,16 +285,16 @@ export default function FinanceDashboard() {
     const shown = projected ?? actual;
     const diff = shown - forecast;
     const tone = Math.abs(diff) <= Math.abs(forecast) * 0.02
-      ? 'text-[#6b635c]'
+      ? 'text-ink-soft'
       : diff > 0
-        ? 'text-emerald-700'
-        : 'text-rose-700';
+        ? 'text-good'
+        : 'text-bad';
 
     if (!row.actual.revenue && !projected) {
       return (
         <>
-          <div className="font-medium text-emerald-700">{formatINR(forecast)}</div>
-          <div className="text-[11px] text-[#8b6f4e]">expected</div>
+          <div className="font-medium text-good">{formatINR(forecast)}</div>
+          <div className="text-[11px] text-ink-muted">expected</div>
         </>
       );
     }
@@ -308,9 +308,9 @@ export default function FinanceDashboard() {
           </span>
         </div>
         {projected ? (
-          <div className="text-[11px] text-[#6b635c]">on this pace</div>
+          <div className="text-[11px] text-ink-soft">on this pace</div>
         ) : null}
-        <div className="text-[11px] text-[#8b6f4e]">forecast {formatINR(forecast)}</div>
+        <div className="text-[11px] text-ink-muted">forecast {formatINR(forecast)}</div>
       </>
     );
   };
@@ -329,13 +329,13 @@ export default function FinanceDashboard() {
           at the right, and the title wraps inside its own column. */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <p className="text-sm text-[#6b635c]">
+          <p className="text-sm text-ink-soft">
             {period.label}
-            <span className="text-[#8b6f4e]">
+            <span className="text-ink-muted">
               {' '}· {isRange ? `last ${months} months` : period.isCurrentMonth ? `month so far (1 – ${period.through})` : 'complete month'}
             </span>
           </p>
-          <p className="text-xs text-[#8b6f4e] mt-1">
+          <p className="text-xs text-ink-muted mt-1">
             {isRange
               ? 'The months added up, ending at the month named. The 20–19 pay cycle still drives salary and variable pay.'
               : 'Calendar month, refreshed on the 1st. The 20–19 pay cycle still drives salary and variable pay.'}
@@ -361,10 +361,10 @@ export default function FinanceDashboard() {
         <div
           className={`px-5 py-3 rounded-xl border flex items-center gap-3 shadow-sm ${
             revenueIncomplete
-              ? 'bg-amber-50 border-amber-200 text-amber-900'
+              ? 'bg-warn-wash border-warn/40 text-warn'
               : isProfit
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                : 'bg-rose-50 border-rose-200 text-rose-900'
+                ? 'bg-good-wash border-good/40 text-good'
+                : 'bg-bad-wash border-bad/40 text-bad'
           }`}
         >
           <span className="text-xs font-medium uppercase tracking-wider">
@@ -381,7 +381,7 @@ export default function FinanceDashboard() {
         </div>
       </div>
 
-      <p className="text-xs text-[#8b6f4e] -mt-2">
+      <p className="text-xs text-ink-muted -mt-2">
         Net is revenue minus the costs on record. Fixed costs and petty cash are entered by hand, so they
         are only counted once they have been entered.
       </p>
@@ -390,7 +390,7 @@ export default function FinanceDashboard() {
           covers only the days that have happened, while the salary and the
           standing costs are for the whole month. */}
       {period.isCurrentMonth && data.revenue.asOf && (
-        <p className="text-xs text-[#8b6f4e] -mt-1">
+        <p className="text-xs text-ink-muted -mt-1">
           {isRange
             ? `The revenue above covers 1 – ${period.coveredThrough || period.through} ${monthLabel(period.key)}, while the salary and the standing costs are for the whole month. The month's profit settles at month end.`
             : `The revenue above covers 1 – ${period.coveredThrough || period.through} ${period.label}, while the salary and the standing costs are for the whole month. The month's profit settles at month end.`}
@@ -398,7 +398,7 @@ export default function FinanceDashboard() {
       )}
 
       {data.revenue.synced === false && (
-        <div className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
+        <div className="px-4 py-3 rounded-xl bg-warn-wash border border-warn/40 text-warn text-sm">
           {isRange
             ? `Revenue has not been pulled from Petpooja for ${missingRevenueMonths.length} of the ${months} months (${missingRevenueMonths.join(', ')}). The nightly sync fills this in — the figures below are the costs that are already on record.`
             : `Revenue for ${period.label} has not been pulled from Petpooja yet. The nightly sync fills this in — the figures below are the costs that are already on record.`}
@@ -409,13 +409,13 @@ export default function FinanceDashboard() {
           A profit shown without its fixed costs is not a real profit, so the
           page says which parts of the month are still waiting. */}
       {data.missing?.length > 0 && (
-        <div className="px-4 py-4 rounded-xl bg-amber-50 border border-amber-200">
-          <p className="text-amber-900 text-sm font-medium mb-2">
+        <div className="px-4 py-4 rounded-xl bg-warn-wash border border-warn/40">
+          <p className="text-warn text-sm font-medium mb-2">
             This month is not fully on the books yet
           </p>
           <ul className="space-y-1">
             {data.missing.map((item) => (
-              <li key={item.key} className="text-amber-900 text-sm">
+              <li key={item.key} className="text-warn text-sm">
                 <span className="font-medium">{item.label}:</span> {item.message}
               </li>
             ))}
@@ -439,11 +439,11 @@ export default function FinanceDashboard() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="bg-white p-6 rounded-2xl border border-[#ebe8e4] shadow-sm flex flex-col justify-between">
+        <div className="bg-white p-6 rounded-2xl border border-rule shadow-sm flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#f2efec]">
-              <h3 className="font-serif text-xl font-medium text-[#1e1812]">Revenue Channels</h3>
-              <span className="text-xs font-medium px-2.5 py-1 bg-[#f6f4f2] text-[#8b6f4e] rounded-full">
+            <div className="flex items-center justify-between mb-6 pb-4 border-b border-rule-soft">
+              <h3 className="font-serif text-xl font-medium text-ink">Revenue Channels</h3>
+              <span className="text-xs font-medium px-2.5 py-1 bg-page text-ink-muted rounded-full">
                 {isRange ? `last ${months} months` : period.label}
               </span>
             </div>
@@ -475,13 +475,13 @@ export default function FinanceDashboard() {
               onClick={() => setDrilldown({ title: `Revenue — ${isRange ? `last ${months} months` : period.label}`, items: revenueItems })}
             />
           </div>
-          <div className="mt-8 pt-4 border-t border-[#ebe8e4] flex flex-col gap-2 bg-[#faf8f6] p-4 rounded-xl">
+          <div className="mt-8 pt-4 border-t border-rule flex flex-col gap-2 bg-page p-4 rounded-xl">
             <div className="flex justify-between items-center">
-              <span className="text-sm font-semibold text-[#1e1812]">Total Revenue</span>
-              <span className="text-lg font-serif font-bold text-emerald-800">{formatINR(data.revenue.total)}</span>
+              <span className="text-sm font-semibold text-ink">Total Revenue</span>
+              <span className="text-lg font-serif font-bold text-good">{formatINR(data.revenue.total)}</span>
             </div>
             {fc && (
-              <div className="flex justify-between items-center text-xs text-[#6b635c]">
+              <div className="flex justify-between items-center text-xs text-ink-soft">
                 <span>Forecast {formatINR(fc.revenue.total)}</span>
                 <span>
                   {fc.revenue.total > 0
@@ -490,7 +490,7 @@ export default function FinanceDashboard() {
                 </span>
               </div>
             )}
-            <div className="text-xs text-[#6b635c] text-right">
+            <div className="text-xs text-ink-soft text-right">
               {data.revenue.asOf
                 ? isRange
                   ? `Petpooja sales over the last ${months} months, to ${data.revenue.asOf}`
@@ -498,18 +498,18 @@ export default function FinanceDashboard() {
                 : 'Not synced yet for this month'}
             </div>
             {fc && isRunning && (
-              <div className="text-xs text-[#6b635c] text-right">
+              <div className="text-xs text-ink-soft text-right">
                 {paceHint(data.revenue.total, fc.revenue.total, fc.expected.revenue.total)}
               </div>
             )}
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl border border-[#ebe8e4] shadow-sm flex flex-col justify-between">
+        <div className="bg-white p-6 rounded-2xl border border-rule shadow-sm flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#f2efec]">
-              <h3 className="font-serif text-xl font-medium text-[#1e1812]">Cost Breakdown</h3>
-              <span className="text-xs font-medium px-2.5 py-1 bg-[#f6f4f2] text-[#8b6f4e] rounded-full">
+            <div className="flex items-center justify-between mb-6 pb-4 border-b border-rule-soft">
+              <h3 className="font-serif text-xl font-medium text-ink">Cost Breakdown</h3>
+              <span className="text-xs font-medium px-2.5 py-1 bg-page text-ink-muted rounded-full">
                 {isRange ? `last ${months} months` : period.label}
               </span>
             </div>
@@ -545,12 +545,12 @@ export default function FinanceDashboard() {
                 of making a sale — so the gross margin still means something.
                 It is a forecast until the payroll for the cycle is run. */}
             {data.salary && (
-              <div className="mb-4 pt-4 border-t border-[#f2efec]">
+              <div className="mb-4 pt-4 border-t border-rule-soft">
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="text-[#6b635c]">Staff salary</span>
-                  <span className="font-semibold text-[#1e1812]">{formatINR(data.salary.amount)}</span>
+                  <span className="text-ink-soft">Staff salary</span>
+                  <span className="font-semibold text-ink">{formatINR(data.salary.amount)}</span>
                 </div>
-                <p className="text-[11px] text-[#8b6f4e]">
+                <p className="text-[11px] text-ink-muted">
                   {isRange
                     ? `${data.salary.state === 'actual' ? 'Actual' : 'Forecast'} — the salary of each of the ${months} months, added up`
                     : data.salary.state === 'actual'
@@ -558,7 +558,7 @@ export default function FinanceDashboard() {
                       : `Forecast — every active employee a full month, for ${data.salary.cycle.start} → ${data.salary.cycle.end}`}
                 </p>
                 {fc && fc.costs.salary > 0 && Math.abs(fc.costs.salary - data.salary.amount) >= 1 && (
-                  <p className="text-[11px] text-[#6b635c] mt-0.5">
+                  <p className="text-[11px] text-ink-soft mt-0.5">
                     The forecast for this cycle was {formatINR(fc.costs.salary)} —{' '}
                     {data.salary.amount > fc.costs.salary ? 'more' : 'less'} than planned.
                   </p>
@@ -566,13 +566,13 @@ export default function FinanceDashboard() {
               </div>
             )}
           </div>
-          <div className="mt-8 pt-4 border-t border-[#ebe8e4] flex flex-col gap-2 bg-[#faf8f6] p-4 rounded-xl">
+          <div className="mt-8 pt-4 border-t border-rule flex flex-col gap-2 bg-page p-4 rounded-xl">
             <div className="flex justify-between items-center">
-              <span className="text-sm font-semibold text-[#1e1812]">Total Costs</span>
-              <span className="text-lg font-serif font-bold text-rose-800">{formatINR(totalCosts)}</span>
+              <span className="text-sm font-semibold text-ink">Total Costs</span>
+              <span className="text-lg font-serif font-bold text-bad">{formatINR(totalCosts)}</span>
             </div>
             {fc && (
-              <div className="flex justify-between items-center text-xs text-[#6b635c]">
+              <div className="flex justify-between items-center text-xs text-ink-soft">
                 <span>Forecast {formatINR(fc.costs.total)}</span>
                 <span>
                   {fc.costs.total > 0
@@ -581,7 +581,7 @@ export default function FinanceDashboard() {
                 </span>
               </div>
             )}
-            <div className="text-xs text-[#6b635c] text-right">
+            <div className="text-xs text-ink-soft text-right">
               {isRange
                 ? `Costs recorded over the last ${months} months`
                 : period.isCurrentMonth
@@ -589,7 +589,7 @@ export default function FinanceDashboard() {
                   : `Costs recorded in ${period.label}`}
             </div>
             {fc && isRunning && (
-              <div className="text-xs text-[#6b635c] text-right">
+              <div className="text-xs text-ink-soft text-right">
                 Fixed costs and salary are booked for the whole month, so they are already counted in full.
               </div>
             )}
@@ -602,12 +602,12 @@ export default function FinanceDashboard() {
           month has gone against what it was expected to do — and what the
           months ahead are forecast at. */}
       {forecast?.series?.length > 0 && (
-        <div className="bg-white p-6 rounded-2xl border border-[#ebe8e4] shadow-sm">
-          <div className="flex items-center justify-between mb-4 pb-4 border-b border-[#f2efec]">
-            <h3 className="font-serif text-xl font-medium text-[#1e1812]">
+        <div className="bg-white p-6 rounded-2xl border border-rule shadow-sm">
+          <div className="flex items-center justify-between mb-4 pb-4 border-b border-rule-soft">
+            <h3 className="font-serif text-xl font-medium text-ink">
               Month by month against the forecast
             </h3>
-            <span className="text-xs font-medium px-2.5 py-1 bg-[#f6f4f2] text-[#8b6f4e] rounded-full">
+            <span className="text-xs font-medium px-2.5 py-1 bg-page text-ink-muted rounded-full">
               Built from {forecast.basis.label}
             </span>
           </div>
@@ -627,10 +627,10 @@ export default function FinanceDashboard() {
                   const current = row.key === period.key;
                   const upcoming = !row.actual.revenue && !row.projected && row.forecast.revenue > 0;
                   return (
-                    <tr key={row.key} className={`border-t border-[#f2efec] ${current ? 'bg-[#faf8f6]' : ''}`}>
+                    <tr key={row.key} className={`border-t border-rule-soft ${current ? 'bg-page' : ''}`}>
                       <td className="py-3 pr-3 align-top">
-                        <div className="font-medium text-[#1e1812]">{row.label}</div>
-                        <div className="text-[11px] text-[#8b6f4e]">
+                        <div className="font-medium text-ink">{row.label}</div>
+                        <div className="text-[11px] text-ink-muted">
                           {upcoming
                             ? row.note
                               ? `forecast — ${row.note}`
@@ -656,7 +656,7 @@ export default function FinanceDashboard() {
             </table>
           </div>
 
-          <p className="text-xs text-[#8b6f4e] mt-4">
+          <p className="text-xs text-ink-muted mt-4">
             Built from {forecast.basis.label}. Revenue is the median of what each channel earned in those
             months, with each month's festival effect taken out — December is forecast at 1.3 times a
             normal month, for Christmas and New Year. Variable costs are forecast at the share of the
@@ -676,10 +676,10 @@ export default function FinanceDashboard() {
           November is still unpaid in December — so they carry forward and
           the page says so. */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="bg-white p-6 rounded-2xl border border-[#ebe8e4] shadow-sm">
-          <div className="flex items-center justify-between mb-4 pb-4 border-b border-[#f2efec]">
-            <h3 className="font-serif text-xl font-medium text-[#1e1812]">Money owed by customers</h3>
-            <span className="text-xs font-medium px-2.5 py-1 bg-[#f6f4f2] text-[#8b6f4e] rounded-full">
+        <div className="bg-white p-6 rounded-2xl border border-rule shadow-sm">
+          <div className="flex items-center justify-between mb-4 pb-4 border-b border-rule-soft">
+            <h3 className="font-serif text-xl font-medium text-ink">Money owed by customers</h3>
+            <span className="text-xs font-medium px-2.5 py-1 bg-page text-ink-muted rounded-full">
               as of now
             </span>
           </div>
@@ -687,14 +687,14 @@ export default function FinanceDashboard() {
             <>
               <div className="flex items-end justify-between mb-4">
                 <div>
-                  <p className="text-[#8b6f4e] text-sm">Still to come in</p>
-                  <p className="text-3xl font-medium text-[#1e1812]">
+                  <p className="text-ink-muted text-sm">Still to come in</p>
+                  <p className="text-3xl font-medium text-ink">
                     {formatINR(data.receivables.totals.outstanding)}
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[#8b6f4e] text-sm">Overdue</p>
-                  <p className={`text-xl font-medium ${data.receivables.totals.overdue > 0 ? 'text-[#c44c4c]' : 'text-[#6b635c]'}`}>
+                  <p className="text-ink-muted text-sm">Overdue</p>
+                  <p className={`text-xl font-medium ${data.receivables.totals.overdue > 0 ? 'text-bad' : 'text-ink-soft'}`}>
                     {formatINR(data.receivables.totals.overdue)}
                   </p>
                 </div>
@@ -703,30 +703,30 @@ export default function FinanceDashboard() {
                 <table className="w-full text-sm">
                   <tbody>
                     {data.receivables.customers.slice(0, 6).map((row) => (
-                      <tr key={row.customer} className="border-t border-[#f2efec]">
+                      <tr key={row.customer} className="border-t border-rule-soft">
                         <td className="py-2 pr-2 truncate">{row.customer}</td>
-                        <td className="py-2 text-right text-[#6b635c] text-xs whitespace-nowrap">{row.invoices} inv</td>
+                        <td className="py-2 text-right text-ink-soft text-xs whitespace-nowrap">{row.invoices} inv</td>
                         <td className="py-2 pl-2 text-right font-medium whitespace-nowrap">{formatINR(row.amount)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               ) : (
-                <p className="text-sm text-[#6b635c]">
+                <p className="text-sm text-ink-soft">
                   The customer list could not be written — this is the amount the last pull found.
                 </p>
               )}
               {data.receivables.totals.asOf && (
-                <p className="text-xs text-[#8b6f4e] mt-3">
+                <p className="text-xs text-ink-muted mt-3">
                   As of {asOfText(data.receivables.totals.asOf)} — every invoice still open, from any month.
                 </p>
               )}
-              <Link href="/finance/cashflow" className="inline-block mt-4 text-xs text-[#8b6f4e] hover:underline">
+              <Link href="/finance/cashflow" className="inline-block mt-4 text-xs text-accent hover:underline">
                 See the full list on Cashflow →
               </Link>
             </>
           ) : (
-            <p className="text-sm text-[#6b635c]">
+            <p className="text-sm text-ink-soft">
               {data.receivables?.totals?.asOf
                 ? `Nothing is owed as of ${asOfText(data.receivables.totals.asOf)} — the last pull found no open invoice.`
                 : 'Nothing pulled yet — the nightly sync fills this in from the Due Payment report.'}
@@ -734,10 +734,10 @@ export default function FinanceDashboard() {
           )}
         </div>
 
-        <div className="bg-white p-6 rounded-2xl border border-[#ebe8e4] shadow-sm">
-          <div className="flex items-center justify-between mb-4 pb-4 border-b border-[#f2efec]">
-            <h3 className="font-serif text-xl font-medium text-[#1e1812]">Money owed to suppliers</h3>
-            <span className="text-xs font-medium px-2.5 py-1 bg-[#f6f4f2] text-[#8b6f4e] rounded-full">
+        <div className="bg-white p-6 rounded-2xl border border-rule shadow-sm">
+          <div className="flex items-center justify-between mb-4 pb-4 border-b border-rule-soft">
+            <h3 className="font-serif text-xl font-medium text-ink">Money owed to suppliers</h3>
+            <span className="text-xs font-medium px-2.5 py-1 bg-page text-ink-muted rounded-full">
               as of now
             </span>
           </div>
@@ -745,37 +745,37 @@ export default function FinanceDashboard() {
             <>
               <div className="flex items-end justify-between mb-4">
                 <div>
-                  <p className="text-[#8b6f4e] text-sm">Still to go out</p>
-                  <p className="text-3xl font-medium text-[#1e1812]">
+                  <p className="text-ink-muted text-sm">Still to go out</p>
+                  <p className="text-3xl font-medium text-ink">
                     {formatINR(data.payables.totals.unpaid)}
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[#8b6f4e] text-sm">Suppliers</p>
-                  <p className="text-xl font-medium text-[#6b635c]">{data.payables.totals.vendorCount}</p>
+                  <p className="text-ink-muted text-sm">Suppliers</p>
+                  <p className="text-xl font-medium text-ink-soft">{data.payables.totals.vendorCount}</p>
                 </div>
               </div>
-              <p className="text-sm text-[#6b635c]">
+              <p className="text-sm text-ink-soft">
                 {data.payables.totals.billCount} unpaid bill(s) on record — every bill still owed, from any month.
               </p>
               {data.payables.totals.returnsOpen > 0 && (
-                <p className="text-sm text-[#6b635c] mt-1">
+                <p className="text-sm text-ink-soft mt-1">
                   ₹{(data.payables.totals.unpaid + data.payables.totals.returnsOpen).toLocaleString('en-IN')} of bills
                   less ₹{data.payables.totals.returnsOpen.toLocaleString('en-IN')} of goods returned in debit notes.
                 </p>
               )}
               {data.payables.totals.returns > 0 && (
-                <p className="text-sm text-[#6b635c] mt-1">
+                <p className="text-sm text-ink-soft mt-1">
                   ₹{data.payables.totals.returns.toLocaleString('en-IN')} of goods have been returned to suppliers in
                   total. The ones raised before the bills were paid were already deducted from those payments.
                 </p>
               )}
-              <Link href="/finance/bills" className="inline-block mt-4 text-xs text-[#8b6f4e] hover:underline">
+              <Link href="/finance/bills" className="inline-block mt-4 text-xs text-accent hover:underline">
                 See the full list of bills →
               </Link>
             </>
           ) : (
-            <p className="text-sm text-[#6b635c]">
+            <p className="text-sm text-ink-soft">
               Nothing unpaid — every bill on record has been settled.
             </p>
           )}

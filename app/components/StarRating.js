@@ -7,9 +7,9 @@
  *
  * @param {{rating: number|null|undefined, className?: string}} props
  */
-export default function StarRating({ rating, className = 'text-amber-500 text-xs' }) {
+export default function StarRating({ rating, className = 'text-warn text-xs' }) {
   if (rating === null || rating === undefined) {
-    return <span className="text-gray-400 text-xs">not rated</span>;
+    return <span className="text-ink-muted text-xs">not rated</span>;
   }
   return (
     <span className={className}>

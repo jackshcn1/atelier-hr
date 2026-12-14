@@ -40,6 +40,7 @@
     "test:revenue": "node tests/revenue-reconciliation-verify.mjs",
     "test:sales": "node tests/sales-verify.mjs",
     "test:access": "node tests/access-verify.mjs",
+    "test:salary": "node tests/salary-visibility-verify.mjs",
     "test:checklists": "node tests/checklist-verify.mjs",
     "test:logbook": "node tests/logbook-verify.mjs",
     "test:gstin": "node tests/gstin-verify.mjs"

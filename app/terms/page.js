@@ -12,7 +12,7 @@ export const metadata = {
 
 export default function TermsPage() {
   return (
-    <main className="min-h-screen bg-[#f6f4f2] text-[#1e1812]">
+    <main className="min-h-screen bg-page text-ink">
       <div className="max-w-3xl mx-auto px-6 py-16 lg:py-24">
         <div className="mb-8">
           <Link href="/login" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
@@ -22,13 +22,13 @@ export default function TermsPage() {
 
         <header className="page-head mb-8">
           <h1 className="page-title font-serif text-4xl lg:text-5xl">Terms of Service</h1>
-          <p className="page-purpose text-[#6b635c] text-base lg:text-lg mt-3">
+          <p className="page-purpose text-ink-soft text-base lg:text-lg mt-3">
             Atelier HR — the restaurant’s staff, payroll and expense system.
             Last updated 18 November 2026.
           </p>
         </header>
 
-        <div className="panel panel-body space-y-6 text-sm text-[#3a332c] leading-relaxed">
+        <div className="panel panel-body space-y-6 text-sm text-ink-soft leading-relaxed">
           <section>
             <h2 className="panel-title mb-2">Who these terms are for</h2>
             <p>

@@ -108,18 +108,18 @@ export default function FixedCostsPage() {
   const missing = SUGGESTIONS.filter((suggestion) => !existingNames.has(suggestion.toLowerCase()));
 
   return (
-    <main className="min-h-screen bg-[#f6f4f2] text-[#1e1812]">
+    <main className="min-h-screen bg-page text-ink">
       <div className="max-w-4xl mx-auto px-6 py-16 lg:py-24">
         <div className="flex items-center gap-3 mb-6">
           <Link href="/finance/costs" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
             ← Back to Costs &amp; Expenses
           </Link>
-          <span className="text-[#8b6f4e] text-sm">Finance / Standing Costs</span>
+          <span className="text-ink-muted text-sm">Finance / Standing Costs</span>
         </div>
 
         <div className="page-head mb-8">
           <h1 className="page-title font-serif text-4xl lg:text-5xl">Standing Costs</h1>
-          <p className="page-purpose text-[#6b635c] text-base lg:text-lg mt-3">
+          <p className="page-purpose text-ink-soft text-base lg:text-lg mt-3">
             The bills that are the same every month — rent, pest control, broadband. The amount here is
             what the month is <em>expected</em> to cost; when the invoice arrives it replaces that amount
             rather than adding to it, so nothing is counted twice.
@@ -128,24 +128,24 @@ export default function FixedCostsPage() {
 
         {period && (
           <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-            <p className="text-sm text-[#6b635c]">
+            <p className="text-sm text-ink-soft">
               {period.label}
               {period.isCurrentMonth && (
-                <span className="text-[#8b6f4e]"> · month so far (1 – {period.through})</span>
+                <span className="text-ink-muted"> · month so far (1 – {period.through})</span>
               )}
             </p>
             <MonthPicker month={period.key} currentMonth={period.key} onChange={(key) => load(key)} />
           </div>
         )}
 
-        <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6 mb-8">
-          <p className="text-[#8b6f4e] text-sm font-medium mb-2 uppercase tracking-wide">
+        <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 mb-8">
+          <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">
             Counted for {period?.label || 'this month'}
           </p>
-          <p className="text-[#1e1812] text-4xl font-medium mb-1">
+          <p className="text-ink text-4xl font-medium mb-1">
             ₹{Number(totals?.recognised || 0).toLocaleString('en-IN')}
           </p>
-          <p className="text-xs text-[#6b635c]">
+          <p className="text-xs text-ink-soft">
             {totals?.standingCount === 0
               ? 'No standing costs are set up yet, so the profit shown does not include rent or power.'
               : (totals?.awaitingInvoice || 0) > 0
@@ -155,9 +155,9 @@ export default function FixedCostsPage() {
         </div>
 
         {missing.length > 0 && (
-          <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6 mb-8">
+          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 mb-8">
             <h2 className="text-lg font-semibold mb-1">Common costs</h2>
-            <p className="text-sm text-[#6b635c] mb-4">
+            <p className="text-sm text-ink-soft mb-4">
               Click one to start a new line — only the amount is left to type. Skip anything that does not apply.
             </p>
             <div className="flex flex-wrap gap-2">
@@ -174,37 +174,37 @@ export default function FixedCostsPage() {
           </div>
         )}
 
-        <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm p-6 mb-8">
+        <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 mb-8">
           <h2 className="text-xl font-semibold mb-4">Add a standing cost</h2>
           <form onSubmit={handleAdd} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
             <div>
               <label className="field-label block text-xs font-semibold mb-1">Cost Name</label>
-              <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control text-sm" placeholder="e.g. Outlet Rent" required />
+              <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full px-3 py-2 border border-rule rounded-control text-sm" placeholder="e.g. Outlet Rent" required />
             </div>
             <div>
               <label className="field-label block text-xs font-semibold mb-1">Expected Amount (₹)</label>
-              <input id="fixed-cost-amount" type="number" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control text-sm" placeholder="262663" required />
+              <input id="fixed-cost-amount" type="number" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full px-3 py-2 border border-rule rounded-control text-sm" placeholder="262663" required />
             </div>
             <div>
               <label className="field-label block text-xs font-semibold mb-1">Billing Cycle</label>
-              <select value={billingCycle} onChange={(e) => setBillingCycle(e.target.value)} className="w-full px-3 py-2 border border-[#ebe8e4] rounded-control text-sm">
+              <select value={billingCycle} onChange={(e) => setBillingCycle(e.target.value)} className="w-full px-3 py-2 border border-rule rounded-control text-sm">
                 <option value="monthly">Monthly</option>
                 <option value="annual">Annual (split 12 months)</option>
               </select>
             </div>
             <button type="submit" className="btn-primary py-2 px-4 text-sm">Add</button>
           </form>
-          {message && <p className="mt-4 text-sm text-[#6b635c]">{message}</p>}
+          {message && <p className="mt-4 text-sm text-ink-soft">{message}</p>}
         </div>
 
-        <div className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm overflow-hidden">
+        <div className="panel bg-white border border-rule rounded-card shadow-sm overflow-hidden">
           <h2 className="text-xl font-semibold p-6 pb-4">The standing costs</h2>
           {loading ? (
-            <p className="p-6 pt-0 text-[#6b635c]">Loading…</p>
+            <p className="p-6 pt-0 text-ink-soft">Loading…</p>
           ) : standing.length === 0 ? (
             <div className="p-6 pt-0">
-              <p className="text-[#6b635c]">None set up yet.</p>
-              <p className="text-sm text-[#6b635c] mt-1">
+              <p className="text-ink-soft">None set up yet.</p>
+              <p className="text-sm text-ink-soft mt-1">
                 Until there are some, the P&amp;L shows gross profit only — it cannot show a real profit.
               </p>
             </div>
@@ -222,11 +222,11 @@ export default function FixedCostsPage() {
               </thead>
               <tbody>
                 {standing.map((row) => (
-                  <tr key={row.id} className="border-t border-[#f0ede9]">
+                  <tr key={row.id} className="border-t border-rule-soft">
                     <td className="table-cell font-medium">{row.name}</td>
                     <td className="table-cell">₹{Number(row.expected).toLocaleString('en-IN')}</td>
                     <td className="table-cell capitalize">{row.billing_cycle}</td>
-                    <td className="table-cell font-semibold text-[#8b6f4e]">
+                    <td className="table-cell font-semibold text-ink-muted">
                       ₹{Number(row.amount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                     </td>
                     <td className="table-cell">
@@ -237,7 +237,7 @@ export default function FixedCostsPage() {
                       )}
                     </td>
                     <td className="table-cell text-right">
-                      <button onClick={() => handleDelete(row.id)} className="text-red-600 hover:underline text-xs">Remove</button>
+                      <button onClick={() => handleDelete(row.id)} className="text-bad hover:underline text-xs">Remove</button>
                     </td>
                   </tr>
                 ))}

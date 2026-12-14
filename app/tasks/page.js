@@ -345,7 +345,7 @@ function TasksAndChecklistsContent() {
       .eq('id', task.id);
 
     if (!upErr) {
-      setMessage(`✓ Task marked completed! ${isDelayed ? `(Completed with delay of ${formatDelayString(delaySec)})` : '(Completed on time)'}`);
+      setMessage(`✓ Task marked completed ${isDelayed ? `(Completed with delay of ${formatDelayString(delaySec)})` : '(Completed on time)'}`);
       setTasks(prev => prev.map(t => t.id === task.id ? {
         ...t,
         status: 'completed',
@@ -384,7 +384,7 @@ function TasksAndChecklistsContent() {
       .eq('id', task.id);
 
     if (!upErr) {
-      setMessage(`🔄 Task reopened for revisions.`);
+      setMessage(`Task reopened for revisions`);
       setTasks(prev => prev.map(t => t.id === task.id ? { ...t, status: 'in_progress', completed_at: null } : t));
 
       await supabase.from('task_audit_logs').insert([{
@@ -468,7 +468,7 @@ function TasksAndChecklistsContent() {
     if (insErr) {
       setError(insErr.message);
     } else {
-      setMessage('✓ Delegated task assigned successfully.');
+      setMessage('✓ Delegated task assigned successfully');
       setShowTaskModal(false);
 
       await supabase.from('task_audit_logs').insert([{
@@ -537,46 +537,42 @@ function TasksAndChecklistsContent() {
   const totalOverdueItems = tasks.filter(t => t.status === 'overdue').length + runs.filter(r => r.status === 'overdue').length;
 
   return (
-    <div style={{ maxWidth: 960, margin: '0 auto', paddingBottom: 40 }}>
+    <div className="max-w-3xl mx-auto pb-10">
       {/* **The way back to the toolbox**, where every tool an employee uses is
           listed. The tool still lives in Operations; this is the front door. */}
-      <a href="/tools" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5" style={{ marginBottom: 12 }}>
+      <a href="/tools" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5 mb-3">
         ← Tools
       </a>
 
       {/* Top Main Navigation / Bifurcation Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
+      <div className="page-head">
         <div>
-          <h1 style={{ margin: '0 0 4px 0' }}>Operations & Accountability Hub</h1>
-          <p style={{ color: '#666', margin: 0, fontSize: 14 }}>
+          <h1 className="page-title">Operations & Accountability Hub</h1>
+          <p className="page-purpose">
             Manage delegated tasks, compliance licenses, and daily shift operational checklists.
           </p>
         </div>
 
         {isManager && (
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="flex gap-2">
             <button
               onClick={() => setShowTaskModal(true)}
-              style={{
-                background: '#1f2937', color: 'white', border: 'none', padding: '9px 16px',
-                borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6
-              }}
+              className="btn-primary px-4 py-2 text-sm"
             >
-              ➕ Delegate New Task
+              Delegate New Task
             </button>
           </div>
         )}
       </div>
 
       {/* Requirement #12: Top Quick Action Summary Banner */}
-      <div style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: 10, padding: '14px 18px', marginBottom: 20, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ fontSize: 24 }}>📊</span>
+      <div className="panel px-4 py-3.5 mb-5 flex justify-between items-center flex-wrap gap-3">
+        <div className="flex items-center gap-3">
           <div>
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#111827' }}>
+            <div className="text-sm font-medium text-ink">
               Today's Action Summary
             </div>
-            <div style={{ fontSize: 13, color: '#4b5563', marginTop: 2 }}>
+            <div className="text-sm text-ink-soft mt-0.5">
               <strong>{tasksDueToday}</strong> Delegated Task{tasksDueToday !== 1 ? 's' : ''} & <strong>{checklistsDueToday}</strong> Shift Checklist{checklistsDueToday !== 1 ? 's' : ''} Due Today
             </div>
           </div>
@@ -584,11 +580,11 @@ function TasksAndChecklistsContent() {
 
         <div>
           {totalOverdueItems > 0 ? (
-            <span style={{ padding: '6px 14px', borderRadius: 20, background: '#fee2e2', color: '#991b1b', fontWeight: 'bold', fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              ⚠️ {totalOverdueItems} Past Due / Overdue
+            <span className="pill-bad text-sm">
+              {totalOverdueItems} Past Due / Overdue
             </span>
           ) : (
-            <span style={{ padding: '6px 14px', borderRadius: 20, background: '#dcfce7', color: '#15803d', fontWeight: 'bold', fontSize: 13 }}>
+            <span className="pill-good text-sm">
               ✓ All Schedules on Track
             </span>
           )}
@@ -597,40 +593,38 @@ function TasksAndChecklistsContent() {
 
       {/* Notifications */}
       {message && (
-        <div style={{ background: '#ecfdf5', border: '1px solid #10b981', color: '#065f46', padding: '10px 16px', borderRadius: 6, marginBottom: 16, fontWeight: 500 }}>
+        <div className="bg-good-wash border border-good/30 text-good px-4 py-2.5 rounded-control mb-4 font-medium">
           {message}
         </div>
       )}
       {error && (
-        <div style={{ background: '#fee2e2', border: '1px solid #f87171', color: '#991b1b', padding: '10px 16px', borderRadius: 6, marginBottom: 16, fontWeight: 500 }}>
+        <div className="bg-bad-wash border border-bad/30 text-bad px-4 py-2.5 rounded-control mb-4 font-medium">
           {error}
         </div>
       )}
 
       {/* Main Section Switcher: Delegated Tasks vs Shift Checklists */}
-      <div style={{ display: 'flex', gap: 10, background: '#e5e7eb', padding: 4, borderRadius: 8, marginBottom: 20 }}>
+      <div className="flex gap-2.5 border-b border-rule mb-5">
         <button
           onClick={() => setHubSection('tasks')}
-          style={{
-            flex: 1, padding: '10px 16px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 700,
-            background: hubSection === 'tasks' ? '#111827' : 'transparent',
-            color: hubSection === 'tasks' ? 'white' : '#4b5563',
-            transition: 'all 0.15s ease'
-          }}
+          className={`px-1 pb-2.5 pt-1 text-sm font-medium border-b-2 -mb-px transition-colors ${
+            hubSection === 'tasks'
+              ? 'border-accent text-ink'
+              : 'border-transparent text-ink-muted hover:text-ink-soft'
+          }`}
         >
-          📋 Delegated Action Tasks ({tasks.filter(t => t.status !== 'completed').length})
+          Delegated Action Tasks ({tasks.filter(t => t.status !== 'completed').length})
         </button>
 
         <button
           onClick={() => setHubSection('checklists')}
-          style={{
-            flex: 1, padding: '10px 16px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 700,
-            background: hubSection === 'checklists' ? '#111827' : 'transparent',
-            color: hubSection === 'checklists' ? 'white' : '#4b5563',
-            transition: 'all 0.15s ease'
-          }}
+          className={`px-1 pb-2.5 pt-1 text-sm font-medium border-b-2 -mb-px transition-colors ${
+            hubSection === 'checklists'
+              ? 'border-accent text-ink'
+              : 'border-transparent text-ink-muted hover:text-ink-soft'
+          }`}
         >
-          ✅ Shift Checklists ({runs.filter(r => ['pending', 'overdue', 'recheck_requested'].includes(r.status)).length})
+          Shift Checklists ({runs.filter(r => ['pending', 'overdue', 'recheck_requested'].includes(r.status)).length})
         </button>
       </div>
 
@@ -640,80 +634,75 @@ function TasksAndChecklistsContent() {
       {hubSection === 'tasks' && (
         <div>
           {/* Task Filters & Search */}
-          <div style={{ background: 'white', padding: 14, borderRadius: 8, border: '1px solid #e5e7eb', marginBottom: 18, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div className="panel p-3.5 mb-4 flex gap-2.5 flex-wrap items-center justify-between">
+            <div className="flex gap-1.5 flex-wrap">
               <button
                 onClick={() => setTaskFilter('all')}
-                style={{
-                  padding: '6px 12px', borderRadius: 20, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600,
-                  background: taskFilter === 'all' ? '#1f2937' : '#f3f4f6', color: taskFilter === 'all' ? 'white' : '#4b5563'
-                }}
+                className={taskFilter === 'all'
+                  ? 'pill bg-ink text-surface'
+                  : 'pill pill-quiet'}
               >
                 All Tasks
               </button>
               <button
                 onClick={() => setTaskFilter('my')}
-                style={{
-                  padding: '6px 12px', borderRadius: 20, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600,
-                  background: taskFilter === 'my' ? '#2563eb' : '#f3f4f6', color: taskFilter === 'my' ? 'white' : '#4b5563'
-                }}
+                className={taskFilter === 'my'
+                  ? 'pill bg-ink text-surface'
+                  : 'pill pill-quiet'}
               >
                 Assigned to Me
               </button>
               <button
                 onClick={() => setTaskFilter('overdue')}
-                style={{
-                  padding: '6px 12px', borderRadius: 20, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600,
-                  background: taskFilter === 'overdue' ? '#dc2626' : '#f3f4f6', color: taskFilter === 'overdue' ? 'white' : '#4b5563'
-                }}
+                className={taskFilter === 'overdue'
+                  ? 'pill bg-ink text-surface'
+                  : 'pill pill-quiet'}
               >
-                ⚠️ Overdue
+                Overdue
               </button>
               <button
                 onClick={() => setTaskFilter('completed')}
-                style={{
-                  padding: '6px 12px', borderRadius: 20, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600,
-                  background: taskFilter === 'completed' ? '#059669' : '#f3f4f6', color: taskFilter === 'completed' ? 'white' : '#4b5563'
-                }}
+                className={taskFilter === 'completed'
+                  ? 'pill bg-ink text-surface'
+                  : 'pill pill-quiet'}
               >
-                ✓ Completed
+                Completed
               </button>
             </div>
 
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flex: 1, maxWidth: 400, minWidth: 240 }}>
+            <div className="flex gap-2 items-center flex-1 max-w-[400px] min-w-[240px]">
               <input
                 type="text"
-                placeholder="🔍 Search tasks, subtasks..."
+                placeholder="Search tasks, subtasks..."
                 value={taskSearch}
                 onChange={e => setTaskSearch(e.target.value)}
-                style={{ width: '100%', padding: '6px 10px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13 }}
+                className="w-full px-2.5 py-1.5 rounded-control border border-rule text-sm"
               />
               <select
                 value={taskPriorityFilter}
                 onChange={e => setTaskPriorityFilter(e.target.value)}
-                style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12, background: 'white' }}
+                className="btn-secondary text-xs"
               >
                 <option value="all">All Priorities</option>
-                <option value="urgent">🔴 Urgent</option>
-                <option value="high">🟠 High</option>
-                <option value="normal">🔵 Normal</option>
+                <option value="urgent">Urgent</option>
+                <option value="high">High</option>
+                <option value="normal">Normal</option>
               </select>
             </div>
           </div>
 
           {/* Chronological Tasks List */}
           {loading ? (
-            <div style={{ background: 'white', padding: 40, textAlign: 'center', borderRadius: 8, color: '#6b7280' }}>
+            <div className="bg-surface p-10 text-center rounded-card text-ink-muted">
               Loading delegated tasks...
             </div>
           ) : sortedAndFilteredTasks.length === 0 ? (
-            <div style={{ background: 'white', padding: 48, textAlign: 'center', borderRadius: 10, border: '1px solid #e5e7eb', color: '#6b7280' }}>
-              <div style={{ fontSize: 32, marginBottom: 8 }}>🎉</div>
-              <div style={{ fontWeight: 700, color: '#111827', fontSize: 16 }}>No pending delegated tasks!</div>
-              <div style={{ fontSize: 13, marginTop: 4 }}>All action items are up to date.</div>
+            <div className="bg-surface p-12 text-center rounded-card border border-rule text-ink-muted">
+              <div className="font-medium text-ink text-base">No pending delegated tasks</div>
+              <div className="text-sm mt-1">All action items are up to date.</div>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="flex flex-col gap-3">
               {sortedAndFilteredTasks.map(task => {
                 const isOverdue = task.status === 'overdue';
                 const isCompleted = task.status === 'completed';
@@ -723,80 +712,76 @@ function TasksAndChecklistsContent() {
                 const completedSubtasksCount = subtasksList.filter(s => s.completed).length;
                 const progressPct = subtasksList.length > 0 ? Math.round((completedSubtasksCount / subtasksList.length) * 100) : isCompleted ? 100 : 0;
 
-                // Priority color
+                // Priority — a status, so it carries the house status colours.
+                // Normal is not a status, so it stays quiet.
                 const priorityBadge =
-                  task.priority === 'urgent' ? { bg: '#fee2e2', text: '#991b1b', label: '🔴 URGENT' } :
-                  task.priority === 'high' ? { bg: '#ffedd5', text: '#c2410c', label: '🟠 HIGH' } :
-                  { bg: '#e0f2fe', text: '#0369a1', label: '🔵 NORMAL' };
+                  task.priority === 'urgent' ? { cls: 'pill-bad text-[10px]', label: 'URGENT' } :
+                  task.priority === 'high' ? { cls: 'pill-warn text-[10px]', label: 'HIGH' } :
+                  { cls: 'pill-quiet text-[10px]', label: 'NORMAL' };
 
                 // Assignment Label
                 const assigneeText =
-                  task.assigned_type === 'individual' && task.assigned_employee_id ? `👤 ${employees.find(e => e.employee_id === task.assigned_employee_id)?.name || task.assigned_employee_id}` :
-                  task.assigned_type === 'group' ? `👥 Group (${(task.assigned_employee_ids || []).length} Staff)` :
-                  task.assigned_type === 'department' ? `🏢 ${task.assigned_department || 'Department'}` :
-                  '🌐 All Staff';
+                  task.assigned_type === 'individual' && task.assigned_employee_id ? `${employees.find(e => e.employee_id === task.assigned_employee_id)?.name || task.assigned_employee_id}` :
+                  task.assigned_type === 'group' ? `Group (${(task.assigned_employee_ids || []).length} Staff)` :
+                  task.assigned_type === 'department' ? `${task.assigned_department || 'Department'}` :
+                  'All Staff';
 
                 return (
                   <div
                     key={task.id}
-                    style={{
-                      background: isCompleted ? '#f9fafb' : isOverdue ? '#fff5f5' : 'white',
-                      border: isOverdue ? '1.5px solid #f87171' : isCompleted ? '1px solid #e5e7eb' : '1px solid #cbd5e1',
-                      borderRadius: 10,
-                      boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-                      overflow: 'hidden',
-                      transition: 'all 0.15s ease'
-                    }}
+                    className={`rounded-card overflow-hidden transition-colors ${
+                      isOverdue
+                        ? 'border border-bad/40 bg-bad-wash'
+                        : isCompleted
+                          ? 'border border-rule bg-page'
+                          : 'border border-rule bg-surface'
+                    }`}
                   >
                     {/* Task Card Header (Click to Expand) */}
                     <div
                       onClick={() => handleExpandTask(task.id)}
-                      style={{
-                        padding: '14px 18px',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: 12,
-                        userSelect: 'none'
-                      }}
+                      className="px-4 py-3.5 cursor-pointer flex justify-between items-center flex-wrap gap-3 select-none"
                     >
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flex: 1, minWidth: 260 }}>
-                        <div style={{ marginTop: 2 }}>
-                          <span style={{ padding: '3px 8px', borderRadius: 12, fontSize: 10, fontWeight: 800, background: priorityBadge.bg, color: priorityBadge.text }}>
+                      <div className="flex items-start gap-3 flex-1 min-w-[260px]">
+                        <div className="mt-0.5">
+                          <span className={priorityBadge.cls}>
                             {priorityBadge.label}
                           </span>
                         </div>
 
                         <div>
-                          <div style={{ fontWeight: 800, fontSize: 15, color: isCompleted ? '#6b7280' : '#111827', textDecoration: isCompleted ? 'line-through' : 'none' }}>
+                          <div className={`font-semibold text-[15px] ${isCompleted ? 'text-ink-muted line-through' : 'text-ink'}`}>
                             {task.title}
                           </div>
-                          <div style={{ fontSize: 12, color: '#6b7280', marginTop: 2, display: 'flex', gap: 10, alignItems: 'center' }}>
+                          <div className="text-xs text-ink-muted mt-0.5 flex gap-2.5 items-center">
                             <span>{assigneeText}</span>
                             <span>•</span>
-                            <span style={{ color: isOverdue ? '#dc2626' : isCompleted ? '#059669' : '#374151', fontWeight: 600 }}>
-                              {isOverdue ? `⚠️ Overdue (Due ${task.due_date})` : isCompleted ? `✓ Done on ${task.completed_at ? new Date(task.completed_at).toLocaleDateString() : '—'}` : `Due by ${task.due_date} ${task.due_time || ''}`}
+                            <span className={isOverdue ? 'text-bad font-semibold' : isCompleted ? 'text-good font-semibold' : 'text-ink-soft font-semibold'}>
+                              {isOverdue ? `Overdue (Due ${task.due_date})` : isCompleted ? `✓ Done on ${task.completed_at ? new Date(task.completed_at).toLocaleDateString() : '—'}` : `Due by ${task.due_date} ${task.due_time || ''}`}
                             </span>
                           </div>
                         </div>
                       </div>
 
                       {/* Progress Bar & Subtasks summary */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                      <div className="flex items-center gap-3.5">
                         {subtasksList.length > 0 && (
-                          <div style={{ minWidth: 120, textAlign: 'right' }}>
-                            <div style={{ fontSize: 11, fontWeight: 700, color: '#4b5563', marginBottom: 3 }}>
+                          <div className="min-w-[120px] text-right">
+                            <div className="text-2xs font-medium text-ink-soft mb-1">
                               {completedSubtasksCount} / {subtasksList.length} subtasks ({progressPct}%)
                             </div>
-                            <div style={{ width: 120, height: 6, background: '#e5e7eb', borderRadius: 3, overflow: 'hidden' }}>
-                              <div style={{ width: `${progressPct}%`, height: '100%', background: progressPct === 100 ? '#059669' : '#3b82f6', transition: 'width 0.2s' }} />
+                            <div className="meter w-[120px]">
+                              <div
+                                className={progressPct === 100 ? 'meter-fill bg-good' : 'meter-fill bg-accent'}
+                                style={{ width: `${progressPct}%` }}
+                              />
                             </div>
                           </div>
                         )}
 
-                        <span style={{ fontSize: 12, color: '#9ca3af', transform: isExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>
+                        <span
+                          className={`text-xs text-ink-muted transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
+                        >
                           ▼
                         </span>
                       </div>
@@ -804,48 +789,43 @@ function TasksAndChecklistsContent() {
 
                     {/* Task Expanded Body */}
                     {isExpanded && (
-                      <div style={{ padding: '0 18px 18px 18px', borderTop: '1px solid #f3f4f6' }}>
+                      <div className="px-4 pb-4 pt-0 border-t border-rule-soft">
                         {/* Description */}
                         {task.description && (
-                          <div style={{ background: '#f8fafc', padding: 12, borderRadius: 6, fontSize: 13, color: '#334151', marginTop: 12, lineHeight: 1.5 }}>
+                          <div className="bg-page p-3 rounded-control text-sm text-ink-soft mt-3 leading-relaxed">
                             {task.description}
                           </div>
                         )}
 
                         {/* Subtasks Interactive Checklist */}
                         {subtasksList.length > 0 && (
-                          <div style={{ marginTop: 14 }}>
-                            <div style={{ fontSize: 13, fontWeight: 700, color: '#1e293b', marginBottom: 8 }}>
+                          <div className="mt-3.5">
+                            <div className="text-sm font-medium text-ink mb-2">
                               Subtasks & Milestones:
                             </div>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                            <div className="flex flex-col gap-1.5">
                               {subtasksList.map(st => (
                                 <label
                                   key={st.id}
-                                  style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 10,
-                                    padding: '8px 10px',
-                                    borderRadius: 6,
-                                    background: st.completed ? '#f0fdf4' : 'white',
-                                    border: st.completed ? '1px solid #bbf7d0' : '1px solid #e2e8f0',
-                                    cursor: isCompleted && !isManager ? 'default' : 'pointer'
-                                  }}
+                                  className={`flex items-center gap-2.5 px-2.5 py-2 rounded-control ${
+                                    st.completed
+                                      ? 'bg-good-wash border border-good/30'
+                                      : 'bg-surface border border-rule-soft'
+                                  } ${isCompleted && !isManager ? 'cursor-default' : 'cursor-pointer'}`}
                                 >
                                   <input
                                     type="checkbox"
                                     checked={!!st.completed}
                                     disabled={isCompleted && !isManager}
                                     onChange={() => handleToggleSubtask(task, st.id)}
-                                    style={{ width: 16, height: 16, cursor: 'pointer' }}
+                                    className="w-4 h-4 cursor-pointer accent-accent"
                                   />
-                                  <div style={{ flex: 1 }}>
-                                    <span style={{ fontSize: 13, color: st.completed ? '#15803d' : '#1e293b', textDecoration: st.completed ? 'line-through' : 'none', fontWeight: 500 }}>
+                                  <div className="flex-1">
+                                    <span className={`text-[13px] font-medium ${st.completed ? 'text-good line-through' : 'text-ink'}`}>
                                       {st.title}
                                     </span>
                                     {st.completed_by_name && (
-                                      <span style={{ fontSize: 11, color: '#059669', marginLeft: 8 }}>
+                                      <span className="text-2xs text-good ml-2">
                                         (✓ Completed by {st.completed_by_name} at {new Date(st.completed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})
                                       </span>
                                     )}
@@ -858,19 +838,19 @@ function TasksAndChecklistsContent() {
 
                         {/* Mandatory Deliverables & Proofs */}
                         {(task.mandatory_proofs || []).length > 0 && (
-                          <div style={{ marginTop: 14, background: '#f8fafc', border: '1px solid #e2e8f0', padding: 12, borderRadius: 8 }}>
-                            <div style={{ fontSize: 13, fontWeight: 700, color: '#1e293b', marginBottom: 8 }}>
-                              📎 Mandatory Deliverables / Proof Attachments:
+                          <div className="mt-3.5 bg-page border border-rule-soft p-3 rounded-card">
+                            <div className="text-sm font-medium text-ink mb-2">
+                              Mandatory Deliverables / Proof Attachments:
                             </div>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                            <div className="flex flex-col gap-2">
                               {(task.mandatory_proofs || []).map(proof => (
-                                <div key={proof.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'white', padding: '8px 12px', borderRadius: 6, border: '1px solid #cbd5e1' }}>
+                                <div key={proof.id} className="flex justify-between items-center bg-surface px-3 py-2 rounded-control border border-rule">
                                   <div>
-                                    <span style={{ fontSize: 13, fontWeight: 600, color: '#1e293b' }}>
-                                      {proof.title} {proof.required && <span style={{ color: '#dc2626' }}>*</span>}
+                                    <span className="text-sm font-medium text-ink">
+                                      {proof.title} {proof.required && <span className="text-bad">*</span>}
                                     </span>
                                     {proof.file_name && (
-                                      <div style={{ fontSize: 11, color: '#059669', marginTop: 2 }}>
+                                      <div className="text-2xs text-good mt-0.5">
                                         ✓ Attached: <strong>{proof.file_name}</strong> (by {proof.submitted_by_name})
                                       </div>
                                     )}
@@ -882,20 +862,20 @@ function TasksAndChecklistsContent() {
                                         href={proof.file_url}
                                         target="_blank"
                                         rel="noreferrer"
-                                        style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '4px 10px', borderRadius: 4, textDecoration: 'none', fontSize: 12, fontWeight: 600, color: '#0369a1' }}
+                                        className="bg-page border border-rule px-2.5 py-1 rounded-control no-underline text-xs font-medium text-accent"
                                       >
                                         View File →
                                       </a>
                                     ) : (
-                                      <label style={{ background: '#0284c7', color: 'white', padding: '5px 12px', borderRadius: 4, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
-                                        {uploadingProofKey === proof.id ? 'Uploading...' : proof.proof_type === 'photo' ? '📷 Capture Photo' : 'Upload PDF / File'}
+                                      <label className="btn-primary px-3 py-1 text-xs">
+                                        {uploadingProofKey === proof.id ? 'Uploading...' : proof.proof_type === 'photo' ? 'Capture Photo' : 'Upload PDF / File'}
                                         <input
                                           type="file"
                                           accept={proof.proof_type === 'pdf' ? '.pdf' : 'image/*'}
                                           capture={proof.proof_type === 'photo' ? 'environment' : undefined}
                                           disabled={uploadingProofKey === proof.id}
                                           onChange={e => handleUploadTaskProof(task, proof.id, e.target.files?.[0])}
-                                          style={{ display: 'none' }}
+                                          className="hidden"
                                         />
                                       </label>
                                     )}
@@ -907,22 +887,22 @@ function TasksAndChecklistsContent() {
                         )}
 
                         {/* Comments & Discussion Thread */}
-                        <div style={{ marginTop: 16, borderTop: '1px solid #e5e7eb', paddingTop: 14 }}>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: '#1e293b', marginBottom: 8 }}>
-                            💬 Discussion & Updates:
+                        <div className="mt-4 border-t border-rule pt-3.5">
+                          <div className="text-sm font-medium text-ink mb-2">
+                            Discussion & Updates:
                           </div>
 
-                          <div style={{ maxHeight: 180, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
+                          <div className="max-h-[180px] overflow-y-auto flex flex-col gap-1.5 mb-2.5">
                             {selectedTaskComments.length === 0 ? (
-                              <div style={{ fontSize: 12, color: '#9ca3af', fontStyle: 'italic' }}>No comments yet. Type a message below.</div>
+                              <div className="text-xs text-ink-muted italic">No comments yet. Type a message below.</div>
                             ) : (
                               selectedTaskComments.map(c => (
-                                <div key={c.id} style={{ background: '#f8fafc', padding: '6px 10px', borderRadius: 6, fontSize: 12 }}>
-                                  <span style={{ fontWeight: 700, color: c.author_role === 'Management' ? '#7c3aed' : '#0369a1' }}>
+                                <div key={c.id} className="bg-page px-2.5 py-1.5 rounded-control text-xs">
+                                  <span className={`font-semibold ${c.author_role === 'Management' ? 'text-accent' : 'text-ink-soft'}`}>
                                     {c.author_name} ({c.author_role}):
                                   </span>{' '}
-                                  <span style={{ color: '#1f2937' }}>{c.message}</span>
-                                  <span style={{ fontSize: 10, color: '#9ca3af', marginLeft: 8 }}>
+                                  <span className="text-ink">{c.message}</span>
+                                  <span className="text-2xs text-ink-muted ml-2">
                                     {new Date(c.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                   </span>
                                 </div>
@@ -930,20 +910,20 @@ function TasksAndChecklistsContent() {
                             )}
                           </div>
 
-                          <div style={{ display: 'flex', gap: 8 }}>
+                          <div className="flex gap-2">
                             <input
                               type="text"
                               placeholder="Write a comment or status note..."
                               value={newCommentText}
                               onChange={e => setNewCommentText(e.target.value)}
                               onKeyDown={e => { if (e.key === 'Enter') handleSendComment(task.id); }}
-                              style={{ flex: 1, padding: '7px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
+                              className="flex-1 px-2.5 py-1.5 rounded-control border border-rule text-sm"
                             />
                             <button
                               type="button"
                               onClick={() => handleSendComment(task.id)}
                               disabled={sendingComment || !newCommentText.trim()}
-                              style={{ background: '#1f2937', color: 'white', border: 'none', padding: '7px 16px', borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+                              className="btn-primary px-4 py-1.5 text-sm"
                             >
                               Send
                             </button>
@@ -952,11 +932,11 @@ function TasksAndChecklistsContent() {
 
                         {/* Activity Audit Log */}
                         {selectedTaskAudit.length > 0 && (
-                          <div style={{ marginTop: 14, paddingTop: 10, borderTop: '1px dashed #e2e8f0' }}>
-                            <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>
-                              📜 Activity Audit Trail
+                          <div className="mt-3.5 pt-2.5 border-t border-dashed border-rule-soft">
+                            <div className="text-2xs font-medium text-ink-muted uppercase mb-1">
+                              Activity Audit Trail
                             </div>
-                            <div style={{ fontSize: 11, color: '#64748b', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                            <div className="text-[11px] text-ink-muted flex flex-col gap-0.5">
                               {selectedTaskAudit.slice(0, 4).map(a => (
                                 <div key={a.id}>
                                   • {new Date(a.created_at).toLocaleDateString()} {new Date(a.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} — <strong>{a.actor_name}</strong>: {a.action} {a.details ? `(${a.details})` : ''}
@@ -967,7 +947,7 @@ function TasksAndChecklistsContent() {
                         )}
 
                         {/* Bottom Action Buttons */}
-                        <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                        <div className="mt-4 pt-3 border-t border-rule flex justify-between items-center flex-wrap gap-2.5">
                           <div>
                             {isManager && (
                               <button
@@ -977,19 +957,19 @@ function TasksAndChecklistsContent() {
                                   setNewDeadlineDate(task.due_date);
                                   setNewDeadlineTime(task.due_time?.slice(0, 5) || '18:00');
                                 }}
-                                style={{ background: 'none', border: '1px solid #cbd5e1', padding: '6px 12px', borderRadius: 6, fontSize: 12, color: '#475569', cursor: 'pointer', fontWeight: 600 }}
+                                className="border border-rule px-3 py-1.5 rounded-control text-xs text-ink-soft cursor-pointer font-medium"
                               >
-                                📅 Edit Deadline
+                                Edit Deadline
                               </button>
                             )}
                           </div>
 
-                          <div style={{ display: 'flex', gap: 8 }}>
+                          <div className="flex gap-2">
                             {task.status === 'assigned' && (
                               <button
                                 type="button"
                                 onClick={() => handleStartTask(task)}
-                                style={{ background: '#2563eb', color: 'white', border: 'none', padding: '8px 18px', borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}
+                                className="btn-primary px-4 py-2 text-sm"
                               >
                                 ▶ Start Task (In Progress)
                               </button>
@@ -999,7 +979,7 @@ function TasksAndChecklistsContent() {
                               <button
                                 type="button"
                                 onClick={() => handleCompleteTask(task)}
-                                style={{ background: '#059669', color: 'white', border: 'none', padding: '8px 20px', borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}
+                                className="btn-primary px-5 py-2 text-sm"
                               >
                                 ✓ Mark as Completed
                               </button>
@@ -1009,9 +989,9 @@ function TasksAndChecklistsContent() {
                               <button
                                 type="button"
                                 onClick={() => handleReopenTask(task)}
-                                style={{ background: '#f59e0b', color: 'white', border: 'none', padding: '8px 16px', borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}
+                                className="btn-primary px-4 py-2 text-sm"
                               >
-                                🔄 Reopen Task for Revisions
+                                Reopen Task for Revisions
                               </button>
                             )}
                           </div>
@@ -1031,57 +1011,43 @@ function TasksAndChecklistsContent() {
       {/* ========================================================================= */}
       {hubSection === 'checklists' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#111827' }}>
+          <div className="flex justify-between items-center mb-3.5">
+            <div className="text-sm font-medium text-ink">
               Active Station & Shift Checklists
             </div>
             <a
               href="/checklists"
-              style={{ color: '#2563eb', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}
+              className="text-accent text-sm font-medium no-underline"
             >
               Open Dedicated Checklists View →
             </a>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 12 }}>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-3">
             {runs.filter(r => ['pending', 'overdue', 'recheck_requested'].includes(r.status)).map(run => (
               <div
                 key={run.id}
-                style={{
-                  background: 'white',
-                  borderRadius: 10,
-                  border: run.status === 'overdue' ? '1.5px solid #f87171' : '1px solid #e5e7eb',
-                  padding: 16,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  gap: 12
-                }}
+                className={`rounded-card p-4 flex flex-col justify-between gap-3 ${
+                  run.status === 'overdue'
+                    ? 'border border-bad/40 bg-bad-wash'
+                    : 'border border-rule bg-surface'
+                }`}
               >
                 <div>
-                  <span style={{ fontSize: 11, fontWeight: 'bold', padding: '2px 8px', borderRadius: 12, background: run.status === 'overdue' ? '#fee2e2' : '#ecfdf5', color: run.status === 'overdue' ? '#991b1b' : '#065f46' }}>
-                    {run.status === 'overdue' ? '⚠️ Overdue' : '⏳ Current Shift'}
+                  <span className={run.status === 'overdue' ? 'pill-bad text-[11px]' : 'pill-good text-[11px]'}>
+                    {run.status === 'overdue' ? 'Overdue' : 'Current Shift'}
                   </span>
-                  <h3 style={{ margin: '6px 0 2px 0', fontSize: 15, fontWeight: 700, color: '#111827' }}>
+                  <h3 className="mt-1.5 mb-0.5 text-sm font-medium text-ink">
                     {run.title}
                   </h3>
-                  <div style={{ fontSize: 12, color: '#6b7280' }}>
+                  <div className="text-xs text-ink-muted">
                     {run.department || 'All Staff'} • Due {new Date(run.due_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </div>
                 </div>
 
                 <a
                   href="/checklists"
-                  style={{
-                    background: run.status === 'overdue' ? '#dc2626' : '#059669',
-                    color: 'white',
-                    padding: '8px',
-                    borderRadius: 6,
-                    textAlign: 'center',
-                    textDecoration: 'none',
-                    fontWeight: 700,
-                    fontSize: 13
-                  }}
+                  className="btn-primary w-full justify-center text-sm"
                 >
                   Start Checklist →
                 </a>
@@ -1093,23 +1059,23 @@ function TasksAndChecklistsContent() {
 
       {/* MODAL: CREATE DELEGATED TASK */}
       {showTaskModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
-          <div style={{ background: 'white', borderRadius: 12, maxWidth: 640, width: '100%', maxHeight: '92vh', overflowY: 'auto', padding: 24, boxSizing: 'border-box' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#111827' }}>
+        <div className="fixed inset-0 bg-black/60 z-[1100] flex items-center justify-center p-3">
+          <div className="bg-surface rounded-card max-w-xl w-full max-h-[92vh] overflow-y-auto p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="m-0 text-lg font-medium text-ink">
                 Delegate New Task
               </h2>
               <button
                 onClick={() => setShowTaskModal(false)}
-                style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: '#6b7280' }}
+                className="text-xl cursor-pointer text-ink-muted"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleSaveNewTask} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <form onSubmit={handleSaveNewTask} className="flex flex-col gap-3.5">
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                <label className="block text-sm font-medium text-ink-soft mb-1">
                   Task Title *
                 </label>
                 <input
@@ -1118,12 +1084,12 @@ function TasksAndChecklistsContent() {
                   value={taskForm.title}
                   onChange={e => setTaskForm({ ...taskForm, title: e.target.value })}
                   required
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, boxSizing: 'border-box' }}
+                  className="w-full px-3 py-2 rounded-control border border-rule text-sm"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                <label className="block text-sm font-medium text-ink-soft mb-1">
                   Detailed Description & Instructions
                 </label>
                 <textarea
@@ -1131,29 +1097,29 @@ function TasksAndChecklistsContent() {
                   placeholder="Provide any instructions, requirements, or reference details..."
                   value={taskForm.description}
                   onChange={e => setTaskForm({ ...taskForm, description: e.target.value })}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, boxSizing: 'border-box' }}
+                  className="w-full px-3 py-2 rounded-control border border-rule text-sm"
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+              <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                  <label className="block text-sm font-medium text-ink-soft mb-1">
                     Priority
                   </label>
                   <select
                     value={taskForm.priority}
                     onChange={e => setTaskForm({ ...taskForm, priority: e.target.value })}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, background: 'white' }}
+                    className="btn-secondary text-sm"
                   >
-                    <option value="urgent">🔴 Urgent</option>
-                    <option value="high">🟠 High</option>
-                    <option value="normal">🔵 Normal</option>
-                    <option value="low">⚪ Low</option>
+                    <option value="urgent">Urgent</option>
+                    <option value="high">High</option>
+                    <option value="normal">Normal</option>
+                    <option value="low">Low</option>
                   </select>
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                  <label className="block text-sm font-medium text-ink-soft mb-1">
                     Due Date *
                   </label>
                   <input
@@ -1161,61 +1127,61 @@ function TasksAndChecklistsContent() {
                     value={taskForm.due_date}
                     onChange={e => setTaskForm({ ...taskForm, due_date: e.target.value })}
                     required
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, boxSizing: 'border-box' }}
+                    className="w-full px-2.5 py-2 rounded-control border border-rule text-sm"
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                  <label className="block text-sm font-medium text-ink-soft mb-1">
                     Due Time
                   </label>
                   <input
                     type="time"
                     value={taskForm.due_time}
                     onChange={e => setTaskForm({ ...taskForm, due_time: e.target.value })}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, boxSizing: 'border-box' }}
+                    className="w-full px-2.5 py-2 rounded-control border border-rule text-sm"
                   />
                 </div>
               </div>
 
               {/* Assignment Controls */}
-              <div style={{ background: '#f8fafc', padding: 12, borderRadius: 8, border: '1px solid #e2e8f0' }}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#1e293b', marginBottom: 6 }}>
-                  👥 Assign Task To
+              <div className="bg-page p-3 rounded-card border border-rule-soft">
+                <label className="block text-sm font-medium text-ink mb-1.5">
+                  Assign Task To
                 </label>
 
-                <div style={{ display: 'flex', gap: 12, marginBottom: 10, flexWrap: 'wrap' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+                <div className="flex gap-3 mb-2.5 flex-wrap">
+                  <label className="flex items-center gap-1.5 text-sm cursor-pointer">
                     <input
-                      type="radio"
+                      className="accent-accent" type="radio"
                       name="task_assigned_type"
                       value="individual"
                       checked={taskForm.assigned_type === 'individual'}
                       onChange={() => setTaskForm({ ...taskForm, assigned_type: 'individual' })}
                     />
-                    <span>👤 Single Employee</span>
+                    <span>Single Employee</span>
                   </label>
 
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+                  <label className="flex items-center gap-1.5 text-sm cursor-pointer">
                     <input
-                      type="radio"
+                      className="accent-accent" type="radio"
                       name="task_assigned_type"
                       value="group"
                       checked={taskForm.assigned_type === 'group'}
                       onChange={() => setTaskForm({ ...taskForm, assigned_type: 'group' })}
                     />
-                    <span>👥 Group of Staff</span>
+                    <span>Group of Staff</span>
                   </label>
 
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+                  <label className="flex items-center gap-1.5 text-sm cursor-pointer">
                     <input
-                      type="radio"
+                      className="accent-accent" type="radio"
                       name="task_assigned_type"
                       value="department"
                       checked={taskForm.assigned_type === 'department'}
                       onChange={() => setTaskForm({ ...taskForm, assigned_type: 'department' })}
                     />
-                    <span>🏢 Department</span>
+                    <span>Department</span>
                   </label>
                 </div>
 
@@ -1223,7 +1189,7 @@ function TasksAndChecklistsContent() {
                   <select
                     value={taskForm.assigned_employee_id}
                     onChange={e => setTaskForm({ ...taskForm, assigned_employee_id: e.target.value })}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: 'white' }}
+                    className="w-full px-2.5 py-2 rounded-control border border-rule text-sm bg-surface"
                   >
                     <option value="">-- Choose Employee --</option>
                     {employees.map(e => (
@@ -1236,7 +1202,7 @@ function TasksAndChecklistsContent() {
                   <select
                     value={taskForm.assigned_department}
                     onChange={e => setTaskForm({ ...taskForm, assigned_department: e.target.value })}
-                    style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: 'white' }}
+                    className="w-full px-2.5 py-2 rounded-control border border-rule text-sm bg-surface"
                   >
                     <option value="">-- Choose Department --</option>
                     {departments.map(d => (
@@ -1246,13 +1212,13 @@ function TasksAndChecklistsContent() {
                 )}
 
                 {taskForm.assigned_type === 'group' && (
-                  <div style={{ maxHeight: 130, overflowY: 'auto', border: '1px solid #cbd5e1', borderRadius: 6, padding: 8, background: 'white', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 6 }}>
+                  <div className="max-h-[130px] overflow-y-auto border border-rule rounded-control p-2 bg-surface grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-1.5">
                     {employees.map(emp => {
                       const isChecked = (taskForm.assigned_employee_ids || []).includes(emp.employee_id);
                       return (
-                        <label key={emp.employee_id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer' }}>
+                        <label key={emp.employee_id} className="flex items-center gap-1.5 text-xs cursor-pointer">
                           <input
-                            type="checkbox"
+                            className="accent-accent" type="checkbox"
                             checked={isChecked}
                             onChange={e => {
                               const current = new Set(taskForm.assigned_employee_ids || []);
@@ -1271,8 +1237,8 @@ function TasksAndChecklistsContent() {
 
               {/* Subtasks Builder */}
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <label style={{ fontSize: 13, fontWeight: 700, color: '#374151' }}>
+                <div className="flex justify-between items-center mb-1.5">
+                  <label className="text-sm font-medium text-ink-soft">
                     Subtasks / Milestone Steps
                   </label>
                   <button
@@ -1281,15 +1247,15 @@ function TasksAndChecklistsContent() {
                       ...taskForm,
                       subtasks: [...taskForm.subtasks, { id: `sub_${Date.now()}`, title: '', completed: false }]
                     })}
-                    style={{ background: '#e0f2fe', color: '#0369a1', border: 'none', padding: '3px 8px', borderRadius: 4, fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
+                    className="btn-quiet px-2 py-0.5 rounded-control text-2xs font-medium cursor-pointer"
                   >
                     + Add Step
                   </button>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div className="flex flex-col gap-1.5">
                   {taskForm.subtasks.map((st, i) => (
-                    <div key={st.id || i} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <div key={st.id || i} className="flex gap-2 items-center">
                       <input
                         type="text"
                         placeholder={`Step ${i + 1} (e.g. FSSAI state license scan)`}
@@ -1299,7 +1265,7 @@ function TasksAndChecklistsContent() {
                           updated[i].title = e.target.value;
                           setTaskForm({ ...taskForm, subtasks: updated });
                         }}
-                        style={{ flex: 1, padding: '6px 10px', borderRadius: 4, border: '1px solid #d1d5db', fontSize: 12 }}
+                        className="flex-1 px-2.5 py-1.5 rounded-control border border-rule text-xs"
                       />
                       <button
                         type="button"
@@ -1308,7 +1274,7 @@ function TasksAndChecklistsContent() {
                           updated.splice(i, 1);
                           setTaskForm({ ...taskForm, subtasks: updated });
                         }}
-                        style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontSize: 12 }}
+                        className="text-bad cursor-pointer text-xs"
                       >
                         ✕
                       </button>
@@ -1319,8 +1285,8 @@ function TasksAndChecklistsContent() {
 
               {/* Mandatory Deliverables Builder */}
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <label style={{ fontSize: 13, fontWeight: 700, color: '#374151' }}>
+                <div className="flex justify-between items-center mb-1.5">
+                  <label className="text-sm font-medium text-ink-soft">
                     Mandatory Proofs / Deliverables (PDFs / Photos)
                   </label>
                   <button
@@ -1329,15 +1295,15 @@ function TasksAndChecklistsContent() {
                       ...taskForm,
                       mandatory_proofs: [...taskForm.mandatory_proofs, { id: `proof_${Date.now()}`, title: '', proof_type: 'pdf', required: true }]
                     })}
-                    style={{ background: '#ecfdf5', color: '#059669', border: 'none', padding: '3px 8px', borderRadius: 4, fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
+                    className="btn-quiet px-2 py-0.5 rounded-control text-2xs font-medium cursor-pointer"
                   >
                     + Add Required File
                   </button>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div className="flex flex-col gap-1.5">
                   {taskForm.mandatory_proofs.map((pr, i) => (
-                    <div key={pr.id || i} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <div key={pr.id || i} className="flex gap-2 items-center">
                       <input
                         type="text"
                         placeholder="Deliverable Name (e.g. FSSAI Certificate Scan)"
@@ -1347,7 +1313,7 @@ function TasksAndChecklistsContent() {
                           updated[i].title = e.target.value;
                           setTaskForm({ ...taskForm, mandatory_proofs: updated });
                         }}
-                        style={{ flex: 1, padding: '6px 10px', borderRadius: 4, border: '1px solid #d1d5db', fontSize: 12 }}
+                        className="flex-1 px-2.5 py-1.5 rounded-control border border-rule text-xs"
                       />
                       <select
                         value={pr.proof_type}
@@ -1356,10 +1322,10 @@ function TasksAndChecklistsContent() {
                           updated[i].proof_type = e.target.value;
                           setTaskForm({ ...taskForm, mandatory_proofs: updated });
                         }}
-                        style={{ padding: '6px 8px', borderRadius: 4, border: '1px solid #d1d5db', fontSize: 11, background: 'white' }}
+                        className="btn-secondary text-xs"
                       >
-                        <option value="pdf">📎 PDF Document</option>
-                        <option value="photo">📷 Camera Photo</option>
+                        <option value="pdf">PDF Document</option>
+                        <option value="photo">Camera Photo</option>
                       </select>
                       <button
                         type="button"
@@ -1368,7 +1334,7 @@ function TasksAndChecklistsContent() {
                           updated.splice(i, 1);
                           setTaskForm({ ...taskForm, mandatory_proofs: updated });
                         }}
-                        style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontSize: 12 }}
+                        className="text-bad cursor-pointer text-xs"
                       >
                         ✕
                       </button>
@@ -1377,17 +1343,17 @@ function TasksAndChecklistsContent() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 12 }}>
+              <div className="flex justify-end gap-2.5 mt-3">
                 <button
                   type="button"
                   onClick={() => setShowTaskModal(false)}
-                  style={{ padding: '8px 16px', borderRadius: 6, border: '1px solid #d1d5db', background: 'white', color: '#4b5563', cursor: 'pointer', fontSize: 13 }}
+                  className="btn-secondary px-4 py-2 text-sm"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  style={{ padding: '8px 20px', borderRadius: 6, border: 'none', background: '#1f2937', color: 'white', fontWeight: 700, cursor: 'pointer', fontSize: 13 }}
+                  className="btn-primary px-5 py-2 text-sm"
                 >
                   Delegate Task →
                 </button>
@@ -1399,18 +1365,18 @@ function TasksAndChecklistsContent() {
 
       {/* MODAL: EDIT DEADLINE */}
       {editingDeadlineTask && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
-          <div style={{ background: 'white', borderRadius: 12, maxWidth: 400, width: '100%', padding: 24, boxSizing: 'border-box' }}>
-            <h2 style={{ margin: '0 0 10px 0', fontSize: 16, fontWeight: 800, color: '#111827' }}>
+        <div className="fixed inset-0 bg-black/60 z-[1100] flex items-center justify-center p-3">
+          <div className="bg-surface rounded-card max-w-[400px] w-full p-6">
+            <h2 className="mb-2.5 text-base font-medium text-ink">
               Edit Task Deadline
             </h2>
-            <p style={{ margin: '0 0 14px 0', fontSize: 13, color: '#6b7280' }}>
+            <p className="mb-3.5 text-sm text-ink-muted">
               {editingDeadlineTask.title}
             </p>
 
-            <form onSubmit={handleSaveDeadline} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <form onSubmit={handleSaveDeadline} className="flex flex-col gap-3">
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                <label className="block text-xs font-medium text-ink-soft mb-1">
                   New Due Date
                 </label>
                 <input
@@ -1418,33 +1384,33 @@ function TasksAndChecklistsContent() {
                   value={newDeadlineDate}
                   onChange={e => setNewDeadlineDate(e.target.value)}
                   required
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, boxSizing: 'border-box' }}
+                  className="w-full px-2.5 py-2 rounded-control border border-rule text-sm"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                <label className="block text-xs font-medium text-ink-soft mb-1">
                   New Due Time
                 </label>
                 <input
                   type="time"
                   value={newDeadlineTime}
                   onChange={e => setNewDeadlineTime(e.target.value)}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, boxSizing: 'border-box' }}
+                  className="w-full px-2.5 py-2 rounded-control border border-rule text-sm"
                 />
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10 }}>
+              <div className="flex justify-end gap-2 mt-2.5">
                 <button
                   type="button"
                   onClick={() => setEditingDeadlineTask(null)}
-                  style={{ padding: '8px 14px', borderRadius: 6, border: '1px solid #d1d5db', background: 'white', color: '#4b5563', cursor: 'pointer', fontSize: 12 }}
+                  className="btn-secondary px-3.5 py-2 text-xs"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  style={{ padding: '8px 18px', borderRadius: 6, border: 'none', background: '#2563eb', color: 'white', fontWeight: 700, cursor: 'pointer', fontSize: 12 }}
+                  className="btn-primary px-4 py-2 text-xs"
                 >
                   Save New Deadline
                 </button>
@@ -1459,7 +1425,7 @@ function TasksAndChecklistsContent() {
 
 export default function TasksAndChecklistsHubPage() {
   return (
-    <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', color: '#6b7280' }}>Loading tasks and checklists...</div>}>
+    <Suspense fallback={<div className="p-10 text-center text-ink-muted">Loading tasks and checklists...</div>}>
       <TasksAndChecklistsContent />
     </Suspense>
   );

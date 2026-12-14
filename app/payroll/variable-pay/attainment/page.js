@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { createClient } from '../../../../lib/supabaseClient';
 import { computeEmployeeVariablePayout } from '../../../../lib/variablePayCalculator';
+import { attachSalary, EMPLOYEE_DIRECTORY_COLUMNS } from '../../../../lib/employeeSalary';
 
 // Format a cycle range as "20 Aug – 19 Sep", showing the year only when the
 // cycle straddles two years.
@@ -78,10 +79,15 @@ export default function VariablePayAttainmentPage() {
     if (active) setPeriodId(active.id);
 
     const [{ data: eList }, { data: sList }] = await Promise.all([
-      supabase.from('employees').select('*').is('deleted_at', null).order('name'),
+      supabase.from('employees').select(EMPLOYEE_DIRECTORY_COLUMNS).is('deleted_at', null).order('name'),
       supabase.from('variable_pay_schemes').select('*').eq('is_active', true),
     ]);
-    setEmployees(eList || []);
+    // The pool is the salary, and the salary is read from the table of its
+    // own — a super admin reads every pool, and nobody else reads another
+    // person's.
+    const empRows = eList || [];
+    await attachSalary(supabase, empRows);
+    setEmployees(empRows);
     setSchemes(sList || []);
 
     if (active) await loadPeriodData(active.id, periodRows);
@@ -130,7 +136,7 @@ export default function VariablePayAttainmentPage() {
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || 'Could not regenerate snapshot.');
-      setMessage(`✓ Snapshot regenerated (${body.rows} metric rows).`);
+      setMessage(`Snapshot regenerated (${body.rows} metric rows).`);
       await loadPeriodData(periodId, periods);
     } catch (e) {
       setError(e.message);
@@ -233,13 +239,13 @@ export default function VariablePayAttainmentPage() {
     <div className="pb-20">
       {/* Header */}
       <div className="page-head">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="page-title">Variable pay attainment</h1>
           <p className="page-purpose">
-            Every employee&rsquo;s attainment against target for the selected cycle.
+            Every employee&rsquo;s attainment against target for the selected cycle
           </p>
         </div>
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-3 flex-wrap shrink-0">
           <select
             value={periodId || ''}
             onChange={e => handlePeriodChange(Number(e.target.value))}
@@ -338,9 +344,11 @@ export default function VariablePayAttainmentPage() {
             <div className="text-2xs font-medium uppercase tracking-wide text-ink-muted">Employees on Schemes</div>
             <div className="text-2xl font-serif mt-1 text-ink">{summary.count}</div>
           </div>
-          <div className="panel p-4">
-            <div className="text-2xs font-medium uppercase tracking-wide text-ink-muted">Average Attainment</div>
-            <div className="text-2xl font-serif mt-1 text-accent">{summary.avg}%</div>
+          {/* The one number this page is about — the attainment the company
+              reached against target for the cycle. */}
+          <div className="panel figure-tile p-4">
+            <div className="figure text-accent">{summary.avg}%</div>
+            <div className="figure-label">Average Attainment</div>
           </div>
           <div className="panel p-4">
             <div className="text-2xs font-medium uppercase tracking-wide text-ink-muted">At or Above Target</div>
@@ -371,10 +379,10 @@ export default function VariablePayAttainmentPage() {
                 <div className="flex flex-wrap items-center justify-between gap-4 p-5 border-b border-rule-soft bg-surface">
                   <div>
                     <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="text-base font-semibold text-ink">{r.employee.name}</span>
+                      <span className="text-base font-medium text-ink">{r.employee.name}</span>
                       <span className="pill-quiet">{r.employee.designation || 'Staff'}</span>
                       <span className="pill-quiet">{r.employee.department || 'All'}</span>
-                      <span className="pill bg-accent/10 text-accent font-medium">{r.schemeDisplay}</span>
+                      <span className="pill bg-accent-wash text-accent font-medium">{r.schemeDisplay}</span>
                     </div>
                     <div className="text-xs text-ink-muted mt-1">
                       ID {r.employee.employee_id} · Variable pool ₹{r.pool.toLocaleString('en-IN')}
@@ -384,7 +392,7 @@ export default function VariablePayAttainmentPage() {
                     <div className={tone.pill}>
                       {r.attainmentPct}% attained
                     </div>
-                    <div className="text-base font-semibold text-ink mt-1">
+                    <div className="text-base font-medium text-ink mt-1">
                       ₹{r.totalPayout.toLocaleString('en-IN')}
                     </div>
                   </div>
@@ -394,13 +402,13 @@ export default function VariablePayAttainmentPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-rule bg-page/50">
+                      <tr className="bg-page">
                         {['Metric', 'Actual', 'Target', 'Floor', 'Weight', 'Attainment', 'Payout'].map(h => (
                           <th key={h} className="table-head">{h}</th>
                         ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-rule-soft">
+                    <tbody>
                       {r.breakdown.map(b => {
                         const m = (schemes.find(s => s.name === r.schemeName)?.metrics || []).find(x => x.id === b.metric_id);
                         const unit = b.unit || m?.unit || '';
@@ -410,7 +418,7 @@ export default function VariablePayAttainmentPage() {
                             <td className="table-cell font-medium text-ink">
                               {b.metric_name}
                               {m?.scope === 'team' && (
-                                <span className="ml-2 text-2xs uppercase tracking-wide text-accent font-semibold">[Team]</span>
+                                <span className="ml-2 text-2xs uppercase tracking-wide text-accent font-medium">[Team]</span>
                               )}
                             </td>
                             <td className="table-cell whitespace-nowrap text-ink">{fmt(b.actual, unit)}</td>
@@ -419,11 +427,11 @@ export default function VariablePayAttainmentPage() {
                             <td className="table-cell whitespace-nowrap text-ink-muted">{Math.round(Number(b.weight || 0) * 100)}%</td>
                             <td className="table-cell whitespace-nowrap">
                               <div className="flex items-center gap-2">
-                                <span className={`font-semibold min-w-[3rem] ${bt.text}`}>{b.attainmentPct || 0}%</span>
-                                <div className="w-16 h-1.5 bg-rule-soft rounded-full overflow-hidden">
+                                <span className={`font-medium min-w-[3rem] ${bt.text}`}>{b.attainmentPct || 0}%</span>
+                                <div className="meter w-16">
                                   <div
                                     style={{ width: `${Math.min(Math.max(b.attainmentPct || 0, 0), 100)}%` }}
-                                    className={`h-full rounded-full ${bt.bar}`}
+                                    className={`meter-fill ${bt.bar}`}
                                   />
                                 </div>
                               </div>

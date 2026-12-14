@@ -18,76 +18,63 @@ function OrgNode({ emp, childrenMap, allEmployees, onReassign, depth = 0 }) {
     .toUpperCase();
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+    <div className="flex flex-col items-center">
       {/* Connector line from parent */}
       {depth > 0 && (
-        <div style={{
-          width: 2, height: 16,
-          background: '#cbd5e1', borderRadius: 2,
-          marginBottom: -2
-        }} />
+        <div className="w-0.5 h-4 bg-rule" />
       )}
 
       {/* Node Card */}
-      <div style={{
-        background: flagged ? '#fffbeb' : 'white',
-        border: flagged ? '2px solid #f59e0b' : '2px solid #e2e8f0',
-        borderRadius: 10,
-        padding: '8px 12px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        boxShadow: '0 2px 5px rgba(0,0,0,0.05)',
-        minWidth: 180,
-        maxWidth: 240,
-        position: 'relative'
-      }}>
+      <div
+        className={
+          flagged
+            ? 'relative flex items-center gap-3 rounded-card border border-warn bg-warn-wash px-3 py-2 min-w-[180px] max-w-[240px]'
+            : 'panel relative flex items-center gap-3 px-3 py-2 min-w-[180px] max-w-[240px]'
+        }
+      >
         {/* Avatar */}
-        <div style={{
-          width: 32, height: 32, borderRadius: '50%',
-          background: isExited ? '#fee2e2' : '#eff6ff',
-          color: isExited ? '#991b1b' : '#1d4ed8',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontWeight: 800, fontSize: 12, flexShrink: 0,
-          border: `2px solid ${isExited ? '#fca5a5' : '#bfdbfe'}`
-        }}>
+        <div
+          className={
+            isExited
+              ? 'w-8 h-8 rounded-full flex items-center justify-center text-xs font-medium shrink-0 border border-bad/30 bg-bad-wash text-bad'
+              : 'w-8 h-8 rounded-full flex items-center justify-center text-xs font-medium shrink-0 border border-rule bg-page text-ink-muted'
+          }
+        >
           {emp.passport_photo_url ? (
             <img
               src={`https://wzxswmopfxnucmeygqeg.supabase.co/storage/v1/object/public/documents/${emp.passport_photo_url}`}
               alt=""
               onError={(e) => { e.target.style.display = 'none'; }}
-              style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
+              className="w-full h-full rounded-full object-cover"
             />
           ) : initials}
         </div>
 
         {/* Info */}
-        <div style={{ flex: 1, minWidth: 80 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+        <div className="flex-1 min-w-20">
+          <div className="flex items-center gap-2 flex-wrap">
             <a
               href={`/employees/${emp.employee_id}`}
-              style={{ fontWeight: 800, fontSize: 12, color: '#111827', textDecoration: 'none' }}
+              className="text-sm font-medium text-ink hover:text-accent"
             >
               {emp.name}
             </a>
             {isExited && (
-              <span style={{ fontSize: 9, background: '#fee2e2', color: '#991b1b', padding: '1px 5px', borderRadius: 10, fontWeight: 700 }}>
-                Exited
-              </span>
+              <span className="pill pill-bad text-2xs">Exited</span>
             )}
           </div>
 
-          <div style={{ fontSize: 10, color: '#4b5563', marginTop: 2 }}>
-            <span style={{ fontWeight: 600 }}>{emp.designation || 'Staff'}</span>
+          <div className="text-2xs text-ink-muted mt-1">
+            <span className="font-medium text-ink-soft">{emp.designation || 'Staff'}</span>
             {emp.department && (
-              <span style={{ color: '#6b7280' }}> • {emp.department}</span>
+              <span> · {emp.department}</span>
             )}
           </div>
 
           {flagged && (
-            <div style={{ marginTop: 4, fontSize: 9, color: '#b45309', fontWeight: 600 }}>
-              ⚠ Exited Manager — {kids.length} direct report(s) need reassignment:
-              <div style={{ marginTop: 2 }}>
+            <div className="mt-2 text-2xs text-warn">
+              Exited Manager — {kids.length} direct report(s) need reassignment:
+              <div className="mt-1">
                 <select
                   defaultValue=""
                   onChange={(e) => {
@@ -95,7 +82,7 @@ function OrgNode({ emp, childrenMap, allEmployees, onReassign, depth = 0 }) {
                       kids.forEach(k => onReassign(k.employee_id, e.target.value));
                     }
                   }}
-                  style={{ fontSize: 9, padding: '2px 4px', borderRadius: 3, border: '1px solid #f59e0b', background: 'white' }}
+                  className="field text-2xs py-1"
                 >
                   <option value="">Reassign all reports to…</option>
                   {allEmployees.filter(m => isEmployed(m.status) && m.employee_id !== emp.employee_id).map(m => (
@@ -113,47 +100,35 @@ function OrgNode({ emp, childrenMap, allEmployees, onReassign, depth = 0 }) {
             type="button"
             onClick={() => setCollapsed(!collapsed)}
             title={collapsed ? 'Expand team' : 'Collapse team'}
-            style={{
-              position: 'absolute', top: -8, right: -8,
-              background: '#2563eb', color: 'white',
-              border: 'none', borderRadius: '50%',
-              width: 20, height: 20, fontSize: 10, fontWeight: 800,
-              cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'
-            }}
+            className="absolute -top-2 -right-2 w-5 h-5 rounded-full border border-rule bg-surface text-ink-muted text-2xs leading-none flex items-center justify-center hover:bg-page"
           >
-            {collapsed ? '+' : '▼'}
+            {collapsed ? '+' : '−'}
           </button>
         )}
       </div>
 
       {/* Child Nodes — rendered in a single horizontal row (family tree style) */}
       {!collapsed && kids.length > 0 && (
-        <div style={{
-          display: 'flex', flexDirection: 'column', alignItems: 'center',
-          marginTop: 14, position: 'relative'
-        }}>
+        <div className="relative mt-4 flex flex-col items-center">
           {/* Vertical connector from manager down to horizontal bar */}
-          <div style={{
-            width: 2, height: 14,
-            background: '#cbd5e1', borderRadius: 2
-          }} />
+          <div className="w-0.5 h-4 bg-rule" />
 
           {/* Horizontal connector bar spanning all reports */}
           {kids.length > 1 && (
-            <div style={{
-              position: 'absolute', top: 14,
-              width: `${Math.max(kids.length * 180, 200)}px`, height: 2,
-              background: '#cbd5e1', borderRadius: 2
-            }} />
+            <div
+              className="absolute top-4 h-0.5 bg-rule"
+              style={{ width: `${Math.max(kids.length * 180, 200)}px` }}
+            />
           )}
 
           {/* Reports row — all direct reports side by side on one line, sorted A→Z */}
-          <div style={{
-            display: 'flex', gap: 16, flexWrap: 'nowrap', justifyContent: 'center',
-            marginTop: kids.length > 1 ? 14 : 0,
-            overflowX: 'auto',
-            maxWidth: '100%'
-          }}>
+          <div
+            className={
+              kids.length > 1
+                ? 'flex gap-4 flex-nowrap justify-center mt-4 overflow-x-auto max-w-full'
+                : 'flex gap-4 flex-nowrap justify-center overflow-x-auto max-w-full'
+            }
+          >
             {[...kids].sort((a, b) => a.name.localeCompare(b.name)).map(k => (
               <OrgNode
                 key={k.employee_id}
@@ -210,45 +185,36 @@ export default function OrgChartPage() {
   }
 
   return (
-    <div style={{ maxWidth: 1100, margin: '0 auto', paddingBottom: 60 }}>
+    <div className="pb-16">
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
-        <div>
-          <h1 style={{ margin: '0 0 4px 0' }}>Organization Chart</h1>
-          <p style={{ color: '#666', margin: 0, fontSize: 14 }}>
-            Visual team reporting structure built automatically from each employee's assigned reporting manager.
+      <div className="page-head">
+        <div className="flex-1 min-w-0">
+          <h1 className="page-title">Organization Chart</h1>
+          <p className="page-purpose">
+            Visual team reporting structure built automatically from each employee&apos;s assigned reporting manager
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <a
-            href="/employees"
-            style={{
-              background: '#f3f4f6', color: '#374151', border: '1px solid #d1d5db',
-              padding: '8px 16px', borderRadius: 6, textDecoration: 'none', fontWeight: 600, fontSize: 13
-            }}
-          >
-            ← Back to Employees
-          </a>
+        <div className="flex items-center gap-2">
+          <a href="/employees" className="btn-secondary">← Back to Employees</a>
         </div>
       </div>
 
       {loading ? (
-        <div style={{ padding: 40, textAlign: 'center', color: '#6b7280' }}>
+        <div className="py-12 text-center text-sm text-ink-muted">
           Building organizational hierarchy...
         </div>
       ) : tree.roots.length === 0 ? (
-        <div style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: 8, padding: 40, textAlign: 'center', color: '#6b7280' }}>
+        <div className="note text-center">
           No active employees found, or no top-level managers without an assigned reporting manager.
         </div>
       ) : (
-        <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '32px 24px', overflowX: 'auto', minHeight: 'calc(100vh - 200px)' }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span>👑</span>
-            <span>Top of Hierarchy ({tree.roots.length} Root Lead{tree.roots.length !== 1 ? 's' : ''})</span>
+        <div className="bg-page border border-rule-soft rounded-card p-8 overflow-x-auto min-h-[calc(100vh-200px)]">
+          <div className="text-2xs uppercase tracking-wide text-ink-muted mb-5">
+            Top of Hierarchy ({tree.roots.length} Root Lead{tree.roots.length !== 1 ? 's' : ''})
           </div>
 
           {/* Family Tree - roots displayed horizontally */}
-          <div style={{ display: 'flex', gap: 40, flexWrap: 'nowrap', justifyContent: 'center', alignItems: 'flex-start', overflowX: 'auto', maxWidth: '100%' }}>
+          <div className="flex gap-10 flex-nowrap justify-center items-start overflow-x-auto max-w-full">
             {[...tree.roots].sort((a, b) => a.name.localeCompare(b.name)).map(r => (
               <OrgNode
                 key={r.employee_id}

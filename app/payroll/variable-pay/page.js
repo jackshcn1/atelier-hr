@@ -8,6 +8,7 @@ import {
   parseDeliverySales, parseFeedbackForm, parseCounterSales
 } from '../../../lib/variablePayParsers';
 import { computeEmployeeVariablePayout } from '../../../lib/variablePayCalculator';
+import { attachSalary } from '../../../lib/employeeSalary';
 
 // The 14 approved kitchen categories. Kept here as a safe default; the
 // authoritative list lives in kitchen_menu_categories and is loaded on mount.
@@ -83,12 +84,17 @@ function readWorkbook(file) {
   });
 }
 
+// Where a metric's value came from, as a chip on the metric row.
+//
+// The tone carries the reading: a checklist is read off the app itself, a
+// Google sheet is a report somebody has to open, and everything else is
+// either a Petpooja report, the feedback sheet or a number typed in.
 const SOURCE_BADGE = {
-  petpooja:     { label: 'Petpooja',       bg: '#e0f2fe', fg: '#0369a1', icon: '🧾' },
-  feedback_form:{ label: 'Feedback form',  bg: '#ede9fe', fg: '#6d28d9', icon: '📝' },
-  checklist:    { label: 'HRMS checklist', bg: '#dcfce7', fg: '#15803d', icon: '✅' },
-  google_sheet: { label: 'Google Sheet',   bg: '#fef3c7', fg: '#b45309', icon: '📊' },
-  manual_entry: { label: 'Manual entry',   bg: '#f3f4f6', fg: '#374151', icon: '✏️' }
+  petpooja:     { label: 'Petpooja',       tone: 'pill-quiet' },
+  feedback_form:{ label: 'Feedback form',  tone: 'pill-quiet' },
+  checklist:    { label: 'HRMS checklist', tone: 'pill-good' },
+  google_sheet: { label: 'Google Sheet',   tone: 'pill-warn' },
+  manual_entry: { label: 'Manual entry',   tone: 'pill-quiet' }
 };
 
 export default function VariablePayPage() {
@@ -133,11 +139,16 @@ export default function VariablePayPage() {
       setError('');
       const [schemesRes, empRes, catRes] = await Promise.all([
         supabase.from('variable_pay_schemes').select('*').eq('is_active', true).order('id'),
-        supabase.from('employees').select('employee_id, name, designation, department, current_variable_salary, variable_pay_scheme').is('deleted_at', null).in('status', ['active', 'on-notice']),
+        supabase.from('employees').select('employee_id, name, designation, department, variable_pay_scheme').is('deleted_at', null).in('status', ['active', 'on-notice']),
         supabase.from('kitchen_menu_categories').select('category').eq('counts_toward_prep_time', true)
       ]);
       setSchemes(schemesRes.data || []);
-      setEmployees(empRes.data || []);
+      // The variable pool is the salary, and the salary is read from the
+      // table of its own — a super admin reads every pool, and nobody else
+      // reads another person's.
+      const empRows = empRes.data || [];
+      await attachSalary(supabase, empRows);
+      setEmployees(empRows);
       if (catRes.data?.length) setKitchenCategories(catRes.data.map(c => c.category));
 
       const p = await loadPeriod(periodStart, periodEnd);
@@ -250,7 +261,7 @@ export default function VariablePayPage() {
         ? rows.slice(headerIndex + 1).filter(r => String(r[2] ?? '').trim()).length
         : rows.filter(r => r.some(c => String(c).trim())).length;
       setBaseMenuRows(rows);
-      setMessage(`✓ Base Menu loaded (${itemCount} items). Now upload the KOT Process Time report.`);
+      setMessage(`Base Menu loaded (${itemCount} items). Now upload the KOT Process Time report.`);
       setBusyParser(null);
     } catch (err) {
       setError(err.message); setBusyParser(null);
@@ -374,8 +385,8 @@ export default function VariablePayPage() {
           from: 'Captain Performance Report (sum of all captains)'
         });
         setMessage(
-          `✓ Saved ${matched} captain(s) and updated Helpers team total (₹${result.teamTotal.toLocaleString('en-IN')}).` +
-          (unmatchedNames.length ? ` ⚠ No employee record found for: ${unmatchedNames.join(', ')} — check spelling.` : '')
+          `Saved ${matched} captain(s) and updated Helpers team total (₹${result.teamTotal.toLocaleString('en-IN')}).` +
+          (unmatchedNames.length ? ` No employee record found for: ${unmatchedNames.join(', ')} — check spelling.` : '')
         );
         setBusyParser(null);
         return;
@@ -389,12 +400,12 @@ export default function VariablePayPage() {
           scheme_name: 'b2b_counter',
           from: 'Corporate Customers order summary'
         });
-        setMessage(`✓ B2B revenue ₹${result.totalRevenue.toLocaleString('en-IN')} and ${result.newCustomerCount} new client(s) saved.`);
+        setMessage(`B2B revenue ₹${result.totalRevenue.toLocaleString('en-IN')} and ${result.newCustomerCount} new client(s) saved.`);
         setBusyParser(null);
         return;
       }
 
-      setMessage(`✓ ${metric?.name || metricId} updated from ${file.name}.`);
+      setMessage(`${metric?.name || metricId} updated from ${file.name}.`);
       setBusyParser(null);
     } catch (err) {
       setError(err.message || 'Could not read that file.');
@@ -417,7 +428,7 @@ export default function VariablePayPage() {
         await saveMetric('cap_quality', result.servicePercent, 'feedback_form', file.name, detail);
         await saveMetric('hlp_quality', result.servicePercent, 'feedback_form', file.name, detail);
       }
-      setMessage(`✓ Feedback scores loaded from ${result.responses} responses.`);
+      setMessage(`Feedback scores loaded from ${result.responses} responses.`);
       setBusyParser(null);
     } catch (err) {
       setError(err.message); setBusyParser(null);
@@ -435,7 +446,7 @@ export default function VariablePayPage() {
     const value = STATUS_METRICS.has(metricId) ? (n >= 1 ? 1 : 0) : n;
     await saveMetric(metricId, value, 'manual_entry', null, { scheme_name: 'manual' });
     setManualDrafts(d => { const c = { ...d }; delete c[metricId]; return c; });
-    setMessage(`✓ ${metric?.name || metricId} saved.`);
+    setMessage(`${metric?.name || metricId} saved.`);
   }
 
   // -------------------------------------------------------------- preview
@@ -522,7 +533,7 @@ export default function VariablePayPage() {
     if (e) { setError(e.message); return; }
     setPeriod(p => ({ ...p, status: 'locked' }));
     setLockIssues([]);
-    setMessage('🔒 Period locked. Values can no longer be edited.');
+    setMessage('Period locked. Values can no longer be edited.');
   }
 
   async function unlockPeriod() {
@@ -541,97 +552,92 @@ export default function VariablePayPage() {
       .eq('id', period.id);
     if (e) { setError(e.message); return; }
     setPeriod(p => ({ ...p, status: 'paid' }));
-    setMessage('✅ Marked as paid. Further edits are admin-only and audit-logged.');
+    setMessage('Marked as paid. Further edits are admin-only and audit-logged.');
   }
 
   // ------------------------------------------------------------------ views
   if (loading) {
-    return <div style={{ padding: 40, textAlign: 'center', color: '#6b7280' }}>Loading variable pay workspace…</div>;
+    return <div className="py-12 text-center text-sm text-ink-muted">Loading variable pay workspace…</div>;
   }
 
   return (
-    <div style={{ paddingBottom: 60 }}>
+    <div className="pb-16">
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
-        <div>
-          <h1 style={{ margin: '0 0 4px 0' }}>Variable Pay — Data Collection</h1>
-          <p style={{ color: '#666', margin: 0, fontSize: 14 }}>
-            Upload source reports or let the automated nightly Petpooja sync pull metrics directly into this period.
-          </p>
+      <div className="page-head">
+        <div className="min-w-0 flex-1">
+          <h1 className="page-title">Variable Pay — Data Collection</h1>
+          <p className="page-purpose">Upload source reports or let the automated nightly Petpooja sync pull metrics directly into this period</p>
         </div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           <a
             href="https://github.com/jackshcn1/atelier-hr/actions/workflows/petpooja-sync.yml"
             target="_blank"
             rel="noopener noreferrer"
-            style={{
-              background: '#047857', color: 'white', padding: '8px 14px', borderRadius: 6,
-              textDecoration: 'none', fontWeight: 700, fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6
-            }}
+            className="btn-primary"
           >
-            ⚡ Run Nightly Sync on GitHub →
+            Run Nightly Sync on GitHub →
           </a>
-          <a href="/payroll" style={{ background: '#f3f4f6', color: '#374151', border: '1px solid #d1d5db', padding: '8px 16px', borderRadius: 6, textDecoration: 'none', fontWeight: 600, fontSize: 13 }}>
+          <a href="/payroll" className="btn-secondary">
             ← Back to Payroll
           </a>
         </div>
       </div>
 
-      {error && <div style={{ background: '#fee2e2', border: '1px solid #f87171', color: '#991b1b', padding: 10, borderRadius: 6, marginBottom: 14, fontSize: 13 }}>{error}</div>}
-      {message && <div style={{ background: '#ecfdf5', border: '1px solid #10b981', color: '#065f46', padding: 10, borderRadius: 6, marginBottom: 14, fontSize: 13 }}>{message}</div>}
+      {error && <div className="panel rounded-card border-bad bg-bad-wash px-4 py-3 mb-4 text-sm text-bad">{error}</div>}
+      {message && <div className="panel rounded-card border-good bg-good-wash px-4 py-3 mb-4 text-sm text-good">{message}</div>}
 
       {/* Date range + lock bar */}
-      <div style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: 8, padding: 16, marginBottom: 20, display: 'flex', gap: 16, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-        <label style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>
-          Pay period start
-          <input type="date" value={periodStart} disabled={isLocked} onChange={e => setPeriodStart(e.target.value)} style={{ display: 'block', padding: 6, marginTop: 4, borderRadius: 4, border: '1px solid #ccc' }} />
+      <div className="panel panel-body mb-6 flex flex-wrap items-end gap-4">
+        <label className="block">
+          <span className="field-label">Pay period start</span>
+          <input type="date" value={periodStart} disabled={isLocked} onChange={e => setPeriodStart(e.target.value)} className="field text-sm" />
         </label>
-        <label style={{ fontSize: 12, fontWeight: 6, color: '#374151' }}>
-          Pay period end
-          <input type="date" value={periodEnd} disabled={isLocked} onChange={e => setPeriodEnd(e.target.value)} style={{ display: 'block', padding: 6, marginTop: 4, borderRadius: 4, border: '1px solid #ccc' }} />
+        <label className="block">
+          <span className="field-label">Pay period end</span>
+          <input type="date" value={periodEnd} disabled={isLocked} onChange={e => setPeriodEnd(e.target.value)} className="field text-sm" />
         </label>
 
-        <div style={{ flex: 1, minWidth: 180 }}>
+        <div className="flex-1 min-w-[12rem]">
           {period ? (
-            <span style={{ fontSize: 12, fontWeight: 700, color: period.status === 'paid' ? '#065f46' : period.status === 'locked' ? '#b45309' : '#0369a1', background: period.status === 'paid' ? '#ecfdf5' : period.status === 'locked' ? '#fffbeb' : '#eff6ff', padding: '5px 12px', borderRadius: 6, display: 'inline-block' }}>
-              {period.status === 'paid' ? '✅ Paid' : period.status === 'locked' ? '🔒 Locked' : '🟢 Open'}
+            <span className={`pill ${period.status === 'paid' ? 'pill-good' : period.status === 'locked' ? 'pill-warn' : 'pill-quiet'}`}>
+              {period.status === 'paid' ? 'Paid' : period.status === 'locked' ? 'Locked' : 'Open'}
             </span>
           ) : (
-            <span style={{ fontSize: 12, color: '#6b7280' }}>No saved period yet — values will be stored when you first upload.</span>
+            <span className="text-xs text-ink-muted">No saved period yet — values will be stored when you first upload.</span>
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={() => setShowPreview(true)} style={{ background: '#0f766e', color: 'white', border: 'none', padding: '8px 16px', borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
-            👁 Preview Calculations
+        <div className="flex items-center gap-2 flex-wrap">
+          <button onClick={() => setShowPreview(true)} className="btn-primary">
+            Preview Calculations
           </button>
           {isLocked && !isPaid && (
-            <button onClick={unlockPeriod} style={{ background: '#f3f4f6', color: '#374151', border: '1px solid #d1d5db', padding: '8px 14px', borderRadius: 6, fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>
+            <button onClick={unlockPeriod} className="btn-secondary">
               Re-open
             </button>
           )}
           {isLocked && !isPaid && (
-            <button onClick={() => markPaid()} style={{ background: '#059669', color: 'white', border: 'none', padding: '8px 16px', borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
+            <button onClick={() => markPaid()} className="btn-primary">
               Mark as Paid
             </button>
           )}
           {isPaid && (
-            <button onClick={() => markPaid()} style={{ background: '#059669', color: 'white', border: 'none', padding: '8px 16px', borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
+            <button onClick={() => markPaid()} className="btn-primary">
               Paid
             </button>
           )}
           {!isLocked && (
-            <button onClick={lockPeriod} style={{ background: '#dc2626', color: 'white', border: 'none', padding: '8px 16px', borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
-              🔒 Lock Period
+            <button onClick={lockPeriod} className="btn-danger">
+              Lock Period
             </button>
           )}
         </div>
       </div>
 
       {lockIssues.length > 0 && (
-        <div style={{ background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: 8, padding: 14, marginBottom: 20 }}>
-          <strong style={{ color: '#92400e' }}>⚠ Cannot lock — {lockIssues.length} metric(s) still have no value:</strong>
-          <ul style={{ margin: '8px 0 0 0', paddingLeft: 20, fontSize: 12, color: '#78350f' }}>
+        <div className="panel rounded-card border-warn bg-warn-wash px-4 py-3 mb-6 text-sm text-warn">
+          <strong>Cannot lock — {lockIssues.length} metric(s) still have no value:</strong>
+          <ul className="mt-2 pl-5 text-xs">
             {lockIssues.slice(0, 12).map((i, idx) => (
               <li key={idx}>{i.scheme} — {i.metric.name} ({i.employee.name})</li>
             ))}
@@ -641,12 +647,12 @@ export default function VariablePayPage() {
       )}
 
       {/* Shared uploads that feed several metrics at once */}
-      <div style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: 8, padding: 16, marginBottom: 20 }}>
-        <h3 style={{ margin: '0 0 4px 0', fontSize: 15, fontWeight: 700, color: '#111827' }}>Shared uploads</h3>
-        <p style={{ margin: '0 0 12px 0', fontSize: 12, color: '#6b7280' }}>
+      <div className="panel panel-body mb-6">
+        <h2 className="panel-title mb-1">Shared uploads</h2>
+        <p className="text-xs text-ink-muted mb-4">
           These reports feed more than one metric, so upload each once.
         </p>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <div className="flex gap-4 flex-wrap">
           <div>
             <input
               type="file"
@@ -654,13 +660,13 @@ export default function VariablePayPage() {
               disabled={isLocked}
               id="upload-feedback"
               onChange={e => { const f = e.target.files?.[0]; if (f) handleFeedbackUpload(f); e.target.value = ''; }}
-              style={{ display: 'none' }}
+              className="hidden"
             />
-            <label htmlFor="upload-feedback" style={{ background: isLocked ? '#e5e7eb' : '#6d28d9', color: isLocked ? '#6b7280' : 'white', padding: '7px 14px', borderRadius: 5, fontSize: 12, fontWeight: 700, cursor: isLocked ? 'not-allowed' : 'pointer', display: 'inline-block' }}>
-              {busyParser === 'feedback' ? 'Reading…' : '📝 Upload Customer Feedback Form'}
+            <label htmlFor="upload-feedback" className={`btn ${isLocked ? 'btn-secondary cursor-not-allowed opacity-60' : 'btn-primary'}`}>
+              {busyParser === 'feedback' ? 'Reading…' : 'Upload Customer Feedback Form'}
             </label>
-            <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>Fills: kitchen food quality, captain & helper service quality</div>
-            <a href="https://docs.google.com/spreadsheets/d/1M0jVGEh1aekFYnMtVkHSA4oobZq5Pg1i3-D6TenF9kU/edit?usp=sharing" target="_blank" style={{ fontSize: 11, color: '#6d28d9', marginTop: 2, display: 'block' }}>🔗 Open Feedback Form</a>
+            <div className="text-2xs text-ink-muted mt-1">Fills: kitchen food quality, captain &amp; helper service quality</div>
+            <a href="https://docs.google.com/spreadsheets/d/1M0jVGEh1aekFYnMtVkHSA4oobZq5Pg1i3-D6TenF9kU/edit?usp=sharing" target="_blank" className="text-2xs text-accent underline mt-1 inline-block">Open Feedback Form</a>
           </div>
           <div>
             <input
@@ -669,12 +675,12 @@ export default function VariablePayPage() {
               disabled={isLocked}
               id="upload-basemenu"
               onChange={e => { const f = e.target.files?.[0]; if (f) handleBaseMenuUpload(f); e.target.value = ''; }}
-              style={{ display: 'none' }}
+              className="hidden"
             />
-            <label htmlFor="upload-basemenu" style={{ background: isLocked ? '#e5e7eb' : '#2563eb', color: isLocked ? '#6b7280' : 'white', padding: '7px 14px', borderRadius: 5, fontSize: 12, fontWeight: 700, cursor: isLocked ? 'not-allowed' : 'pointer', display: 'inline-block' }}>
-              {busyParser === 'basemenu' ? 'Reading…' : '🍽 Upload Base Menu (CSV/Excel)'}
+            <label htmlFor="upload-basemenu" className={`btn ${isLocked ? 'btn-secondary cursor-not-allowed opacity-60' : 'btn-primary'}`}>
+              {busyParser === 'basemenu' ? 'Reading…' : 'Upload Base Menu (CSV/Excel)'}
             </label>
-            <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>Required for KOT Prep Time — maps items to categories</div>
+            <div className="text-2xs text-ink-muted mt-1">Required for KOT Prep Time — maps items to categories</div>
           </div>
         </div>
       </div>
@@ -683,10 +689,10 @@ export default function VariablePayPage() {
       {schemes.map(scheme => {
         const teamMembers = employeesByScheme[scheme.name] || [];
         return (
-          <div key={scheme.id} style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: 10, padding: 18, marginBottom: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: '#111827' }}>{scheme.display_name}</h2>
-              <span style={{ fontSize: 12, color: '#6b7280' }}>{teamMembers.length} employee(s) on this scheme</span>
+          <div key={scheme.id} className="panel panel-body mb-6">
+            <div className="flex justify-between items-center flex-wrap gap-2 mb-4">
+              <h2 className="panel-title">{scheme.display_name}</h2>
+              <span className="text-xs text-ink-muted">{teamMembers.length} employee(s) on this scheme</span>
             </div>
 
             {(scheme.metrics || []).map(metric => {
@@ -699,47 +705,53 @@ export default function VariablePayPage() {
               // same report as their sibling metric, so they get no upload button.
               const autoFilled = metric.id === 'hlp_team_sales' || metric.id === 'b2b_clients';
               const displayValue = isTeam ? teamValue : teamValue;
+              // The label a metric's value reads as. A status metric is a pass
+              // or a fail, so it carries its own tone; everything else is the
+              // number that was recorded.
+              const displayLabel = displayValue !== null && displayValue !== undefined
+                ? metricIdDisplay(metric, displayValue)
+                : null;
 
               // Per-person metrics show one value per employee.
               const relevantPeople = isTeam ? [{ name: 'Whole team', employee_id: null }] : teamMembers;
 
               return (
-                <div key={metric.id} style={{ borderTop: '1px solid #f3f4f6', paddingTop: 14, marginTop: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10 }}>
-                    <div style={{ flex: 1, minWidth: 240 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <strong style={{ fontSize: 14, color: '#111827' }}>{metric.name}</strong>
-                        <span style={{ background: '#f1f5f9', color: '#475569', padding: '1px 7px', borderRadius: 10, fontSize: 11, fontWeight: 700 }}>{Math.round(metric.weight * 100)}% weight</span>
-                        <span style={{ background: metric.type === 'binary' ? '#fef3c7' : '#e0f2fe', color: metric.type === 'binary' ? '#92400e' : '#0369a1', padding: '1px 7px', borderRadius: 10, fontSize: 11, fontWeight: 700 }}>{metric.type === 'binary' ? 'Binary' : 'Proportional'}</span>
-                        {isTeam && <span style={{ background: '#f3e8ff', color: '#7c3aed', padding: '1px 7px', borderRadius: 10, fontSize: 11, fontWeight: 700 }}>Team-wide</span>}
+                <div key={metric.id} className="border-t border-rule-soft pt-4 mt-4">
+                  <div className="flex justify-between items-start flex-wrap gap-3">
+                    <div className="flex-1 min-w-[15rem]">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-medium text-ink">{metric.name}</span>
+                        <span className="pill pill-quiet text-2xs">{Math.round(metric.weight * 100)}% weight</span>
+                        <span className="pill pill-quiet text-2xs">{metric.type === 'binary' ? 'Binary' : 'Proportional'}</span>
+                        {isTeam && <span className="pill pill-quiet text-2xs">Team-wide</span>}
                       </div>
-                      <div style={{ fontSize: 12, color: '#6b7280', marginTop: 3 }}>
+                      <div className="text-xs text-ink-muted mt-1">
                         Target: {metric.target}{metric.unit || ''} · Floor: {metric.floor ?? '—'} · Ceiling: {metric.ceiling ?? '—'}
                       </div>
-                      <div style={{ fontSize: 12, color: '#64748b', marginTop: 3, fontStyle: 'italic' }}>
+                      <div className="text-xs text-ink-muted italic mt-1">
                         {cfg.label}
                         {cfg.link && (
                           <a href={cfg.link} target="_blank" rel="noopener noreferrer"
-                             style={{ marginLeft: 6, fontStyle: 'normal', fontWeight: 700, color: '#2563eb', textDecoration: 'none' }}>
+                             className="ml-1.5 not-italic font-medium text-accent">
                             ↗ Download report
                           </a>
                         )}
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                      <span style={{ background: badge.bg, color: badge.fg, padding: '3px 10px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>{badge.icon} {badge.label}</span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`pill ${badge.tone}`}>{badge.label}</span>
 
-                      {displayValue !== null && displayValue !== undefined ? (
-                        <span style={{ fontSize: 13, fontWeight: 800, color: '#059669', background: '#ecfdf5', padding: '4px 10px', borderRadius: 6 }}>
-                          {metricIdDisplay(metric, displayValue)}
+                      {displayLabel !== null ? (
+                        <span className={`pill text-xs ${displayLabel === 'Fail' ? 'pill-bad' : 'pill-good'}`}>
+                          {displayLabel}
                         </span>
                       ) : (
-                        <span style={{ fontSize: 13, color: '#9ca3af', fontWeight: 600, background: '#f9fafb', padding: '4px 10px', borderRadius: 6 }}>Not provided</span>
+                        <span className="pill pill-quiet text-xs">Not provided</span>
                       )}
 
                       {autoFilled && (
-                        <span style={{ fontSize: 11, color: '#6b7280' }}>
+                        <span className="text-2xs text-ink-muted">
                           Auto-filled from {metric.id === 'hlp_team_sales' ? 'Captain Performance Report' : 'Corporate Customers report'}
                         </span>
                       )}
@@ -752,16 +764,16 @@ export default function VariablePayPage() {
                             disabled={isLocked}
                             id={`upload-${metric.id}`}
                             onChange={e => { const f = e.target.files?.[0]; if (f) handleParserFile(metric.id, cfg.parser, f); e.target.value = ''; }}
-                            style={{ display: 'none' }}
+                            className="hidden"
                           />
-                          <label htmlFor={`upload-${metric.id}`} style={{ background: isLocked ? '#e5e7eb' : '#2563eb', color: isLocked ? '#6b7280' : 'white', padding: '6px 12px', borderRadius: 5, fontSize: 12, fontWeight: 700, cursor: isLocked ? 'not-allowed' : 'pointer', display: 'inline-block' }}>
+                          <label htmlFor={`upload-${metric.id}`} className={`btn btn-secondary px-3 py-1 text-xs ${isLocked ? 'cursor-not-allowed opacity-60' : ''}`}>
                             {busyParser === metric.id ? 'Reading…' : 'Upload'}
                           </label>
                         </>
                       )}
 
                       {cfg.source === 'manual_entry' && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <span className="inline-flex items-center gap-2">
                           <input
                             type="number"
                             step="any"
@@ -769,33 +781,29 @@ export default function VariablePayPage() {
                             placeholder="Enter value"
                             defaultValue={displayValue ?? ''}
                             onBlur={e => { if (e.target.value !== '') saveManual(metric.id, e.target.value); }}
-                            style={{ width: 80, padding: '4px 6px', borderRadius: 4, border: '1px solid #cbd5e1' }}
+                            className="field w-20 px-2 py-1 text-xs"
                           />
-                          {STATUS_METRICS.has(metric.id) && <span style={{ fontSize: 10, color: '#6b7280' }}>(1=yes, 0=no)</span>}
+                          {STATUS_METRICS.has(metric.id) && <span className="text-2xs text-ink-muted">(1=yes, 0=no)</span>}
                         </span>
                       )}
 
                       {cfg.source === 'checklist' && (
-                        <span style={{ fontSize: 12, color: '#6b7280' }}>Computed automatically</span>
+                        <span className="text-xs text-ink-muted">Computed automatically</span>
                       )}
                     </div>
                   </div>
 
                   {/* Per-employee value rows for individual metrics */}
                   {!isTeam && teamMembers.length > 0 && (
-                    <div style={{ marginTop: 10, paddingLeft: 12, borderLeft: '2px solid #e5e7eb' }}>
+                    <div className="mt-3 pl-3 border-l border-rule">
                       {teamMembers.map(p => {
                         const rec = inputs[metric.id];
                         const val = rec ? (rec[p.employee_id]?.actual ?? rec['TEAM']?.actual) : null;
                         const hasVal = val !== null && val !== undefined && !Number.isNaN(val);
                         return (
-                          <div key={p.employee_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', fontSize: 12 }}>
-                            <span style={{ color: '#374151' }}>{p.name}</span>
-                            <span style={{
-                              color: hasVal ? '#059669' : '#dc2626',
-                              fontSize: 11,
-                              fontWeight: hasVal ? 600 : 400
-                            }}>
+                          <div key={p.employee_id} className="flex justify-between items-center py-1 text-xs">
+                            <span className="text-ink-soft">{p.name}</span>
+                            <span className={hasVal ? 'text-good font-medium' : 'text-bad'}>
                               {hasVal ? (val + (metric.unit || '')) : 'Not set'}
                             </span>
                           </div>
@@ -812,44 +820,46 @@ export default function VariablePayPage() {
 
       {/* Preview modal */}
       {showPreview && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div style={{ background: 'white', borderRadius: 8, padding: 24, maxWidth: 1000, width: '100%', maxHeight: '85vh', overflowY: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Calculation Preview</h2>
-              <button onClick={() => setShowPreview(false)} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer' }}>✕</button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="panel rounded-card shadow-float p-6 max-w-5xl w-full max-h-[85vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="panel-title">Calculation Preview</h2>
+              <button onClick={() => setShowPreview(false)} className="btn-quiet text-lg px-2 py-1">✕</button>
             </div>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-              <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '2px solid #e5e7eb' }}>
-                  <th style={{ padding: 6 }}>Team</th>
-                  <th>Metric</th>
-                  <th>For</th>
-                  <th>Target</th>
-                  <th>Actual</th>
-                  <th>Attainment</th>
-                  <th>₹ Earned</th>
-                </tr>
-              </thead>
-              <tbody>
-                {preview.map((r, i) => {
-                  const pool = r.employee.pool;
-                  const calc = pool > 0 ? computeEmployeeVariablePayout({ metrics: [r.metric] }, { [r.metric.id]: r.actual ?? 0 }, pool) : null;
-                  const earned = calc ? calc.breakdown[0]?.payoutAmount : null;
-                  const pct = calc ? calc.breakdown[0]?.attainmentPct : null;
-                  return (
-                    <tr key={i} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                      <td style={{ padding: 6 }}>{r.scheme}</td>
-                      <td>{r.metric.name}</td>
-                      <td>{r.employee.name}</td>
-                      <td>{r.metric.target}{r.metric.unit || ''}</td>
-                      <td style={{ color: r.actual === null ? '#dc2626' : '#111827', fontWeight: 600 }}>{r.actual === null ? '—' : r.actual + (r.metric.unit || '')}</td>
-                      <td style={{ color: pct === 0 ? '#dc2626' : pct >= 100 ? '#15803d' : '#b45309', fontWeight: 700 }}>{pct === null ? '—' : pct + '%'}</td>
-                      <td style={{ fontWeight: 700, color: '#059669' }}>{earned === null ? '—' : '₹' + earned}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[48rem] text-sm">
+                <thead>
+                  <tr className="bg-page">
+                    <th className="table-head">Team</th>
+                    <th className="table-head">Metric</th>
+                    <th className="table-head">For</th>
+                    <th className="table-head text-right whitespace-nowrap">Target</th>
+                    <th className="table-head text-right whitespace-nowrap">Actual</th>
+                    <th className="table-head text-right whitespace-nowrap">Attainment</th>
+                    <th className="table-head text-right whitespace-nowrap">₹ Earned</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {preview.map((r, i) => {
+                    const pool = r.employee.pool;
+                    const calc = pool > 0 ? computeEmployeeVariablePayout({ metrics: [r.metric] }, { [r.metric.id]: r.actual ?? 0 }, pool) : null;
+                    const earned = calc ? calc.breakdown[0]?.payoutAmount : null;
+                    const pct = calc ? calc.breakdown[0]?.attainmentPct : null;
+                    return (
+                      <tr key={i}>
+                        <td className="table-cell">{r.scheme}</td>
+                        <td className="table-cell">{r.metric.name}</td>
+                        <td className="table-cell">{r.employee.name}</td>
+                        <td className="table-cell text-right whitespace-nowrap">{r.metric.target}{r.metric.unit || ''}</td>
+                        <td className={`table-cell text-right whitespace-nowrap font-medium ${r.actual === null ? 'text-bad' : 'text-ink'}`}>{r.actual === null ? '—' : r.actual + (r.metric.unit || '')}</td>
+                        <td className={`table-cell text-right whitespace-nowrap font-medium ${pct === 0 ? 'text-bad' : pct >= 100 ? 'text-good' : 'text-warn'}`}>{pct === null ? '—' : pct + '%'}</td>
+                        <td className="table-cell text-right whitespace-nowrap font-medium text-good">{earned === null ? '—' : '₹' + earned}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -859,6 +869,6 @@ export default function VariablePayPage() {
 
 function metricIdDisplay(metric, actual) {
   const u = metric.unit || '';
-  if (u === 'status') return actual >= 1 ? '✅ Pass' : '❌ Fail';
+  if (u === 'status') return actual >= 1 ? 'Pass' : 'Fail';
   return `${actual}${u}`;
 }

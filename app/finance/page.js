@@ -49,18 +49,18 @@ export default function FinanceOverviewPage() {
   ];
 
   return (
-    <main className="min-h-screen bg-[#f6f4f2] text-[#1e1812]">
+    <main className="min-h-screen bg-page text-ink">
       <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
         <div className="flex items-center gap-3 mb-6">
           <Link href="/" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
             ← Home
           </Link>
-          <span className="text-[#8b6f4e] text-sm">Module / Finance</span>
+          <span className="text-ink-muted text-sm">Module / Finance</span>
         </div>
 
         <div className="page-head mb-12">
           <h1 className="page-title font-serif text-4xl lg:text-5xl">Finance</h1>
-          <p className="page-purpose text-[#6b635c] text-base lg:text-lg mt-3">
+          <p className="page-purpose text-ink-soft text-base lg:text-lg mt-3">
             Financial management, cost tracking, cashflow, and P&L analytics
           </p>
         </div>
@@ -69,17 +69,17 @@ export default function FinanceOverviewPage() {
             <Link
               key={item.title}
               href={item.href}
-              className="panel bg-white border border-[#ebe8e4] rounded-card shadow-sm hover:shadow-md transition-all duration-300 block hover:-translate-y-0.5"
+              className="panel bg-white border border-rule rounded-card shadow-sm hover:shadow-md transition-all duration-300 block hover:-translate-y-0.5"
             >
               <div className="panel-body p-8 lg:p-10 flex flex-col h-full">
-                <h2 className="font-serif text-2xl text-[#1e1812] mb-2">{item.title}</h2>
-                <p className="text-[#8b6f4e] text-sm font-medium mb-3 tracking-wide uppercase">
+                <h2 className="font-serif text-2xl text-ink mb-2">{item.title}</h2>
+                <p className="text-ink-muted text-sm font-medium mb-3 tracking-wide uppercase">
                   {item.subtitle}
                 </p>
-                <p className="text-[#6b635c] text-sm leading-relaxed mb-6">
+                <p className="text-ink-soft text-sm leading-relaxed mb-6">
                   {item.description}
                 </p>
-                <span className="mt-auto text-sm font-medium text-[#8b6f4e] inline-flex items-center gap-1">
+                <span className="mt-auto text-sm font-medium text-accent inline-flex items-center gap-1">
                   Open Sub-module →
                 </span>
               </div>

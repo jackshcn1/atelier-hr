@@ -2,6 +2,8 @@
 // Merges clause templates + employee data into one printable PDF
 // Uses native browser window.print() + structured HTML for simplicity (no external lib needed)
 
+import { salaryText } from '../../../lib/employeeSalary';
+
 export function generateAcknowledgmentPacket(employee, clauses, templates) {
   // clauses: array of selected clause names; templates: onboarding_doc_templates rows
   const names = (clauses || []).map(c => typeof c === 'string' ? c : (c.name || 'Clause'));
@@ -14,7 +16,7 @@ export function generateAcknowledgmentPacket(employee, clauses, templates) {
       '{{doj}}': employee.date_of_joining || '',
       '{{designation}}': employee.designation || '',
       '{{department}}': employee.department || '',
-      '{{fixed_salary}}': '₹' + Number(employee.current_fixed_salary || 0).toLocaleString('en-IN'),
+      '{{fixed_salary}}': salaryText(employee.current_fixed_salary),
       '{{variable_scheme}}': employee.variable_pay_scheme || '',
       '{{assets_list}}': (employee.assets || []).map(a => `${a.name} (${a.asset_number || '—'})`).join(', ') || 'None',
       '{{pf_esi}}': (employee.pf_applicable ? 'PF applicable' : 'PF not applicable') + '; ' + (employee.esi_applicable ? 'ESI applicable' : 'ESI not applicable'),

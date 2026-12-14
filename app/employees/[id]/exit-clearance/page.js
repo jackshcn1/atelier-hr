@@ -14,7 +14,7 @@ export default function ExitClearanceRedirect() {
   }, [id, router]);
 
   return (
-    <div style={{ padding: 40, textAlign: 'center', color: '#6b7280' }}>
+    <div className="py-12 text-center text-sm text-ink-muted">
       Redirecting to the exit clearance workspace…
     </div>
   );

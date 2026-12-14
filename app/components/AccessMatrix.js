@@ -193,7 +193,12 @@ function MatrixTable({
                     feature.read ? { key: feature.read, letter: 'R', name: 'read' } : null,
                     feature.write ? { key: feature.write, letter: 'W', name: 'write' } : null,
                   ].filter(Boolean);
-                  const adminOnly = levels.some(l => feature.adminOnly?.includes(l.name));
+                  // **A level is locked, not the whole feature.** The read
+                  // half of a feature may belong to a super admin alone while
+                  // the write half is still given away — the salary is read by
+                  // a super admin only, and the changing of it is still a
+                  // power that can be handed to a payroll manager.
+                  const adminOnly = (level) => !!feature.adminOnly?.includes(level.name);
 
                   return (
                     <tr key={feature.key}>
@@ -212,7 +217,7 @@ function MatrixTable({
                             tone: 'blanket',
                             label: `${feature.label} — ${l.name} for everyone`,
                             state: blanket[l.key] ? OWN_ON : INHERIT,
-                            disabled: adminOnly,
+                            disabled: adminOnly(l),
                             onClick: () => onBlanket(l.key),
                           }))}
                         />
@@ -229,7 +234,7 @@ function MatrixTable({
                               inherited: !p.opensEverything
                                 && cellState(p, l.key) === INHERIT
                                 && p.access?.[l.key] === true,
-                              disabled: p.opensEverything || adminOnly || savingKey === `user:${p.subject}:${l.key}`,
+                              disabled: p.opensEverything || adminOnly(l) || savingKey === `user:${p.subject}:${l.key}`,
                               onClick: () => onTick(p, l.key),
                             }))}
                           />

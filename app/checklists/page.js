@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { createClient } from '../../lib/supabaseClient';
 import { EMPLOYED_STATUSES } from '../../lib/employmentStatus';
+import { EMPLOYEE_DIRECTORY_COLUMNS } from '../../lib/employeeSalary';
 import { syncChecklistRuns, formatDelayString } from '../../lib/checklistScheduler';
 
 function ChecklistsHubContent() {
@@ -74,7 +75,7 @@ function ChecklistsHubContent() {
       const privileged = profile?.is_super_admin || profile?.role === 'admin' || profile?.role === 'super_admin' || profile?.role === 'department_head' || profile?.role === 'hr_manager' || profile?.permissions?.manage_track_record || profile?.permissions?.manage_documents;
       setIsManager(!!privileged);
 
-      const { data: emp } = await supabase.from('employees').select('*').ilike('email', user.email).maybeSingle();
+      const { data: emp } = await supabase.from('employees').select(EMPLOYEE_DIRECTORY_COLUMNS).ilike('email', user.email).maybeSingle();
       setCurrentEmployee(emp);
     }
 
@@ -309,7 +310,7 @@ function ChecklistsHubContent() {
     setApprovingId(null);
     if (rErr) setError(rErr.message);
     else {
-      setMessage(`⚠️ Re-check requested with note: "${recheckNote.trim()}"`);
+      setMessage(`Re-check requested with note: "${recheckNote.trim()}"`);
       setReviewingRun(null);
       setRecheckNote('');
       loadAllData();
@@ -487,18 +488,18 @@ function ChecklistsHubContent() {
   }
 
   return (
-    <div style={{ maxWidth: 960, margin: '0 auto', paddingBottom: 40 }}>
+    <div className="max-w-3xl mx-auto pb-10">
       {/* **The way back to the toolbox**, where every tool an employee uses is
           listed. The tool still lives in Operations; this is the front door. */}
-      <a href="/tools" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5" style={{ marginBottom: 12 }}>
+      <a href="/tools" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5 mb-3">
         ← Tools
       </a>
 
       {/* Top Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
+      <div className="page-head">
         <div>
-          <h1 style={{ margin: '0 0 4px 0' }}>Daily & Shift Checklists</h1>
-          <p style={{ color: '#666', margin: 0, fontSize: 14 }}>
+          <h1 className="page-title">Daily & Shift Checklists</h1>
+          <p className="page-purpose">
             Digital mobile checklists, photo proof verification, temperature logs, and manager sign-offs.
           </p>
         </div>
@@ -506,26 +507,22 @@ function ChecklistsHubContent() {
         {isManager && (
           <button
             onClick={() => handleOpenTemplateBuilder()}
-            style={{
-              background: '#059669', color: 'white', border: 'none', padding: '10px 18px',
-              borderRadius: 6, fontWeight: 'bold', fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6
-            }}
+            className="btn-primary px-4 py-2 text-sm"
           >
-            ➕ Configure Checklist Template
+            Configure Checklist Template
           </button>
         )}
       </div>
 
       {/* Dismissible Overdue Alert Banner for Managers */}
       {isManager && overdueRuns.length > 0 && (
-        <div style={{ background: '#fef2f2', border: '1px solid #f87171', borderRadius: 8, padding: '12px 16px', marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ fontSize: 20 }}>⚠️</span>
+        <div className="bg-bad-wash border border-bad/30 rounded-card px-4 py-3 mb-4 flex justify-between items-center flex-wrap gap-2.5">
+          <div className="flex items-center gap-2.5">
             <div>
-              <strong style={{ color: '#991b1b', fontSize: 14 }}>
-                {overdueRuns.length} Operational Checklist{overdueRuns.length > 1 ? 's' : ''} Currently Overdue!
+              <strong className="text-bad text-sm">
+                {overdueRuns.length} Operational Checklist{overdueRuns.length > 1 ? 's' : ''} Currently Overdue
               </strong>
-              <div style={{ fontSize: 12, color: '#b91c1c', marginTop: 2 }}>
+              <div className="text-xs text-ink-soft mt-0.5">
                 {overdueRuns.map(r => `${r.title} (${r.department || 'All Staff'})`).join(' • ')}
               </div>
             </div>
@@ -537,7 +534,7 @@ function ChecklistsHubContent() {
               overdueRuns.forEach(r => newDismissed.add(r.id));
               setDismissedBanners(newDismissed);
             }}
-            style={{ background: 'none', border: '1px solid #fca5a5', color: '#991b1b', padding: '4px 10px', borderRadius: 4, fontSize: 12, cursor: 'pointer' }}
+            className="border border-bad/30 text-bad px-2.5 py-1 rounded-control text-xs cursor-pointer"
           >
             ✕ Dismiss Alert
           </button>
@@ -546,67 +543,63 @@ function ChecklistsHubContent() {
 
       {/* Notifications */}
       {message && (
-        <div style={{ background: '#ecfdf5', border: '1px solid #10b981', color: '#065f46', padding: '10px 16px', borderRadius: 6, marginBottom: 16, fontWeight: 500 }}>
+        <div className="bg-good-wash border border-good/30 text-good px-4 py-2.5 rounded-control mb-4 font-medium">
           {message}
         </div>
       )}
       {error && (
-        <div style={{ background: '#fee2e2', border: '1px solid #f87171', color: '#991b1b', padding: '10px 16px', borderRadius: 6, marginBottom: 16, fontWeight: 500 }}>
+        <div className="bg-bad-wash border border-bad/30 text-bad px-4 py-2.5 rounded-control mb-4 font-medium">
           {error}
         </div>
       )}
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 8, borderBottom: '2px solid #e5e7eb', marginBottom: 18, overflowX: 'auto' }}>
+      <div className="flex gap-2 border-b border-rule mb-6 overflow-x-auto">
         <button
           onClick={() => setActiveTab('active')}
-          style={{
-            padding: '10px 16px', border: 'none', background: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 700,
-            color: activeTab === 'active' ? '#059669' : '#6b7280',
-            borderBottom: activeTab === 'active' ? '3px solid #059669' : 'none',
-            whiteSpace: 'nowrap'
-          }}
+          className={`px-3 py-2 text-sm border-b-2 -mb-px whitespace-nowrap transition-colors ${
+            activeTab === 'active'
+              ? 'border-accent text-ink font-medium'
+              : 'border-transparent text-ink-muted hover:text-ink'
+          }`}
         >
-          📋 Active Shift Tasks ({activeRuns.length})
+          Active Shift Tasks ({activeRuns.length})
         </button>
 
         {isManager && (
           <button
             onClick={() => setActiveTab('approvals')}
-            style={{
-              padding: '10px 16px', border: 'none', background: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 700,
-              color: activeTab === 'approvals' ? '#7c3aed' : '#6b7280',
-              borderBottom: activeTab === 'approvals' ? '3px solid #7c3aed' : 'none',
-              whiteSpace: 'nowrap'
-            }}
+            className={`px-3 py-2 text-sm border-b-2 -mb-px whitespace-nowrap transition-colors ${
+              activeTab === 'approvals'
+                ? 'border-accent text-ink font-medium'
+                : 'border-transparent text-ink-muted hover:text-ink'
+            }`}
           >
-            ⏳ Pending Approvals ({pendingApprovalRuns.length})
+            Pending Approvals ({pendingApprovalRuns.length})
           </button>
         )}
 
         <button
           onClick={() => setActiveTab('history')}
-          style={{
-            padding: '10px 16px', border: 'none', background: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 700,
-            color: activeTab === 'history' ? '#1f2937' : '#6b7280',
-            borderBottom: activeTab === 'history' ? '3px solid #1f2937' : 'none',
-            whiteSpace: 'nowrap'
-          }}
+          className={`px-3 py-2 text-sm border-b-2 -mb-px whitespace-nowrap transition-colors ${
+            activeTab === 'history'
+              ? 'border-accent text-ink font-medium'
+              : 'border-transparent text-ink-muted hover:text-ink'
+          }`}
         >
-          📜 History & Compliance ({historyRuns.length})
+          History & Compliance ({historyRuns.length})
         </button>
 
         {isManager && (
           <button
             onClick={() => setActiveTab('templates')}
-            style={{
-              padding: '10px 16px', border: 'none', background: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 700,
-              color: activeTab === 'templates' ? '#2563eb' : '#6b7280',
-              borderBottom: activeTab === 'templates' ? '3px solid #2563eb' : 'none',
-              whiteSpace: 'nowrap'
-            }}
+            className={`px-3 py-2 text-sm border-b-2 -mb-px whitespace-nowrap transition-colors ${
+              activeTab === 'templates'
+                ? 'border-accent text-ink font-medium'
+                : 'border-transparent text-ink-muted hover:text-ink'
+            }`}
           >
-            ⚙️ Templates ({templates.length})
+            Templates ({templates.length})
           </button>
         )}
       </div>
@@ -615,15 +608,15 @@ function ChecklistsHubContent() {
       {activeTab === 'active' && (
         <div>
           {/* Department Filter */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
-            <div style={{ fontSize: 13, color: '#6b7280' }}>
+          <div className="flex justify-between items-center mb-3.5 flex-wrap gap-2.5">
+            <div className="text-sm text-ink-muted">
               Showing scheduled checklists for current shift
             </div>
 
             <select
               value={selectedDeptFilter}
               onChange={e => setSelectedDeptFilter(e.target.value)}
-              style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, background: 'white' }}
+              className="btn-secondary px-3 py-1.5 text-sm"
             >
               <option value="all">All Departments</option>
               <option value="company_wide">Company-Wide Checks</option>
@@ -634,15 +627,14 @@ function ChecklistsHubContent() {
           </div>
 
           {activeRuns.length === 0 ? (
-            <div style={{ background: 'white', padding: 48, textAlign: 'center', borderRadius: 10, border: '1px solid #e5e7eb', color: '#6b7280' }}>
-              <div style={{ fontSize: 32, marginBottom: 8 }}>✅</div>
-              <div style={{ fontWeight: 700, color: '#111827', fontSize: 16 }}>All shift checklists up to date!</div>
-              <div style={{ fontSize: 13, marginTop: 4 }}>
+            <div className="bg-surface p-12 text-center rounded-card border border-rule text-ink-muted">
+              <div className="font-medium text-ink text-base">All shift checklists up to date</div>
+              <div className="text-sm mt-1">
                 Upcoming shift checklists will appear here automatically when due.
               </div>
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12, maxWidth: '100%', overflowX: 'hidden' }}>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3 max-w-full overflow-x-hidden">
               {activeRuns.map(run => {
                 const isOverdue = run.status === 'overdue';
                 const isRecheck = run.status === 'recheck_requested';
@@ -650,54 +642,48 @@ function ChecklistsHubContent() {
 
                 const tmpl = run.checklist_templates;
                 const assignmentLabel =
-                  tmpl?.assigned_type === 'individual' ? `👤 Assigned to Specific Staff` :
-                  tmpl?.assigned_type === 'group' ? `👥 Assigned to Group (${(tmpl.assigned_employee_ids || []).length} Staff)` :
-                  tmpl?.assigned_type === 'department' ? `🏢 ${tmpl.assigned_department || run.department || 'Department'}` :
-                  '🌐 All Staff (Company-Wide)';
+                  tmpl?.assigned_type === 'individual' ? `Assigned to Specific Staff` :
+                  tmpl?.assigned_type === 'group' ? `Assigned to Group (${(tmpl.assigned_employee_ids || []).length} Staff)` :
+                  tmpl?.assigned_type === 'department' ? `${tmpl.assigned_department || run.department || 'Department'}` :
+                  'All Staff (Company-Wide)';
 
                 return (
                   <div
                     key={run.id}
-                    style={{
-                      background: 'white',
-                      borderRadius: 10,
-                      border: isOverdue ? '1.5px solid #f87171' : isRecheck ? '1.5px solid #f59e0b' : '1px solid #e5e7eb',
-                      padding: 16,
-                      boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      gap: 12
-                    }}
+                    className={`flex flex-col justify-between gap-3 rounded-card border p-4 ${
+                      isOverdue
+                        ? 'border-bad/40 bg-bad-wash'
+                        : isRecheck
+                          ? 'border-warn/40 bg-warn-wash'
+                          : 'border-rule bg-surface'
+                    }`}
                   >
                     <div>
                       {/* Top Badges */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
+                      <div className="flex justify-between items-center mb-2 flex-wrap gap-1.5">
                         <span
-                          style={{
-                            fontSize: 11, fontWeight: 'bold', padding: '3px 8px', borderRadius: 12,
-                            background: isOverdue ? '#fee2e2' : isRecheck ? '#fef3c7' : '#ecfdf5',
-                            color: isOverdue ? '#991b1b' : isRecheck ? '#92400e' : '#065f46'
-                          }}
+                          className={`pill text-2xs ${
+                            isOverdue ? 'pill-bad' : isRecheck ? 'pill-warn' : 'pill-good'
+                          }`}
                         >
-                          {isOverdue ? '⚠️ Overdue' : isRecheck ? '🔄 Re-check Needed' : '⏳ Due for Current Shift'}
+                          {isOverdue ? 'Overdue' : isRecheck ? 'Re-check Needed' : 'Due for Current Shift'}
                         </span>
 
-                        <span style={{ fontSize: 11, color: '#6b7280', fontWeight: 600 }}>
+                        <span className="text-2xs text-ink-muted font-medium">
                           Due by {dueTimeStr}
                         </span>
                       </div>
 
                       {/* Title & Assignment */}
-                      <h3 style={{ margin: '0 0 4px 0', fontSize: 16, fontWeight: 700, color: '#111827' }}>
+                      <h3 className="mb-1 text-base font-medium text-ink">
                         {run.title}
                       </h3>
-                      <div style={{ fontSize: 12, color: '#0369a1', fontWeight: 600 }}>
+                      <div className="text-xs text-accent font-medium">
                         {assignmentLabel}
                       </div>
 
                       {isRecheck && run.recheck_notes && (
-                        <div style={{ marginTop: 8, background: '#fffbeb', border: '1px solid #fde68a', padding: 8, borderRadius: 6, fontSize: 12, color: '#92400e' }}>
+                        <div className="mt-2 bg-warn-wash border border-warn/30 p-2 rounded-control text-xs text-warn">
                           <strong>Manager Note:</strong> {run.recheck_notes}
                         </div>
                       )}
@@ -706,23 +692,9 @@ function ChecklistsHubContent() {
                     {/* Action Button */}
                     <button
                       onClick={() => handleOpenRun(run)}
-                      style={{
-                        width: '100%',
-                        padding: '10px',
-                        borderRadius: 6,
-                        border: 'none',
-                        background: isOverdue ? '#dc2626' : '#059669',
-                        color: 'white',
-                        fontWeight: 700,
-                        fontSize: 13,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 6
-                      }}
+                      className="btn-primary w-full justify-center"
                     >
-                      <span>📝 Start / Complete Checklist →</span>
+                      <span>Start / Complete Checklist →</span>
                     </button>
                   </div>
                 );
@@ -736,57 +708,42 @@ function ChecklistsHubContent() {
       {activeTab === 'approvals' && (
         <div>
           {pendingApprovalRuns.length === 0 ? (
-            <div style={{ background: 'white', padding: 48, textAlign: 'center', borderRadius: 10, border: '1px solid #e5e7eb', color: '#6b7280' }}>
-              <div style={{ fontSize: 32, marginBottom: 8 }}>✓</div>
-              <div style={{ fontWeight: 700, color: '#111827', fontSize: 16 }}>No pending manager approvals</div>
-              <div style={{ fontSize: 13, marginTop: 4 }}>
+            <div className="bg-surface p-12 text-center rounded-card border border-rule text-ink-muted">
+              <div className="font-medium text-ink text-base">No pending manager approvals</div>
+              <div className="text-sm mt-1">
                 Submitted checklists from kitchen and service staff will appear here for your sign-off.
               </div>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="flex flex-col gap-3">
               {pendingApprovalRuns.map(run => (
                 <div
                   key={run.id}
-                  style={{
-                    background: 'white',
-                    borderRadius: 10,
-                    border: '1px solid #ddd6fe',
-                    padding: 16,
-                    boxShadow: '0 2px 6px rgba(124, 58, 237, 0.06)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: 12
-                  }}
+                  className="bg-surface rounded-card border border-rule p-4 flex justify-between items-center flex-wrap gap-3"
                 >
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                      <span style={{ padding: '2px 8px', borderRadius: 12, fontSize: 11, fontWeight: 'bold', background: '#f3e8ff', color: '#7c3aed' }}>
-                        ⏳ Awaiting Approval
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="pill pill-warn text-2xs">
+                        Awaiting Approval
                       </span>
-                      <span style={{ fontSize: 12, color: '#6b7280' }}>
+                      <span className="text-xs text-ink-muted">
                         Submitted by <strong>{run.submitted_by_name || 'Staff'}</strong> at {new Date(run.submitted_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </div>
 
-                    <h3 style={{ margin: '0 0 2px 0', fontSize: 16, fontWeight: 700, color: '#111827' }}>
+                    <h3 className="mb-0.5 text-base font-medium text-ink">
                       {run.title}
                     </h3>
-                    <div style={{ fontSize: 12, color: '#6b7280' }}>
-                      {run.department || 'All Staff'} • {run.is_overdue ? <span style={{ color: '#dc2626' }}>Completed {formatDelayString(run.delay_seconds)} late</span> : <span style={{ color: '#059669' }}>Submitted On Time</span>}
+                    <div className="text-xs text-ink-muted">
+                      {run.department || 'All Staff'} • {run.is_overdue ? <span className="text-bad">Completed {formatDelayString(run.delay_seconds)} late</span> : <span className="text-good">Submitted On Time</span>}
                     </div>
                   </div>
 
                   <button
                     onClick={() => setReviewingRun(run)}
-                    style={{
-                      background: '#7c3aed', color: 'white', border: 'none', padding: '8px 18px',
-                      borderRadius: 6, fontWeight: 'bold', fontSize: 13, cursor: 'pointer'
-                    }}
+                    className="btn-primary px-4 py-2 text-sm"
                   >
-                    🔍 Inspect & Sign Off →
+                    Inspect & Sign Off →
                   </button>
                 </div>
               ))}
@@ -798,27 +755,24 @@ function ChecklistsHubContent() {
       {/* TAB 3: HISTORY & COMPLIANCE */}
       {activeTab === 'history' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
-            <div style={{ fontSize: 13, color: '#6b7280' }}>
+          <div className="flex justify-between items-center mb-3.5 flex-wrap gap-2.5">
+            <div className="text-sm text-ink-muted">
               Historical audit log of all completed & missed shift checklists
             </div>
 
             <button
               onClick={exportChecklistHistoryCSV}
-              style={{
-                background: '#1f2937', color: 'white', border: 'none', padding: '6px 14px',
-                borderRadius: 6, fontWeight: 600, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6
-              }}
+              className="btn-primary text-xs"
             >
-              📥 Export Report (CSV)
+              Export Report (CSV)
             </button>
           </div>
 
-          <div style={{ background: 'white', borderRadius: 8, border: '1px solid #e5e7eb', overflowX: 'auto', overflowY: 'auto', maxHeight: '70vh' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <div className="bg-surface rounded-card border border-rule overflow-x-auto overflow-y-auto max-h-[70vh]">
+            <table className="w-full border-collapse text-sm">
               <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '2px solid #e5e7eb', background: '#f9fafb' }}>
-                  <th style={{ padding: '10px 12px' }}>Checklist</th>
+                <tr className="text-left border-b-2 border-rule bg-page">
+                  <th className="px-3 py-2.5">Checklist</th>
                   <th>Department</th>
                   <th>Scheduled Date</th>
                   <th>Submitted By</th>
@@ -831,29 +785,23 @@ function ChecklistsHubContent() {
                 {historyRuns.map(run => {
                   const isCompleted = run.status === 'completed';
                   return (
-                    <tr key={run.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                      <td style={{ padding: '10px 12px', fontWeight: 600, color: '#111827' }}>
+                    <tr key={run.id} className="border-b border-rule-soft">
+                      <td className="px-3 py-2.5 font-medium text-ink">
                         {run.title}
                       </td>
-                      <td style={{ color: '#4b5563' }}>{run.department || 'All Staff'}</td>
-                      <td style={{ color: '#4b5563' }}>{new Date(run.due_at).toLocaleDateString()}</td>
-                      <td style={{ color: '#111827' }}>{run.submitted_by_name || '—'}</td>
+                      <td className="text-ink-soft">{run.department || 'All Staff'}</td>
+                      <td className="text-ink-soft">{new Date(run.due_at).toLocaleDateString()}</td>
+                      <td className="text-ink">{run.submitted_by_name || '—'}</td>
                       <td>
                         {run.is_overdue ? (
-                          <span style={{ color: '#dc2626', fontSize: 12 }}>+{formatDelayString(run.delay_seconds)} late</span>
+                          <span className="text-bad text-xs">+{formatDelayString(run.delay_seconds)} late</span>
                         ) : (
-                          <span style={{ color: '#059669', fontSize: 12 }}>On time</span>
+                          <span className="text-good text-xs">On time</span>
                         )}
                       </td>
-                      <td style={{ color: '#4b5563' }}>{run.approved_by_name || '—'}</td>
+                      <td className="text-ink-soft">{run.approved_by_name || '—'}</td>
                       <td>
-                        <span
-                          style={{
-                            padding: '2px 8px', borderRadius: 12, fontSize: 11, fontWeight: 'bold',
-                            background: isCompleted ? '#dcfce7' : '#fee2e2',
-                            color: isCompleted ? '#15803d' : '#991b1b'
-                          }}
-                        >
+                        <span className={isCompleted ? 'pill-good text-[11px]' : 'pill-bad text-[11px]'}>
                           {isCompleted ? '✓ Completed' : '✕ Missed'}
                         </span>
                       </td>
@@ -868,55 +816,49 @@ function ChecklistsHubContent() {
 
       {/* TAB 4: TEMPLATES CONFIGURATION (ADMIN / MANAGER) */}
       {activeTab === 'templates' && isManager && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
           {templates.map(tmpl => {
             const assignmentLabel =
-              tmpl.assigned_type === 'individual' && tmpl.assigned_employee_id ? `👤 Individual (${employees.find(e => e.employee_id === tmpl.assigned_employee_id)?.name || tmpl.assigned_employee_id})` :
-              tmpl.assigned_type === 'group' ? `👥 Group of ${(tmpl.assigned_employee_ids || []).length} Staff Members` :
-              tmpl.assigned_type === 'department' ? `🏢 ${tmpl.assigned_department || tmpl.department || 'Department'}` :
-              '🌐 All Staff (Company-Wide)';
+              tmpl.assigned_type === 'individual' && tmpl.assigned_employee_id ? `Individual (${employees.find(e => e.employee_id === tmpl.assigned_employee_id)?.name || tmpl.assigned_employee_id})` :
+              tmpl.assigned_type === 'group' ? `Group of ${(tmpl.assigned_employee_ids || []).length} Staff Members` :
+              tmpl.assigned_type === 'department' ? `${tmpl.assigned_department || tmpl.department || 'Department'}` :
+              'All Staff (Company-Wide)';
 
             return (
               <div
                 key={tmpl.id}
-                style={{
-                  background: 'white', borderRadius: 10, border: '1px solid #e5e7eb', padding: 16,
-                  display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12
-                }}
+                className="bg-surface rounded-card border border-rule p-4 flex flex-col justify-between gap-3"
               >
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#7c3aed', background: '#f5f3ff', padding: '2px 8px', borderRadius: 4 }}>
+                  <div className="flex justify-between items-center mb-1.5">
+                    <span className="text-2xs font-medium text-accent bg-accent-wash px-2 py-0.5 rounded-control">
                       {tmpl.cadence.replace('_', ' ').toUpperCase()}
                     </span>
-                    <span style={{ fontSize: 11, color: '#6b7280' }}>
+                    <span className="text-2xs text-ink-muted">
                       {(tmpl.schedule_times || []).join(', ')}
                     </span>
                   </div>
 
-                  <h3 style={{ margin: '0 0 4px 0', fontSize: 16, fontWeight: 700, color: '#111827' }}>
+                  <h3 className="mb-1 text-base font-medium text-ink">
                     {tmpl.title}
                   </h3>
-                  <p style={{ margin: '0 0 8px 0', fontSize: 12, color: '#6b7280', lineHeight: 1.4 }}>
+                  <p className="mb-2 text-xs text-ink-muted leading-snug">
                     {tmpl.description || 'No description provided.'}
                   </p>
 
-                  <div style={{ fontSize: 12, color: '#0369a1', fontWeight: 600, marginTop: 4 }}>
+                  <div className="text-xs text-accent font-medium mt-1">
                     {assignmentLabel}
                   </div>
-                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                  <div className="text-2xs text-ink-muted mt-0.5">
                     Rollover: <strong>{tmpl.rollover_if_missed ? 'Yes (Overdue)' : 'No (Expires)'}</strong> • Approval: <strong>{tmpl.requires_approval ? 'Required' : 'No'}</strong>
                   </div>
                 </div>
 
                 <button
                   onClick={() => handleOpenTemplateBuilder(tmpl)}
-                  style={{
-                    width: '100%', padding: '8px', borderRadius: 6, border: '1px solid #d1d5db',
-                    background: '#f9fafb', color: '#111827', fontWeight: 600, fontSize: 12, cursor: 'pointer'
-                  }}
+                  className="w-full p-2 rounded-control border border-rule bg-page text-ink font-medium text-xs cursor-pointer"
                 >
-                  ✏️ Edit Structure, Assignees & Tasks
+                  Edit Structure, Assignees & Tasks
                 </button>
               </div>
             );
@@ -926,62 +868,54 @@ function ChecklistsHubContent() {
 
       {/* FULLSCREEN / MODAL: ACTIVE CHECKLIST EXECUTION */}
       {selectedRun && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
-          <div style={{ background: 'white', borderRadius: 12, maxWidth: 680, width: '100%', maxHeight: '92vh', overflowY: 'auto', padding: '24px 20px', boxSizing: 'border-box' }}>
+        <div className="fixed inset-0 bg-black/60 z-[1100] flex items-center justify-center p-3">
+          <div className="bg-surface rounded-card max-w-[680px] w-full max-h-[92vh] overflow-y-auto px-5 py-6">
             {/* Modal Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #e5e7eb', paddingBottom: 14, marginBottom: 16 }}>
+            <div className="flex justify-between items-start border-b border-rule pb-3.5 mb-4">
               <div>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#059669', textTransform: 'uppercase' }}>
+                <span className="text-2xs font-medium text-good uppercase">
                   Active Operational Routine
                 </span>
-                <h2 style={{ margin: '2px 0 2px 0', fontSize: 20, fontWeight: 800, color: '#111827' }}>
+                <h2 className="my-0.5 text-xl font-medium text-ink">
                   {selectedRun.title}
                 </h2>
-                <div style={{ fontSize: 12, color: '#6b7280' }}>
+                <div className="text-xs text-ink-muted">
                   {selectedRun.department || 'All Staff'} • Due by {new Date(selectedRun.due_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </div>
               </div>
 
               <button
                 onClick={() => setSelectedRun(null)}
-                style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#6b7280', padding: 0 }}
+                className="text-2xl cursor-pointer text-ink-muted p-0"
               >
                 ✕
               </button>
             </div>
 
             {/* Checklist Tree Items */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div className="flex flex-col gap-5">
               {(selectedRun.checklist_templates?.items || []).map((section, secIdx) => (
-                <div key={section.id || secIdx} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: 14 }}>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: '#0f172a', marginBottom: 10, borderBottom: '1px solid #e2e8f0', paddingBottom: 4 }}>
+                <div key={section.id || secIdx} className="bg-page border border-rule-soft rounded-card p-3.5">
+                  <div className="text-sm font-medium text-ink mb-2.5 border-b border-rule-soft pb-1">
                     {section.title}
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div className="flex flex-col gap-2.5">
                     {(section.subtasks || []).map(st => {
                       const resp = runResponses[st.id];
 
                       return (
                         <div
                           key={st.id}
-                          style={{
-                            background: 'white',
-                            border: '1px solid #cbd5e1',
-                            borderRadius: 6,
-                            padding: '10px 12px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 8
-                          }}
+                          className="bg-surface border border-rule rounded-control px-3 py-2.5 flex flex-col gap-2"
                         >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ fontSize: 13, fontWeight: 600, color: '#1e293b' }}>
-                              {st.title} {st.required && <span style={{ color: '#dc2626' }}>*</span>}
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm font-medium text-ink">
+                              {st.title} {st.required && <span className="text-bad">*</span>}
                             </span>
 
                             {st.type === 'temperature' && (
-                              <span style={{ fontSize: 11, color: '#0369a1', background: '#e0f2fe', padding: '2px 6px', borderRadius: 4 }}>
+                              <span className="text-2xs text-accent bg-accent-wash px-1.5 py-0.5 rounded-control">
                                 Target: {st.min_val}°C to {st.max_val}°C
                               </span>
                             )}
@@ -989,12 +923,12 @@ function ChecklistsHubContent() {
 
                           {/* Input Type: Checkbox */}
                           {st.type === 'checkbox' && (
-                            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, color: '#334151' }}>
+                            <label className="flex items-center gap-2 cursor-pointer text-sm text-ink-soft">
                               <input
                                 type="checkbox"
                                 checked={!!resp}
                                 onChange={e => handleResponseChange(st.id, e.target.checked)}
-                                style={{ width: 18, height: 18, cursor: 'pointer' }}
+                                className="w-[18px] h-[18px] cursor-pointer accent-accent"
                               />
                               <span>{resp ? '✓ Marked as Completed' : 'Tap to mark done'}</span>
                             </label>
@@ -1002,21 +936,24 @@ function ChecklistsHubContent() {
 
                           {/* Input Type: Temperature / Numeric Reading */}
                           {st.type === 'temperature' && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <div className="flex items-center gap-2.5">
                               <input
                                 type="number"
                                 placeholder="Enter reading in °C"
                                 value={resp || ''}
                                 onChange={e => handleResponseChange(st.id, e.target.value)}
-                                style={{ width: 140, padding: '6px 10px', borderRadius: 4, border: '1px solid #94a3b8', fontSize: 14 }}
+                                className="w-[140px] px-2.5 py-1.5 rounded-control border border-rule text-sm"
                               />
                               {resp !== '' && resp !== undefined && (
-                                <span style={{
-                                  fontSize: 12, fontWeight: 700,
-                                  color: (Number(resp) >= (st.min_val ?? -999) && Number(resp) <= (st.max_val ?? 999)) ? '#059669' : '#dc2626'
-                                }}>
-                                  {(Number(resp) >= (st.min_val ?? -999) && Number(resp) <= (st.max_val ?? 999)) ? '✓ Safe Temperature Range' : '⚠️ OUT OF SAFE RANGE'}
-                                </span>
+                                (Number(resp) >= (st.min_val ?? -999) && Number(resp) <= (st.max_val ?? 999)) ? (
+                                  <span className="text-xs font-semibold text-good">
+                                    ✓ Safe Temperature Range
+                                  </span>
+                                ) : (
+                                  <span className="text-xs font-semibold text-bad">
+                                    OUT OF SAFE RANGE
+                                  </span>
+                                )
                               )}
                             </div>
                           )}
@@ -1025,35 +962,32 @@ function ChecklistsHubContent() {
                           {st.type === 'photo' && (
                             <div>
                               {resp?.photo_url ? (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                                  <img src={resp.photo_url} alt="Proof" style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 6, border: '1px solid #ccc' }} />
+                                <div className="flex items-center gap-3">
+                                  <img src={resp.photo_url} alt="Proof" className="w-16 h-16 object-cover rounded-control border border-rule" />
                                   <div>
-                                    <div style={{ fontSize: 12, color: '#059669', fontWeight: 600 }}>✓ Photo Proof Uploaded</div>
-                                    <label style={{ fontSize: 11, color: '#2563eb', cursor: 'pointer', textDecoration: 'underline' }}>
+                                    <div className="text-xs text-good font-medium">✓ Photo Proof Uploaded</div>
+                                    <label className="text-2xs text-accent cursor-pointer underline">
                                       Retake Photo
                                       <input
                                         type="file"
                                         accept="image/*"
                                         capture="environment"
                                         onChange={e => handlePhotoCapture(st.id, e.target.files?.[0])}
-                                        style={{ display: 'none' }}
+                                        className="hidden"
                                       />
                                     </label>
                                   </div>
                                 </div>
                               ) : (
-                                <label style={{
-                                  display: 'inline-flex', alignItems: 'center', gap: 6, background: '#f1f5f9',
-                                  border: '1px solid #94a3b8', padding: '6px 12px', borderRadius: 6, cursor: 'pointer', fontSize: 12, fontWeight: 600
-                                }}>
-                                  <span>📷 {uploadingPhotoKey === st.id ? 'Uploading Photo...' : 'Capture Photo with Camera'}</span>
+                                <label className="inline-flex items-center gap-1.5 bg-page border border-rule px-3 py-1.5 rounded-control cursor-pointer text-xs font-medium">
+                                  <span>{uploadingPhotoKey === st.id ? 'Uploading Photo...' : 'Capture Photo with Camera'}</span>
                                   <input
                                     type="file"
                                     accept="image/*"
                                     capture="environment"
                                     disabled={uploadingPhotoKey === st.id}
                                     onChange={e => handlePhotoCapture(st.id, e.target.files?.[0])}
-                                    style={{ display: 'none' }}
+                                    className="hidden"
                                   />
                                 </label>
                               )}
@@ -1068,11 +1002,11 @@ function ChecklistsHubContent() {
             </div>
 
             {/* Bottom Actions */}
-            <div style={{ marginTop: 20, borderTop: '1px solid #e5e7eb', paddingTop: 14, display: 'flex', justifyContent: 'space-end', gap: 10 }}>
+            <div className="mt-5 border-t border-rule pt-3.5 flex justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setSelectedRun(null)}
-                style={{ padding: '9px 16px', borderRadius: 6, border: '1px solid #d1d5db', background: 'white', color: '#4b5563', cursor: 'pointer', fontSize: 13 }}
+                className="btn-secondary px-4 py-2 text-sm"
               >
                 Cancel
               </button>
@@ -1081,10 +1015,7 @@ function ChecklistsHubContent() {
                 type="button"
                 onClick={() => handleSubmitRun(selectedRun)}
                 disabled={submittingRunId === selectedRun.id}
-                style={{
-                  padding: '9px 24px', borderRadius: 6, border: 'none', background: '#059669', color: 'white',
-                  fontWeight: 700, fontSize: 14, cursor: 'pointer'
-                }}
+                className="btn-primary px-6 py-2 text-sm"
               >
                 {submittingRunId === selectedRun.id ? 'Submitting...' : '✓ Submit Completed Checklist'}
               </button>
@@ -1095,55 +1026,55 @@ function ChecklistsHubContent() {
 
       {/* MODAL: MANAGER INSPECTION & SIGN-OFF */}
       {reviewingRun && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
-          <div style={{ background: 'white', borderRadius: 12, maxWidth: 640, width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: 24, boxSizing: 'border-box' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
+        <div className="fixed inset-0 bg-black/60 z-[1100] flex items-center justify-center p-3">
+          <div className="bg-surface rounded-card max-w-xl w-full max-h-[90vh] overflow-y-auto p-6">
+            <div className="flex justify-between items-start mb-4">
               <div>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#7c3aed', textTransform: 'uppercase' }}>
+                <span className="text-2xs font-medium text-accent uppercase">
                   Manager Quality Verification
                 </span>
-                <h2 style={{ margin: '2px 0 2px 0', fontSize: 18, fontWeight: 800, color: '#111827' }}>
+                <h2 className="my-0.5 text-lg font-medium text-ink">
                   {reviewingRun.title}
                 </h2>
-                <div style={{ fontSize: 12, color: '#6b7280' }}>
+                <div className="text-xs text-ink-muted">
                   Submitted by <strong>{reviewingRun.submitted_by_name}</strong> • {new Date(reviewingRun.submitted_at).toLocaleString('en-IN')}
                 </div>
               </div>
 
               <button
                 onClick={() => setReviewingRun(null)}
-                style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#6b7280' }}
+                className="text-2xl cursor-pointer text-ink-muted"
               >
                 ✕
               </button>
             </div>
 
             {/* Inspect Answers & Photos */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 20 }}>
+            <div className="flex flex-col gap-3.5 mb-5">
               {(reviewingRun.checklist_templates?.items || []).map((section, sIdx) => (
-                <div key={sIdx} style={{ background: '#f8fafc', padding: 12, borderRadius: 8, border: '1px solid #e2e8f0' }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#1e293b', marginBottom: 8 }}>{section.title}</div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div key={sIdx} className="bg-page p-3 rounded-card border border-rule-soft">
+                  <div className="text-sm font-medium text-ink mb-2">{section.title}</div>
+                  <div className="flex flex-col gap-2">
                     {(section.subtasks || []).map(st => {
                       const val = reviewingRun.responses?.[st.id];
 
                       return (
-                        <div key={st.id} style={{ background: 'white', padding: '8px 12px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}>
-                          <div style={{ fontWeight: 600, color: '#334151' }}>{st.title}</div>
-                          <div style={{ marginTop: 4 }}>
+                        <div key={st.id} className="bg-surface px-3 py-2 rounded-control border border-rule text-sm">
+                          <div className="font-medium text-ink-soft">{st.title}</div>
+                          <div className="mt-1">
                             {st.type === 'checkbox' && (
-                              <span style={{ color: val ? '#059669' : '#dc2626', fontWeight: 600 }}>
+                              <span className={val ? 'text-good font-semibold' : 'text-bad font-semibold'}>
                                 {val ? '✓ Done' : '✕ Not done'}
                               </span>
                             )}
                             {st.type === 'temperature' && (
-                              <span style={{ fontWeight: 700, color: '#0369a1' }}>
+                              <span className="font-medium text-accent">
                                 Reading: {val}°C (Safe: {st.min_val}°C - {st.max_val}°C)
                               </span>
                             )}
                             {st.type === 'photo' && val?.photo_url && (
-                              <div style={{ marginTop: 4 }}>
-                                <img src={val.photo_url} alt="Proof" style={{ width: 120, height: 120, objectFit: 'cover', borderRadius: 6, border: '1px solid #ccc' }} />
+                              <div className="mt-1">
+                                <img src={val.photo_url} alt="Proof" className="w-[120px] h-[120px] object-cover rounded-control border border-rule" />
                               </div>
                             )}
                           </div>
@@ -1156,8 +1087,8 @@ function ChecklistsHubContent() {
             </div>
 
             {/* Recheck Feedback Note */}
-            <div style={{ marginBottom: 16 }}>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+            <div className="mb-4">
+              <label className="block text-xs font-medium text-ink-soft mb-1">
                 Feedback Note (if requesting re-clean/re-check):
               </label>
               <input
@@ -1165,32 +1096,26 @@ function ChecklistsHubContent() {
                 placeholder="e.g. Fryer section needs further degreasing before signoff"
                 value={recheckNote}
                 onChange={e => setRecheckNote(e.target.value)}
-                style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, boxSizing: 'border-box' }}
+                className="w-full px-2.5 py-2 rounded-control border border-rule text-sm"
               />
             </div>
 
             {/* Manager Actions */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div className="flex justify-between items-center">
               <button
                 type="button"
                 onClick={() => handleRequestRecheck(reviewingRun)}
                 disabled={approvingId === reviewingRun.id}
-                style={{
-                  background: '#f59e0b', color: 'white', border: 'none', padding: '9px 16px',
-                  borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: 'pointer'
-                }}
+                className="btn-primary px-4 py-2 text-sm"
               >
-                ⚠️ Request Re-check
+                Request Re-check
               </button>
 
               <button
                 type="button"
                 onClick={() => handleApprove(reviewingRun)}
                 disabled={approvingId === reviewingRun.id}
-                style={{
-                  background: '#059669', color: 'white', border: 'none', padding: '9px 24px',
-                  borderRadius: 6, fontWeight: 700, fontSize: 13, cursor: 'pointer'
-                }}
+                className="btn-primary px-6 py-2 text-sm"
               >
                 {approvingId === reviewingRun.id ? 'Signing off...' : '✓ Approve & Sign Off'}
               </button>
@@ -1201,23 +1126,23 @@ function ChecklistsHubContent() {
 
       {/* TEMPLATE BUILDER MODAL */}
       {showTemplateModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
-          <div style={{ background: 'white', borderRadius: 12, maxWidth: 680, width: '100%', maxHeight: '92vh', overflowY: 'auto', padding: 24, boxSizing: 'border-box' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#111827' }}>
+        <div className="fixed inset-0 bg-black/60 z-[1100] flex items-center justify-center p-3">
+          <div className="bg-surface rounded-card max-w-[680px] w-full max-h-[92vh] overflow-y-auto p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="m-0 text-lg font-medium text-ink">
                 {editingTemplateId ? 'Edit Checklist Template' : 'Create Checklist Template'}
               </h2>
               <button
                 onClick={() => setShowTemplateModal(false)}
-                style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: '#6b7280' }}
+                className="text-xl cursor-pointer text-ink-muted"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleSaveTemplate} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <form onSubmit={handleSaveTemplate} className="flex flex-col gap-3.5">
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                <label className="block text-sm font-medium text-ink-soft mb-1">
                   Checklist Title *
                 </label>
                 <input
@@ -1226,12 +1151,12 @@ function ChecklistsHubContent() {
                   value={templateForm.title}
                   onChange={e => setTemplateForm({ ...templateForm, title: e.target.value })}
                   required
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, boxSizing: 'border-box' }}
+                  className="w-full px-3 py-2 rounded-control border border-rule text-sm"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                <label className="block text-sm font-medium text-ink-soft mb-1">
                   Brief Description
                 </label>
                 <input
@@ -1239,19 +1164,19 @@ function ChecklistsHubContent() {
                   placeholder="e.g. Daily station cleaning, temperature logs, and closing checks."
                   value={templateForm.description}
                   onChange={e => setTemplateForm({ ...templateForm, description: e.target.value })}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, boxSizing: 'border-box' }}
+                  className="w-full px-3 py-2 rounded-control border border-rule text-sm"
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                  <label className="block text-sm font-medium text-ink-soft mb-1">
                     Cadence / Frequency
                   </label>
                   <select
                     value={templateForm.cadence}
                     onChange={e => setTemplateForm({ ...templateForm, cadence: e.target.value })}
-                    style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, background: 'white' }}
+                    className="btn-secondary text-sm"
                   >
                     <option value="daily_once">Daily Once</option>
                     <option value="daily_multiple">Daily Multiple Shifts</option>
@@ -1261,7 +1186,7 @@ function ChecklistsHubContent() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                  <label className="block text-sm font-medium text-ink-soft mb-1">
                     Schedule Due Times (comma separated)
                   </label>
                   <input
@@ -1269,73 +1194,73 @@ function ChecklistsHubContent() {
                     placeholder="e.g. 15:30, 23:00"
                     value={templateForm.scheduleTimesText}
                     onChange={e => setTemplateForm({ ...templateForm, scheduleTimesText: e.target.value })}
-                    style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 13, boxSizing: 'border-box' }}
+                    className="w-full px-3 py-2 rounded-control border border-rule text-sm"
                   />
                 </div>
               </div>
 
               {/* Assignment Controls */}
-              <div style={{ background: '#f8fafc', padding: 14, borderRadius: 8, border: '1px solid #e2e8f0' }}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#1e293b', marginBottom: 8 }}>
-                  👥 Who is Assigned to Complete this Checklist?
+              <div className="bg-page p-3.5 rounded-card border border-rule-soft">
+                <label className="block text-sm font-medium text-ink mb-2">
+                  Who is Assigned to Complete this Checklist?
                 </label>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 12 }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2.5 mb-3">
+                  <label className="flex items-center gap-1.5 text-sm cursor-pointer">
                     <input
-                      type="radio"
+                      className="accent-accent" type="radio"
                       name="assigned_type"
                       value="department"
                       checked={templateForm.assigned_type === 'department'}
                       onChange={() => setTemplateForm({ ...templateForm, assigned_type: 'department' })}
                     />
-                    <span>🏢 By Department</span>
+                    <span>By Department</span>
                   </label>
 
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+                  <label className="flex items-center gap-1.5 text-sm cursor-pointer">
                     <input
-                      type="radio"
+                      className="accent-accent" type="radio"
                       name="assigned_type"
                       value="group"
                       checked={templateForm.assigned_type === 'group'}
                       onChange={() => setTemplateForm({ ...templateForm, assigned_type: 'group' })}
                     />
-                    <span>👥 Group of Staff</span>
+                    <span>Group of Staff</span>
                   </label>
 
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+                  <label className="flex items-center gap-1.5 text-sm cursor-pointer">
                     <input
-                      type="radio"
+                      className="accent-accent" type="radio"
                       name="assigned_type"
                       value="individual"
                       checked={templateForm.assigned_type === 'individual'}
                       onChange={() => setTemplateForm({ ...templateForm, assigned_type: 'individual' })}
                     />
-                    <span>👤 Single Employee</span>
+                    <span>Single Employee</span>
                   </label>
 
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+                  <label className="flex items-center gap-1.5 text-sm cursor-pointer">
                     <input
-                      type="radio"
+                      className="accent-accent" type="radio"
                       name="assigned_type"
                       value="all_staff"
                       checked={templateForm.assigned_type === 'all_staff'}
                       onChange={() => setTemplateForm({ ...templateForm, assigned_type: 'all_staff' })}
                     />
-                    <span>🌐 All Staff</span>
+                    <span>All Staff</span>
                   </label>
                 </div>
 
                 {/* Sub-selector based on assignment type */}
                 {templateForm.assigned_type === 'department' && (
                   <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#475569', marginBottom: 4 }}>
+                    <label className="block text-xs font-medium text-ink-soft mb-1">
                       Select Department (Any on-duty staff member in this department can complete)
                     </label>
                     <select
                       value={templateForm.assigned_department}
                       onChange={e => setTemplateForm({ ...templateForm, assigned_department: e.target.value, department: e.target.value })}
-                      style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: 'white' }}
+                      className="w-full px-3 py-2 rounded-control border border-rule text-sm bg-surface"
                     >
                       <option value="">-- Choose Department --</option>
                       {departments.map(d => (
@@ -1347,13 +1272,13 @@ function ChecklistsHubContent() {
 
                 {templateForm.assigned_type === 'individual' && (
                   <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#475569', marginBottom: 4 }}>
+                    <label className="block text-xs font-medium text-ink-soft mb-1">
                       Select Designated Employee
                     </label>
                     <select
                       value={templateForm.assigned_employee_id}
                       onChange={e => setTemplateForm({ ...templateForm, assigned_employee_id: e.target.value })}
-                      style={{ width: '100%', padding: '8px 12px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, background: 'white' }}
+                      className="w-full px-3 py-2 rounded-control border border-rule text-sm bg-surface"
                     >
                       <option value="">-- Choose Employee --</option>
                       {employees.map(emp => (
@@ -1367,16 +1292,16 @@ function ChecklistsHubContent() {
 
                 {templateForm.assigned_type === 'group' && (
                   <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#475569', marginBottom: 6 }}>
+                    <label className="block text-xs font-medium text-ink-soft mb-1.5">
                       Select Group Members (Any of the checked staff can complete this checklist):
                     </label>
-                    <div style={{ maxHeight: 150, overflowY: 'auto', border: '1px solid #cbd5e1', borderRadius: 6, padding: 8, background: 'white', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 6 }}>
+                    <div className="max-h-[150px] overflow-y-auto border border-rule rounded-control p-2 bg-surface grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-1.5">
                       {employees.map(emp => {
                         const isChecked = (templateForm.assigned_employee_ids || []).includes(emp.employee_id);
                         return (
-                          <label key={emp.employee_id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#334151', cursor: 'pointer', padding: '3px 4px' }}>
+                          <label key={emp.employee_id} className="flex items-center gap-1.5 text-xs text-ink-soft cursor-pointer px-1 py-0.5">
                             <input
-                              type="checkbox"
+                              className="accent-accent" type="checkbox"
                               checked={isChecked}
                               onChange={e => {
                                 const current = new Set(templateForm.assigned_employee_ids || []);
@@ -1385,7 +1310,7 @@ function ChecklistsHubContent() {
                                 setTemplateForm({ ...templateForm, assigned_employee_ids: Array.from(current) });
                               }}
                             />
-                            <span>{emp.name} <small style={{ color: '#64748b' }}>({emp.department})</small></span>
+                            <span>{emp.name} <small className="text-ink-muted">({emp.department})</small></span>
                           </label>
                         );
                       })}
@@ -1395,31 +1320,31 @@ function ChecklistsHubContent() {
               </div>
 
               {/* Rollover & Approval Toggles */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <div style={{ background: '#f8fafc', padding: 12, borderRadius: 6, border: '1px solid #e2e8f0' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#1e293b' }}>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-page p-3 rounded-control border border-rule-soft">
+                  <label className="flex items-center gap-2 cursor-pointer text-sm font-medium text-ink">
                     <input
-                      type="checkbox"
+                      className="accent-accent" type="checkbox"
                       checked={templateForm.rollover_if_missed}
                       onChange={e => setTemplateForm({ ...templateForm, rollover_if_missed: e.target.checked })}
                     />
                     <span>Carry forward if missed (Overdue)</span>
                   </label>
-                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>
+                  <div className="text-2xs text-ink-muted mt-1">
                     Uncheck for grooming/daily point-in-time checks so missed instances expire.
                   </div>
                 </div>
 
-                <div style={{ background: '#f8fafc', padding: 12, borderRadius: 6, border: '1px solid #e2e8f0' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#1e293b' }}>
+                <div className="bg-page p-3 rounded-control border border-rule-soft">
+                  <label className="flex items-center gap-2 cursor-pointer text-sm font-medium text-ink">
                     <input
-                      type="checkbox"
+                      className="accent-accent" type="checkbox"
                       checked={templateForm.requires_approval}
                       onChange={e => setTemplateForm({ ...templateForm, requires_approval: e.target.checked })}
                     />
                     <span>Requires Manager Approval</span>
                   </label>
-                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>
+                  <div className="text-2xs text-ink-muted mt-1">
                     Queues completed runs in the Approvals tab for manager sign-off.
                   </div>
                 </div>
@@ -1427,23 +1352,23 @@ function ChecklistsHubContent() {
 
               {/* Task Tree Builder */}
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <label style={{ fontSize: 13, fontWeight: 700, color: '#374151' }}>
+                <div className="flex justify-between items-center mb-2">
+                  <label className="text-sm font-medium text-ink-soft">
                     Tasks & Photographic Checks
                   </label>
                   <button
                     type="button"
                     onClick={addSection}
-                    style={{ background: '#e0f2fe', color: '#0369a1', border: 'none', padding: '4px 10px', borderRadius: 4, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                    className="bg-accent-wash text-accent px-2.5 py-1 rounded-control text-xs font-medium cursor-pointer"
                   >
                     + Add Section
                   </button>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div className="flex flex-col gap-3">
                   {templateForm.items.map((sec, sIdx) => (
-                    <div key={sec.id || sIdx} style={{ background: '#f1f5f9', padding: 12, borderRadius: 8 }}>
-                      <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+                    <div key={sec.id || sIdx} className="bg-page p-3 rounded-card">
+                      <div className="flex gap-2 mb-2">
                         <input
                           type="text"
                           value={sec.title}
@@ -1453,20 +1378,20 @@ function ChecklistsHubContent() {
                             setTemplateForm({ ...templateForm, items: updated });
                           }}
                           placeholder="Section Title (e.g. Prep Station Cleanliness)"
-                          style={{ flex: 1, padding: '6px 10px', borderRadius: 4, border: '1px solid #cbd5e1', fontSize: 13, fontWeight: 700 }}
+                          className="flex-1 px-2.5 py-1.5 rounded-control border border-rule text-sm font-medium"
                         />
                         <button
                           type="button"
                           onClick={() => addSubtask(sIdx)}
-                          style={{ background: '#059669', color: 'white', border: 'none', padding: '4px 8px', borderRadius: 4, fontSize: 11, cursor: 'pointer' }}
+                          className="btn-primary text-xs"
                         >
                           + Add Check
                         </button>
                       </div>
 
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div className="flex flex-col gap-1.5">
                         {(sec.subtasks || []).map((st, subIdx) => (
-                          <div key={st.id || subIdx} style={{ display: 'flex', gap: 8, alignItems: 'center', background: 'white', padding: '6px 10px', borderRadius: 4, border: '1px solid #cbd5e1' }}>
+                          <div key={st.id || subIdx} className="flex gap-2 items-center bg-surface px-2.5 py-1.5 rounded-control border border-rule">
                             <input
                               type="text"
                               value={st.title}
@@ -1476,7 +1401,7 @@ function ChecklistsHubContent() {
                                 setTemplateForm({ ...templateForm, items: updated });
                               }}
                               placeholder="Task or Photo requirement"
-                              style={{ flex: 1, border: 'none', fontSize: 12 }}
+                              className="flex-1 text-xs"
                             />
                             <select
                               value={st.type}
@@ -1485,16 +1410,16 @@ function ChecklistsHubContent() {
                                 updated[sIdx].subtasks[subIdx].type = e.target.value;
                                 setTemplateForm({ ...templateForm, items: updated });
                               }}
-                              style={{ fontSize: 11, padding: '2px 6px', border: '1px solid #ccc', borderRadius: 4 }}
+                              className="text-2xs px-1.5 py-0.5 border border-rule rounded-control"
                             >
                               <option value="checkbox">Checkbox</option>
-                              <option value="photo">📷 Photo Proof</option>
-                              <option value="temperature">🌡️ Temp (°C)</option>
+                              <option value="photo">Photo Proof</option>
+                              <option value="temperature">Temp (°C)</option>
                             </select>
                             <button
                               type="button"
                               onClick={() => removeSubtask(sIdx, subIdx)}
-                              style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontSize: 12 }}
+                              className="text-bad cursor-pointer text-xs"
                             >
                               ✕
                             </button>
@@ -1506,17 +1431,17 @@ function ChecklistsHubContent() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
+              <div className="flex justify-between items-center mt-3">
                 <button
                   type="button"
                   onClick={() => setShowTemplateModal(false)}
-                  style={{ padding: '8px 16px', borderRadius: 6, border: '1px solid #d1d5db', background: 'white', color: '#4b5563', cursor: 'pointer', fontSize: 13 }}
+                  className="btn-secondary px-4 py-2 text-sm"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  style={{ padding: '8px 20px', borderRadius: 6, border: 'none', background: '#059669', color: 'white', fontWeight: 700, cursor: 'pointer', fontSize: 13 }}
+                  className="btn-primary px-5 py-2 text-sm"
                 >
                   Save Template
                 </button>
@@ -1531,7 +1456,7 @@ function ChecklistsHubContent() {
 
 export default function ChecklistsHubPage() {
   return (
-    <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', color: '#6b7280' }}>Loading checklists...</div>}>
+    <Suspense fallback={<div className="p-10 text-center text-ink-muted">Loading checklists...</div>}>
       <ChecklistsHubContent />
     </Suspense>
   );

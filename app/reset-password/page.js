@@ -45,41 +45,31 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px 12px' }}>
-      <div
-        style={{
-          width: '100%',
-          maxWidth: 380,
-          background: 'white',
-          borderRadius: 12,
-          padding: '28px 24px',
-          boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
-          boxSizing: 'border-box'
-        }}
-      >
-        <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <h1 style={{ margin: '0 0 6px 0', fontSize: 22, fontWeight: 800, color: '#111827' }}>
+    <div className="flex min-h-[80vh] items-center justify-center">
+      <div className="panel w-full max-w-[380px] p-7">
+        <div className="mb-5">
+          <h1 className="font-serif text-2xl leading-tight tracking-tight text-ink">
             Set New Password
           </h1>
-          <p style={{ margin: 0, fontSize: 13, color: '#6b7280' }}>
+          <p className="mt-2 text-sm text-ink-muted">
             Enter your new admin account password below.
           </p>
         </div>
 
         {message && (
-          <div style={{ background: '#ecfdf5', border: '1px solid #10b981', color: '#065f46', padding: '10px 12px', borderRadius: 6, marginBottom: 16, fontSize: 13 }}>
+          <div className="mb-4 rounded-card border border-good/30 bg-good-wash px-4 py-3 text-sm text-good">
             {message}
           </div>
         )}
         {error && (
-          <div style={{ background: '#fee2e2', border: '1px solid #f87171', color: '#991b1b', padding: '10px 12px', borderRadius: 6, marginBottom: 16, fontSize: 13 }}>
+          <div className="mb-4 rounded-card border border-bad/30 bg-bad-wash px-4 py-3 text-sm text-bad">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleUpdatePassword} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <form onSubmit={handleUpdatePassword} className="flex flex-col gap-4">
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 6 }}>
+            <label className="field-label">
               New Password
             </label>
             <input
@@ -89,19 +79,12 @@ export default function ResetPasswordPage() {
               onChange={e => setNewPassword(e.target.value)}
               required
               minLength={6}
-              style={{
-                width: '100%',
-                padding: '10px 12px',
-                borderRadius: 6,
-                border: '1px solid #d1d5db',
-                fontSize: 14,
-                boxSizing: 'border-box'
-              }}
+              className="field"
             />
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 6 }}>
+            <label className="field-label">
               Confirm New Password
             </label>
             <input
@@ -111,31 +94,14 @@ export default function ResetPasswordPage() {
               onChange={e => setConfirmPassword(e.target.value)}
               required
               minLength={6}
-              style={{
-                width: '100%',
-                padding: '10px 12px',
-                borderRadius: 6,
-                border: '1px solid #d1d5db',
-                fontSize: 14,
-                boxSizing: 'border-box'
-              }}
+              className="field"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            style={{
-              padding: '11px',
-              background: '#1f2937',
-              color: 'white',
-              border: 'none',
-              borderRadius: 6,
-              fontWeight: 700,
-              fontSize: 14,
-              cursor: 'pointer',
-              marginTop: 6
-            }}
+            className="btn-primary mt-1 w-full justify-center"
           >
             {loading ? 'Updating Password...' : '✓ Update Password'}
           </button>
