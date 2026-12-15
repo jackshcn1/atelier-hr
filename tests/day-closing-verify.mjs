@@ -3,17 +3,24 @@
  *
  * The day closing — what the outlet closed, and what was left over.
  *
- * Two things are checked here:
+ * Three things are checked here:
  *
  *   1. **The reading of Petpooja's page.** The listing carries the cash and
  *      the card; the day's own detail carries the UPI, which the closing
  *      screen does not have. Both are read out of the page's own HTML, and
- *      the figures are checked against what Petpooja itself said.
+ *      the figures are checked against what Petpooja itself said — including
+ *      the "Extra Cash" row, which is cash counted beyond the notes.
  *
- *   2. **The arithmetic.** The gross gap, the owner's own bills coming off
- *      it, the corrections on the thread, and the flag that is left over.
- *      **The gap is never netted away silently** — so the gross gap and the
- *      gap that is left over are two separate numbers, and both are checked.
+ *   2. **The arithmetic.** The gross variance, the owner's own bills coming
+ *      off a short, the corrections on the thread, the administrator's own
+ *      hand, and the variance left over. **The variance is never netted away
+ *      silently** — so the gross variance and the variance that is left over
+ *      are two separate numbers, and both are checked.
+ *
+ *   3. **Who may do what.** The actual UPI may be written once by anybody who
+ *      may open a day, and changed afterwards by an administrator alone; the
+ *      variance may be reduced by hand by an administrator alone; the flag
+ *      may be lifted by a super administrator alone.
  *
  * The checks write rows of their own into the real books and take them away
  * again — and they put back the actual UPI they wrote, because that is the
@@ -53,17 +60,21 @@ async function check(name, fn) {
 
 const {
   closingDateLabel,
+  closingDayLabel,
   closingFigures,
   closingFromListing,
   closingFromPetpooja,
   closingStatusLine,
+  closingWeekday,
   dayEndRecordsShown,
+  denominationTotal,
   money,
   parseDayEndDetail,
   parseDayEndListing,
   parsePetpoojaDate,
   parsePetpoojaInstant,
   petpoojaDayText,
+  round2,
   shiftDay,
   stillToExplain,
 } = await import('../lib/dayClosing.js');
@@ -91,7 +102,7 @@ const LISTING_ROW = `
     </td>
   </tr>`;
 
-const DETAIL = `
+const DETAIL_HEAD = `
   <h4 class="title-inner-table ml-1 font-weight-600">Day End Details</h4>
   <table>
     <tbody>
@@ -145,7 +156,10 @@ const DETAIL = `
       <tr><td>Sub Total</td><td>62,536.34</td></tr>
       <tr><td>Grand Total</td><td>62,063.00</td></tr>
     </tbody>
-  </table>
+  </table>`;
+
+/** The notes that were counted, on a day with no extra cash. */
+const DENOMINATION_PLAIN = `
   <h4 class="title-inner-table ml-1 font-weight-g">Denomination</h4>
   <table>
     <thead><tr><th>Denomination</th><th>Qty</th><th>Total</th></tr></thead>
@@ -155,6 +169,25 @@ const DETAIL = `
       <tr><td>500</td><td>9</td><td>4500</td></tr>
     </tbody>
   </table>`;
+
+/**
+ * The same day with **"Extra Cash"** on it — the row Petpooja's own table
+ * carries on some days: cash counted beyond the notes, with no denomination
+ * and no quantity of its own, just the amount.
+ */
+const DENOMINATION_EXTRA = `
+  <h4 class="title-inner-table ml-1 font-weight-g">Denomination</h4>
+  <table>
+    <thead><tr><th>Denomination</th><th>Qty</th><th>Total</th></tr></thead>
+    <tbody>
+      <tr><td>50</td><td>61</td><td>3050</td></tr>
+      <tr><td>500</td><td>19</td><td>9500</td></tr>
+      <tr><td>Extra Cash</td><td></td><td>342</td></tr>
+    </tbody>
+  </table>`;
+
+const DETAIL = DETAIL_HEAD + DENOMINATION_PLAIN;
+const DETAIL_WITH_EXTRA = DETAIL_HEAD + DENOMINATION_EXTRA;
 
 // ── The rules, checked on their own ────────────────────────────────────────
 
@@ -211,6 +244,32 @@ await check('the notes that were counted are read note by note', () => {
   assert.deepEqual(detail.denominations[2], { note: 500, qty: 9, total: 4500 });
 });
 
+await check('extra cash is counted with the notes', () => {
+  // **Petpooja's own table carries an "Extra Cash" row** on some days — cash
+  // counted beyond the notes. It is part of what was counted, so it is kept.
+  const detail = parseDayEndDetail(DETAIL_WITH_EXTRA);
+  assert.equal(detail.denominations.length, 3);
+  assert.deepEqual(detail.denominations[2], { note: null, qty: null, total: 342, extra: true });
+  // And the notes now come to what was counted.
+  assert.equal(denominationTotal(detail.denominations), 12892);
+});
+
+await check('a total row is not counted twice', () => {
+  const detail = parseDayEndDetail(DETAIL_HEAD.replace(
+    '<tr><td>Grand Total</td><td>62,063.00</td></tr>',
+    '<tr><td>Grand Total</td><td>62,063.00</td></tr>',
+  ) + `
+    <h4 class="title-inner-table ml-1 font-weight-g">Denomination</h4>
+    <table>
+      <tbody>
+        <tr><td>50</td><td>61</td><td>3050</td></tr>
+        <tr><td>Total</td><td></td><td>3050</td></tr>
+      </tbody>
+    </table>`);
+  assert.equal(detail.denominations.length, 1);
+  assert.equal(denominationTotal(detail.denominations), 3050);
+});
+
 await check('the bills given away are counted once, not twice', () => {
   const detail = parseDayEndDetail(DETAIL);
   // The table ends with its own total row, which has no name in it.
@@ -231,30 +290,52 @@ await check('a closing is built from the listing and the day’s detail', () => 
   assert.equal(closing.denominations.length, 3);
 });
 
-await check('the gross gap is what the system expected less what was counted', () => {
+await check('the variance is what was counted less what the system expected', () => {
   const closing = { expected_cash: 9590, actual_cash: 8820, expected_card: 13525, actual_card: 13525, system_upi: 21459 };
   const figures = closingFigures(closing);
-  assert.equal(figures.cash.gap, 770);
-  assert.equal(figures.card.gap, 0);
-  assert.equal(figures.upi.gap, null);   // the actual UPI is not known yet
+  // **A short is a negative number** — that is what the owner asked for.
+  assert.equal(figures.cash.variance, -770);
+  assert.equal(figures.card.variance, 0);
+  assert.equal(figures.upi.variance, null);   // the actual UPI is not known yet
 });
 
-await check('the owner’s own bills come off the cash gap — and the gross gap is still shown', () => {
+await check('the owner’s own bills come off a short — and the gross variance is still shown', () => {
   const closing = { expected_cash: 9590, actual_cash: 8820, expected_card: 13525, actual_card: 13525, system_upi: 21459 };
   const figures = closingFigures(closing, { complimentary: [{ amount: 770 }] });
-  assert.equal(figures.cash.gap, 770);            // the gross gap is untouched
+  assert.equal(figures.cash.variance, -770);      // the gross variance is untouched
   assert.equal(figures.cash.explained, 770);
-  assert.equal(figures.cash.unexplained, 0);      // and nothing is left over
+  assert.equal(figures.cash.remaining, 0);        // and nothing is left over
   assert.equal(figures.ownerComplimentary.total, 770);
 });
 
-await check('a correction on the thread accounts for part of a gap', () => {
+await check('the owner’s own bills explain only a short', () => {
+  // **A bill the owner gave away closes under Cash**, so it explains a drawer
+  // that came up short — never one that was over.
+  const closing = { expected_cash: 8820, actual_cash: 9590, expected_card: 13525, actual_card: 13525, system_upi: 21459 };
+  const figures = closingFigures(closing, { complimentary: [{ amount: 770 }] });
+  assert.equal(figures.cash.variance, 770);       // over, not short
+  assert.equal(figures.cash.explained, 0);        // so the bills explain nothing
+  assert.equal(figures.cash.remaining, 770);
+});
+
+await check('a correction on the thread accounts for part of a variance', () => {
   const closing = { expected_cash: 9590, actual_cash: 8820, expected_card: 13525, actual_card: 13525, system_upi: 21459 };
   const figures = closingFigures(closing, {
     notes: [{ kind: 'correction', tender: 'cash', amount: 500 }],
   });
   assert.equal(figures.cash.explained, 500);
-  assert.equal(figures.cash.unexplained, 270);
+  assert.equal(figures.cash.remaining, -270);
+});
+
+await check('an explanation never turns a short into an over', () => {
+  const closing = { expected_cash: 9590, actual_cash: 8820, expected_card: 13525, actual_card: 13525, system_upi: 21459 };
+  const figures = closingFigures(closing, {
+    notes: [{ kind: 'correction', tender: 'cash', amount: 5000 }],
+  });
+  // More explained than there was to explain — the day is settled, and it is
+  // not turned into a day that was over.
+  assert.equal(figures.cash.remaining, 0);
+  assert.equal(figures.cash.variance, -770);
 });
 
 await check('a correction is about one tender, so the others are untouched', () => {
@@ -262,11 +343,22 @@ await check('a correction is about one tender, so the others are untouched', () 
   const figures = closingFigures(closing, {
     notes: [{ kind: 'correction', tender: 'cash', amount: 770 }],
   });
-  assert.equal(figures.cash.unexplained, 0);
-  assert.equal(figures.card.unexplained, 525);
+  assert.equal(figures.cash.remaining, 0);
+  assert.equal(figures.card.remaining, -525);
 });
 
-await check('a day with a gap left over is flagged', () => {
+await check('an administrator can reduce a variance by hand', () => {
+  const closing = { expected_cash: 9590, actual_cash: 8820, expected_card: 13525, actual_card: 13525, system_upi: 21459 };
+  const figures = closingFigures(closing, {
+    adjustments: [{ tender: 'cash', amount: 500, note: 'a bill entered in error' }],
+  });
+  assert.equal(figures.cash.explained, 500);
+  assert.equal(figures.cash.remaining, -270);
+  assert.equal(figures.adjustments.length, 1);
+  assert.equal(figures.adjustments[0].note, 'a bill entered in error');
+});
+
+await check('a day with a variance left over is flagged', () => {
   const closing = { expected_cash: 9590, actual_cash: 8820, expected_card: 13525, actual_card: 13525, system_upi: 21459 };
   const figures = closingFigures(closing);
   assert.equal(figures.status, 'flagged');
@@ -290,10 +382,24 @@ await check('a day that is all in is closed', () => {
   assert.equal(figures.gaps.length, 0);
 });
 
-await check('paise are not a gap', () => {
+await check('a day an administrator has looked at is not flagged any more', () => {
+  const closing = {
+    expected_cash: 9590, actual_cash: 8820, expected_card: 13525, actual_card: 13525,
+    system_upi: 21459, verified_at: '2026-12-15T10:00:00.000Z',
+  };
+  const figures = closingFigures(closing);
+  assert.equal(figures.status, 'verified');
+  assert.equal(figures.verified, true);
+  // **The numbers are untouched by the mark.**
+  assert.equal(figures.cash.variance, -770);
+  assert.equal(figures.cash.remaining, -770);
+  assert.match(closingStatusLine(closing, figures), /lifted the flag/);
+});
+
+await check('paise are not a variance', () => {
   const closing = { expected_cash: 100, actual_cash: 99.5, expected_card: 0, actual_card: 0, system_upi: 0, actual_upi: 0 };
   const figures = closingFigures(closing);
-  assert.equal(figures.cash.gap, 0.5);
+  assert.equal(figures.cash.variance, -0.5);
   assert.equal(figures.status, 'closed');   // under a rupee is the counting, not the money
 });
 
@@ -326,6 +432,14 @@ await check('the days move, and Petpooja is given them its own way', () => {
   assert.equal(shiftDay('2027-01-01', 1), '2027-01-02');
   assert.equal(petpoojaDayText('2026-12-14'), '14 Dec 2026');
   assert.equal(closingDateLabel('2026-12-14'), '14 Dec 2026');
+});
+
+await check('a day is read with its weekday', () => {
+  // 14 December 2026 was a Monday; 13 December a Sunday.
+  assert.equal(closingWeekday('2026-12-14'), 'Mon');
+  assert.equal(closingWeekday('2026-12-13'), 'Sun');
+  assert.equal(closingDayLabel('2026-12-14'), 'Mon 14 Dec 2026');
+  assert.equal(closingWeekday('not a date'), '');
 });
 
 await check('the refresh asks for the Day End Summary and nothing else', () => {
@@ -384,18 +498,21 @@ const AUTH = { Authorization: `Bearer ${minted.session.access_token}` };
 
 const { GET: closingGET, POST: closingPOST } = await import('../app/api/finance/day-closing/route.js');
 const { POST: notePOST } = await import('../app/api/finance/day-closing/note/route.js');
+const { POST: adjustPOST } = await import('../app/api/finance/day-closing/adjust/route.js');
+const { POST: verifyPOST } = await import('../app/api/finance/day-closing/verify/route.js');
 const {
   GET: complimentaryGET,
   POST: complimentaryPOST,
 } = await import('../app/api/finance/day-closing/complimentary/route.js');
 
 const get = (path) => new Request(`https://atelier.test${path}`, { headers: AUTH });
-const post = (path, body) =>
+const postAs = (path, body, headers = AUTH) =>
   new Request(`https://atelier.test${path}`, {
     method: 'POST',
-    headers: { ...AUTH, 'Content-Type': 'application/json' },
+    headers: { ...headers, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+const post = (path, body) => postAs(path, body);
 const json = async (res) => ({ status: res.status, body: await res.json() });
 
 // The mark this run leaves behind, so a run that is killed before it reaches
@@ -416,6 +533,12 @@ if (!closing) {
 /** What the actual UPI was before this run touched it — put back at the end. */
 const actualUpiBefore = closing.actual_upi;
 
+/** The day, as the route reads it. */
+const readDay = async () => {
+  const { body } = await json(await closingGET(get(`/api/finance/day-closing?date=${closing.closing_date}`)));
+  return body.data.find((row) => row.id === closing.id) || body.data[0];
+};
+
 await check('the days are read with their figures', async () => {
   const { status, body } = await json(await closingGET(get('/api/finance/day-closing')));
   assert.equal(status, 200);
@@ -425,6 +548,10 @@ await check('the days are read with their figures', async () => {
   assert.ok(row.figures, 'a day came back without its figures');
   assert.ok('cash' in row.figures && 'card' in row.figures && 'upi' in row.figures);
   assert.ok(typeof row.statusLine === 'string' && row.statusLine.length > 0);
+  // **The page is told what this person may do**, so it can draw the
+  // controls it is allowed to draw.
+  assert.ok(row.canEditUpi !== undefined);
+  assert.ok(body.powers && body.powers.verify !== undefined);
 });
 
 await check('one day is read on its own', async () => {
@@ -457,6 +584,185 @@ await check('an actual UPI that is not a number is refused', async () => {
   );
   assert.equal(status, 400);
 });
+
+await check('an administrator can reduce a variance by hand, and it is kept', async () => {
+  const before = await readDay();
+  const variance = Number(before.figures.cash.variance);
+  assert.ok(variance < 0, 'the day chosen for this check is not a short');
+
+  const { status, body } = await json(await adjustPOST(post('/api/finance/day-closing/adjust', {
+    closing_id: closing.id,
+    adjustments: [{ tender: 'cash', amount: 500, note: `${MARK}: a bill entered in error` }],
+  })));
+  assert.equal(status, 200);
+  assert.equal(body.success, true);
+
+  const { data: stored } = await sb
+    .from('day_closing_adjustments')
+    .select('*')
+    .eq('closing_id', closing.id)
+    .eq('tender', 'cash')
+    .maybeSingle();
+  assert.ok(stored, 'the adjustment was not written');
+  assert.equal(Number(stored.amount), 500);
+  assert.match(stored.note, /Verify day closing/);
+
+  const after = await readDay();
+  assert.equal(after.figures.cash.explained, Number(before.figures.cash.explained) + 500);
+  assert.equal(after.figures.cash.remaining, Math.abs(variance) > 500 ? round2(variance + 500) : 0);
+  // **The gross variance is untouched.**
+  assert.equal(after.figures.cash.variance, variance);
+
+  // And an empty figure takes it away again.
+  const { status: cleared } = await json(await adjustPOST(post('/api/finance/day-closing/adjust', {
+    closing_id: closing.id,
+    adjustments: [{ tender: 'cash', amount: 0 }],
+  })));
+  assert.equal(cleared, 200);
+  const { data: gone } = await sb
+    .from('day_closing_adjustments')
+    .select('id')
+    .eq('closing_id', closing.id)
+    .eq('tender', 'cash');
+  assert.equal((gone || []).length, 0, 'the adjustment was not taken away');
+});
+
+await check('a super administrator can lift the flag, and it changes no number', async () => {
+  const before = await readDay();
+
+  const { status, body } = await json(await verifyPOST(post('/api/finance/day-closing/verify', {
+    closing_id: closing.id,
+    verified: true,
+    note: `${MARK}: checked`,
+  })));
+  assert.equal(status, 200);
+  assert.equal(body.success, true);
+  assert.ok(body.data.verified_at, 'the mark was not written');
+
+  const after = await readDay();
+  assert.equal(after.status, 'verified');
+  assert.equal(after.figures.cash.variance, before.figures.cash.variance);
+  assert.equal(after.figures.cash.remaining, before.figures.cash.remaining);
+
+  // And the mark can be taken away again.
+  const { status: off } = await json(await verifyPOST(post('/api/finance/day-closing/verify', {
+    closing_id: closing.id,
+    verified: false,
+  })));
+  assert.equal(off, 200);
+  const { data: cleared } = await sb.from('day_closings').select('verified_at').eq('id', closing.id).single();
+  assert.equal(cleared.verified_at, null);
+});
+
+// ── A second person, for the rules about who may do what ───────────────────
+//
+// **The actual UPI may be written once by anybody who may open a day, and
+// changed afterwards by an administrator alone.** So a session is minted for
+// an employee, that employee's own access is lent for the length of these
+// checks and put back straight afterwards, and the two are asked the same
+// question.
+const { data: staffRows } = await sb.from('profiles').select('*');
+const employee = (staffRows || []).find(
+  (row) => !row.is_super_admin
+    && row.role !== 'admin'
+    && row.role !== 'super_admin'
+    && (!row.access_status || row.access_status === 'active'),
+);
+const employeeUser = (userPage?.users || []).find((u) => u.id === employee?.id);
+
+if (!employee || !employeeUser) {
+  console.error('There is no employee account to check the rules with.');
+  process.exit(2);
+}
+
+const { data: employeeLink } = await admin.auth.admin.generateLink({ type: 'magiclink', email: employeeUser.email });
+const { data: employeeMinted, error: employeeMintError } = await signer.auth.verifyOtp({
+  token_hash: employeeLink.properties.hashed_token,
+  type: 'magiclink',
+});
+if (employeeMintError || !employeeMinted?.session) {
+  console.error(`Could not sign in as ${employeeUser.email}: ${employeeMintError?.message}`);
+  process.exit(2);
+}
+const STAFF_AUTH = { Authorization: `Bearer ${employeeMinted.session.access_token}` };
+
+// The employee's own access, lent for these checks and taken back after.
+const employeePermissionsBefore = employee.permissions || {};
+await sb.from('profiles').update({
+  permissions: { ...employeePermissionsBefore, view_day_closing: true, record_day_closing: true },
+}).eq('id', employee.id);
+
+try {
+  await check('the actual UPI may be written once, and changed only by an administrator', async () => {
+    // **The first figure is the person's own to write.**
+    const { status, body } = await json(
+      await closingPOST(postAs('/api/finance/day-closing', { closing_id: closing.id, actual_upi: 999.99 }, STAFF_AUTH)),
+    );
+    assert.equal(status, 200);
+    assert.equal(Number(body.data.actual_upi), 999.99);
+
+    // **The second one is not.** The owner's rule: *"Once entered, only give
+    // admin the right to edit or change."*
+    const { status: second } = await json(
+      await closingPOST(postAs('/api/finance/day-closing', { closing_id: closing.id, actual_upi: 111.11 }, STAFF_AUTH)),
+    );
+    assert.equal(second, 403);
+
+    // **And an administrator may change it.**
+    const { status: third } = await json(
+      await closingPOST(post('/api/finance/day-closing', { closing_id: closing.id, actual_upi: 111.11 })),
+    );
+    assert.equal(third, 200);
+  });
+
+  await check('an employee cannot reduce a variance by hand', async () => {
+    const { status } = await json(await adjustPOST(postAs('/api/finance/day-closing/adjust', {
+      closing_id: closing.id,
+      adjustments: [{ tender: 'cash', amount: 100, note: 'not allowed' }],
+    }, STAFF_AUTH)));
+    assert.equal(status, 403);
+    const { data: stored } = await sb
+      .from('day_closing_adjustments')
+      .select('id')
+      .eq('closing_id', closing.id);
+    assert.equal((stored || []).length, 0, 'the adjustment was written anyway');
+  });
+
+  await check('an employee cannot lift the flag', async () => {
+    const { status } = await json(await verifyPOST(postAs('/api/finance/day-closing/verify', {
+      closing_id: closing.id,
+      verified: true,
+    }, STAFF_AUTH)));
+    assert.equal(status, 403);
+    const { data: read } = await sb.from('day_closings').select('verified_at').eq('id', closing.id).single();
+    assert.equal(read.verified_at, null, 'the day was marked anyway');
+  });
+
+  await check('an employee may write the actual UPI, but not the administrator’s mark', async () => {
+    // **The books are locked down as well as the routes.** The employee's own
+    // session may change the actual UPI — and nothing else on the row.
+    const asEmployee = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${employeeMinted.session.access_token}` } } },
+    );
+    const { error: upiError } = await asEmployee
+      .from('day_closings')
+      .update({ actual_upi: 444.44 })
+      .eq('id', closing.id);
+    assert.equal(upiError, null, `the actual UPI could not be written: ${upiError?.message}`);
+
+    const { error: markError } = await asEmployee
+      .from('day_closings')
+      .update({ verified_at: new Date().toISOString() })
+      .eq('id', closing.id);
+    assert.ok(markError, 'the administrator’s mark was written by an employee');
+  });
+} finally {
+  // The employee's own access goes back exactly as it was found.
+  await sb.from('profiles').update({ permissions: employeePermissionsBefore }).eq('id', employee.id);
+  await sb.from('day_closings').update({ actual_upi: actualUpiBefore }).eq('id', closing.id);
+}
 
 await check('a note is written on the day', async () => {
   const { status, body } = await json(
@@ -535,7 +841,7 @@ await check('the owner’s own bills are registered, and the day’s total is th
   assert.equal(Math.round(total * 100) / 100, 125.5);
 });
 
-await check('the owner’s bills come off the day’s cash gap — and the gross gap is still shown', async () => {
+await check('the owner’s bills come off a short — and the gross variance is still shown', async () => {
   const { body } = await json(await closingGET(get(`/api/finance/day-closing?date=${closing.closing_date}`)));
   const row = body.data[0];
   const mine = (row.ownerBills || []).filter((bill) => bill.bill_no.startsWith(MARK));
@@ -545,8 +851,8 @@ await check('the owner’s bills come off the day’s cash gap — and the gross
     Math.round(row.figures.ownerComplimentary.total * 100) / 100,
     Math.round(mine.reduce((sum, bill) => sum + Number(bill.amount), 0) * 100) / 100,
   );
-  // The gross gap is the system's own — it is not quietly written off.
-  assert.equal(row.figures.cash.gap, Math.round((row.expected_cash - row.actual_cash) * 100) / 100);
+  // The gross variance is the system's own — it is not quietly written off.
+  assert.equal(row.figures.cash.variance, Math.round((Number(row.actual_cash) - Number(row.expected_cash)) * 100) / 100);
 });
 
 await check('a bill with no number is refused', async () => {
@@ -590,12 +896,15 @@ const { error: noteError } = await sb.from('day_closing_notes').delete().like('b
 if (noteError) console.error(`  ⚠️ The notes were not taken away: ${noteError.message}`);
 const { error: billError } = await sb.from('owner_complimentary_bills').delete().like('bill_no', `${MARK}%`);
 if (billError) console.error(`  ⚠️ The owner bills were not taken away: ${billError.message}`);
+const { error: adjustmentError } = await sb.from('day_closing_adjustments').delete().like('note', `${MARK}%`);
+if (adjustmentError) console.error(`  ⚠️ The adjustments were not taken away: ${adjustmentError.message}`);
 await sb.from('day_closings').update({ actual_upi: actualUpiBefore }).eq('id', closing.id);
 
 const { data: leftNotes } = await sb.from('day_closing_notes').select('id').like('body', `${MARK}%`);
 const { data: leftBills } = await sb.from('owner_complimentary_bills').select('id').like('bill_no', `${MARK}%`);
-if ((leftNotes || []).length || (leftBills || []).length) {
-  console.error(`  ✗ the clean-up left ${(leftNotes || []).length} note(s) and ${(leftBills || []).length} bill(s) behind`);
+const { data: leftAdjustments } = await sb.from('day_closing_adjustments').select('id').like('note', `${MARK}%`);
+if ((leftNotes || []).length || (leftBills || []).length || (leftAdjustments || []).length) {
+  console.error(`  ✗ the clean-up left ${(leftNotes || []).length} note(s), ${(leftBills || []).length} bill(s) and ${(leftAdjustments || []).length} adjustment(s) behind`);
   process.exitCode = 1;
 } else {
   console.log('  ✓ the clean-up left nothing behind');

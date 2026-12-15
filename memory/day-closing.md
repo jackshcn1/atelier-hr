@@ -25,6 +25,38 @@ sections are `Success Orders`, `Cancelled Orders`, `Complimentary Orders`, `Sale
 `Online Orders`, `Order Payment Detail`, `Payment Information` and `Denomination`. The grand total is
 a **row of the payment table**, not one of the labelled figures.
 
+### The reading was checked against Petpooja's own words (15 December 2026)
+
+The owner's question: *"I just want you to be 100% sure you're reading the right figures for each of
+them so we're not accidentally flagging something that's not there."* It was checked three ways, and
+all three agree:
+
+- **Petpooja's own documentation** says the same thing the reader reads. *"Expected cash is the float
+  plus whatever the shift took in cash, and the counted line is what both billers agree is there"*;
+  *"Reconcile the cash… remove the opening float and any cash expenses paid out, and compare what is
+  left to the POS cash figure"*; *"Check card and UPI. Match the report's card and UPI totals to the
+  EDC batch and the UPI account"*. Their glossary names the figure the same way: *"Cash position |
+  Drawer expected versus counted, over or short"*.
+- **The chain is unbroken.** Each day's `Final Total` is the next day's `Previous day closing balance
+  in Drawer` — day 6 final 5,000 → day 5 opening 5,000 → 6,120 → 7,890 → 16,975 → 12,892 → 8,820. So
+  **`Actual Cash` is the cash counted at the end of the day**, not a running balance.
+- **The figures agree with each other.** `Expected Remaining Total = Cash Balance in Drawer + Total
+  Cash + Total Other Cash − Previous Day Advance Cash Amount`, on all six days. And the listing's
+  `Expected Cash` / `Actual Cash` / `Expected Card` / `Actual Card` matched the detail's
+  `Expected Remaining Total` / `Final Total` / `Final Card Total` exactly, on all six days.
+
+So: **`Expected Cash` is what the drawer should hold**, **`Actual Cash` is what was counted**,
+**`Expected Card` is the system's card total**, **`Actual Card` is the card total the employee typed**,
+and **the system's UPI is the detail's `Final Upi Total`** — the listing has no UPI column at all.
+
+### "Extra Cash" is counted too
+
+Petpooja's own denomination table carries a row called **"Extra Cash"** on some days — cash counted
+beyond the notes, with no denomination and no quantity of its own, just the amount (`["Extra Cash",
+"", "342"]`). **The reader used to drop that row**, because it skipped any row whose first cell was not
+a number — so the notes on 13 December 2026 were understated by ₹342. It is kept now, and the notes
+come to exactly what was counted on every day that has them (13 Dec: 3,050 + 9,500 + 342 = 12,892).
+
 ### The listing is paginated, and it does not matter
 
 Petpooja's list pages at a fixed size and says so in one line — *"Showing 1 to 6 of 6 records"*. **When
@@ -37,9 +69,11 @@ day at a time instead. The pull therefore never has to know how the pagination w
 A closed day never changes, so its detail is read once. A day whose UPI is still empty is a day whose
 detail was never read — so it is read again, which makes the pull self-healing after a failure.
 
-## The three tenders, and the gap
+## The three tenders, and the variance
 
-The gap is **expected minus counted**. A positive gap means the drawer was short.
+**The variance is counted minus expected, so a short is a negative number.** The owner asked for it
+this way on 15 December 2026: *"if it's a cash short (when actual cash is less than expected, show it
+with a negative)"*.
 
 | Tender | The system says | Counted | Where the counted figure comes from |
 | --- | --- | --- | --- |
@@ -48,8 +82,20 @@ The gap is **expected minus counted**. A positive gap means the drawer was short
 | UPI | `Final Upi Total` | **the owner's own figure** | nobody — only he knows it |
 
 **The actual UPI is the one figure the system cannot give.** It is entered on the day's own page
-(`/finance/day-closing/<date>/upi`) and the pull never touches it. Until it is in, the day's UPI gap is
-unknown and the day **waits** rather than showing a wrong number.
+(`/finance/day-closing/<date>/upi`) **and from the summary view itself** — the dash in the UPI
+variance column is a button. Until it is in, the day's UPI variance is unknown and the day **waits**
+rather than showing a wrong number. Once it is entered, **only an administrator may change it**.
+
+## The summary view
+
+The owner's shape (15 December 2026): *"the summary view looks like it's mainly focused on cash. All 3
+pay an equal role. Instead of showing only cash as a full break up, in the summary view, can we just
+show Date (with day eg. Mon/Sun), Opened time, Closed time, Cash variance, Card variance, UPI
+variance, Stands."*
+
+So the summary carries **the variance of each tender and nothing else** — the expected and the counted
+are on the day's own page. The UPI variance is a **dash until the actual UPI is entered**, and `₹0.00`
+once it is entered and the two agree.
 
 ## The owner complimentary bills
 
@@ -59,7 +105,11 @@ drawer never had it, so the day looks short by exactly that amount. The bills ar
 folder of its own, `Atelier - Owner complimentary bills`, named after the bill. The day's total is the
 sum of the bills dated on it.
 
-**The gross gap is never netted away silently.** The gross gap, the owner's line and the gap that is
+**The owner's bills explain a short, and only a short.** A bill given away pushes the cash towards a
+short; it can never explain a drawer that was over, so on a day the cash is over the owner's bills
+explain nothing.
+
+**The variance is never netted away silently.** The gross variance, what explains it and the variance
 left over are three separate numbers and all three are shown — because a day that looks tidy only
 because the money was quietly written off is not a tidy day, it is an unexplained one.
 
@@ -67,16 +117,34 @@ because the money was quietly written off is not a tidy day, it is an unexplaine
 
 The owner's rule: *"The day in Petpooja will close. For our app, let's also close, but keep them
 flagged — the ones that still require notes or reasons."* So a day is closed the moment Petpooja
-closes it, and it stays **flagged** while a gap nobody has accounted for is left on it.
+closes it, and it stays **flagged** while a variance nobody has accounted for is left on it.
 
-A day stands in three ways:
+A day stands in four ways:
 
-- **flagged** — a gap is left over that nobody has said why
+- **flagged** — a variance is left over that nobody has said why
 - **waiting** — a figure is still to come (the actual UPI)
-- **closed** — everything is in and every gap is accounted for
+- **closed** — everything is in and every variance is accounted for
+- **admin verified** — a super administrator has looked at it and lifted the flag
+
+**The flag can be lifted.** *"give the super admin the option to lift the flag. We can mark that status
+as Admin verified."* **It changes no number** — the gross variance, what explains it and what is left
+over are all still there, because a day that is verified and still says the drawer is short is a day
+somebody should be able to read the reason for. The mark is four columns on the closing
+(`verified_at`, `verified_by`, `verified_by_name`, `verified_note`) and it can be taken away again.
+
+**A variance can be reduced by hand.** *"if an employee provides a good reason (a bill entered in
+error or something) and I want to manually adjust so the variance can be reduced since it's a
+reasonable reason, give me, as an admin, option to manually adjust each variance. But also add a save
+button to ensure something is not corrected accidentally."* So the administrator's own figure is a row
+on the day — **one row per closing and tender** (`day_closing_adjustments`), with the reason kept
+beside it — and **nothing is written until the page's Save button is pressed**. An empty figure takes
+the adjustment away again.
+
+**An explanation reduces the variance; it never turns it round.** A day short by ₹770 with ₹500
+explained is still short by ₹270 — it does not become a day that was over by ₹270.
 
 The thread on a day is `day_closing_notes`, and it has two kinds: a **note** (what somebody saw) and a
-**correction** (how much of the gap it accounts for, and for which tender — `cash`, `card` or `upi`).
+**correction** (how much of the variance it accounts for, and for which tender — `cash`, `card` or `upi`).
 A correction that moves a number must say which number, so the database refuses one without a tender
 and an amount.
 
@@ -104,14 +172,20 @@ purchases, and the sync route refuses one beside any report that is not a purcha
 - `view_day_closing` / `record_day_closing` — the days, and the power to write on them.
   `record_day_closing` **carries** `view_day_closing`, so somebody given the power can read the day.
 - `view_owner_complimentary` / `manage_owner_complimentary` — the owner's own bills and their copies.
+- `verify_day_closing` — **an administrator's power, and a super administrator's alone** to use:
+  lifting the flag says the day has been looked at and accepted.
+- `adjust_day_closing` — **an administrator's power**: reducing a variance by hand, and changing the
+  actual UPI once it has been written down.
 
-Both are in the finance manager's preset. The billers are given `record_day_closing` by the owner, a
-tick at a time, from the access matrix — the default is off, because writing on a day is not a thing
-to hand out by accident.
+The two new powers are in the access matrix as administrator powers, and **the books are locked down
+as well as the routes**: a signed-in employee may write on a closed day in one place only, the actual
+UPI (`grant update (actual_upi)`), and the adjustments table refuses every write but an
+administrator's. The billers are given `record_day_closing` by the owner, a tick at a time, from the
+access matrix — the default is off, because writing on a day is not a thing to hand out by accident.
 
 ## What is on the books
 
-Six closings, read on 15 December 2026: 9 and 11–14 December 2026. The cash gaps were ₹0, ₹6,005,
+Six closings, read on 15 December 2026: 9 and 11–14 December 2026. The cash was short by ₹0, ₹6,005,
 ₹4,382, ₹100, ₹11,291 and ₹770. The card matched on every one of them — **the card never varies, and
 the cash is the tender that does.**
 

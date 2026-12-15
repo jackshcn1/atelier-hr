@@ -19,6 +19,7 @@ export default function DayClosingUpiPage({ params }) {
   const date = params?.date;
 
   const [closing, setClosing] = useState(null);
+  const [powers, setPowers] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -34,6 +35,7 @@ export default function DayClosingUpiPage({ params }) {
         if (!res.ok || body.success === false) throw new Error(body.error || 'This day could not be read.');
         const first = (body.data || [])[0] || null;
         setClosing(first);
+        setPowers(body.powers || {});
         setActual(first?.actual_upi === null || first?.actual_upi === undefined ? '' : String(first.actual_upi));
       } catch (err) {
         setError(err.message);
@@ -122,6 +124,10 @@ export default function DayClosingUpiPage({ params }) {
                   <p className="text-xs text-ink-soft mt-1.5">
                     Leave it empty if the figure is not known yet — the day then waits rather than
                     showing a wrong number.
+                  </p>
+                  <p className="text-xs text-ink-soft mt-1.5">
+                    <strong>Once a figure is written down, only an administrator can change it.</strong>{' '}
+                    The first one is yours to write; the second one is the books&apos; own.
                   </p>
                 </div>
 
