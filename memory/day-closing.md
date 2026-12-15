@@ -148,20 +148,43 @@ The thread on a day is `day_closing_notes`, and it has two kinds: a **note** (wh
 A correction that moves a number must say which number, so the database refuses one without a tender
 and an amount.
 
-## Two closings can fall on the same date
+## The day a closing belongs to is the trading day
 
-The outlet was closing twice a day for a few days while the habit was being learned — there are **two
-closings dated 11 December 2026**, and one of them ends at **00:30**, which is a day that ended on the
-11th to the outlet and on the 10th in Greenwich. So:
+**The trading day runs to four in the morning.** The till is closed somewhere between ten at night and two
+in the morning — the owner's words — so **a close that lands after midnight is still the previous day's
+trading**, and the row carries that date.
 
-- the closing is keyed by **Petpooja's own number for the day**, not by the date
-- the date is read off Petpooja's wall clock as it is written — **the outlet's own date**, IST
-- the instant is converted: 22:58 in the outlet is 17:28 UTC
+He asked the question on 15 December 2026: *"an outlet is closed anytime between 10pm and 2am depending on
+how late the operations for the day go. But the issue is if a day end is completed post 12am, it will
+show up as day end on the next day."*
+
+**The bills settle it.** The closing that ended at 00:30 on 11 December 2026 covers bills 27039–27136 —
+**all ninety-eight of them are dated the 10th**. The closing that ended at 23:06 that same evening covers
+a hundred and fourteen bills, **all dated the 11th**. The same holds for every other night: all the bills
+inside a closing carry that closing's trading day.
+
+So before the rule, the trading of the 10th was filed under the 11th, and **two rows carried the same
+date** — the two closings of the 10th and the 11th both showed as the 11th. It also meant the **owner's
+own complimentary bills, which are dated by the bill, could not come off the cash of the closing that
+covered them.** The rule is `tradingDayFor()` in `lib/dayClosing.js`, with the cut-off as
+`TRADING_DAY_CUTOFF_HOUR`.
+
+The six days now read **9, 10, 11, 12, 13 and 14 December 2026** — one closing per night, each date
+matching the bills it covers and the sales of that day in the sales module.
+
+## Two closings can still fall on the same date
+
+The outlet was closing twice a day for a few days while the habit was being learned, so **more than one
+closing can fall on a date** — and the closing is keyed by **Petpooja's own number for the day**, not by
+the date. The date is read off Petpooja's wall clock as it is written — **the outlet's own date**, IST —
+and the instant is converted: 22:58 in the outlet is 17:28 UTC.
 
 ## Where the rules live
 
 `lib/dayClosing.js` — the reader, the arithmetic and the flag, away from the pages and the routes, so
-that the page, the route and the checks cannot disagree about what a day is saying.
+that the page, the route and the checks cannot disagree about what a day is saying. **The trading-day
+rule is in there too** — `tradingDayFor()`, with the cut-off as `TRADING_DAY_CUTOFF_HOUR` — so the
+label on a day cannot differ between the page, the route and the pull.
 
 `lib/dayClosingRefresh.js` — the "Read Petpooja now" button: the same request the nightly makes, for
 group 15 and nothing else, with `finance=1` and **no** `refresh=` (a refresh names a window of

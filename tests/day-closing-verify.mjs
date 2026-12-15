@@ -77,6 +77,8 @@ const {
   round2,
   shiftDay,
   stillToExplain,
+  TRADING_DAY_CUTOFF_HOUR,
+  tradingDayFor,
 } = await import('../lib/dayClosing.js');
 const { dayClosingRefreshLines, dayClosingRefreshUrl } = await import('../lib/dayClosingRefresh.js');
 const { createClient } = await import('@supabase/supabase-js');
@@ -217,10 +219,25 @@ await check('the listing is read, column by column', () => {
   assert.equal(row.invoiceRange, '27497 - 27604');
 });
 
-await check('a day that ends after midnight is the day it ended on', () => {
+await check('the outlet’s own date is read as it is written', () => {
   assert.equal(parsePetpoojaDate('11 Dec 2026 00:30:15'), '2026-12-11');
   assert.equal(parsePetpoojaDate('9 Dec 2026 23:42:10'), '2026-12-09');
   assert.equal(parsePetpoojaDate('13 Dec 2026 22:58:01'), '2026-12-13');
+});
+
+await check('a close after midnight is still the previous day’s trading', () => {
+  // **The trading day runs to four in the morning.** The till is closed
+  // between ten at night and two in the morning, so a night that ends after
+  // midnight belongs to the day before — and the bills in it are dated the
+  // day before.
+  assert.equal(tradingDayFor('11 Dec 2026 00:30:15'), '2026-12-10');
+  assert.equal(tradingDayFor('11 Dec 2026 03:59:00'), '2026-12-10');
+  assert.equal(tradingDayFor('11 Dec 2026 04:00:00'), '2026-12-11');
+  // A close in the evening is its own day.
+  assert.equal(tradingDayFor('11 Dec 2026 23:06:45'), '2026-12-11');
+  assert.equal(tradingDayFor('9 Dec 2026 23:42:10'), '2026-12-09');
+  // The first of the month rolls back into the month before.
+  assert.equal(tradingDayFor('1 Jan 2027 00:30:00'), '2026-12-31');
 });
 
 await check('the instant is the outlet’s own time, not Greenwich’s', () => {
@@ -288,6 +305,17 @@ await check('a closing is built from the listing and the day’s detail', () => 
   assert.equal(closing.card_sales, 13525);
   assert.equal(closing.online_sales, 7693);
   assert.equal(closing.denominations.length, 3);
+});
+
+await check('a closing is filed under its trading day, not the day the clock said', () => {
+  // The same row, with the close at half past midnight instead.
+  const night = LISTING_ROW.replace('14 Dec 2026 23:38:42', '11 Dec 2026 00:30:15');
+  const listing = parseDayEndListing(`<table><tbody>${night}</tbody></table>`)[0];
+  const closing = closingFromListing(listing);
+  assert.equal(closing.closing_date, '2026-12-10');
+  // **The cut-off is past the latest the outlet closes** — the owner puts it
+  // at two in the morning.
+  assert.ok(TRADING_DAY_CUTOFF_HOUR > 2, 'the cut-off must be past the latest a night can end');
 });
 
 await check('the variance is what was counted less what the system expected', () => {
@@ -519,16 +547,54 @@ const json = async (res) => ({ status: res.status, body: await res.json() });
 // its clean-up can pick its own rows up again.
 const MARK = 'Verify day closing';
 
-const { data: closings } = await sb
+/**
+ * The day this run checks against — **a day of its own.**
+ *
+ * **The suite must never touch the owner's own figures.** The owner writes the
+ * actual UPI himself, and the rule being checked is that *only an
+ * administrator may change it*. A suite that borrowed the newest day in the
+ * books and wrote over its UPI would be fighting the very rule it is checking
+ * — the owner's own number came back 403, exactly as it should — and it would
+ * put that number at risk if the run were killed halfway through.
+ *
+ * So the suite writes a day of its own: **a short one** (the drawer came up
+ * ₹770 light), with the UPI still empty, and takes it away again at the end.
+ */
+const FIXTURE_PETPOOJA_ID = 'verify-day-closing-fixture';
+const FIXTURE_DATE = '2020-01-01';
+
+// A run that was killed before its clean-up leaves its day behind — so it is
+// taken away first, and the day's own notes and adjustments go with it.
+await sb.from('day_closings').delete().eq('petpooja_id', FIXTURE_PETPOOJA_ID);
+
+const { data: fixtureRows, error: fixtureError } = await sb
   .from('day_closings')
-  .select('id, closing_date, actual_upi, expected_cash, actual_cash')
-  .order('closing_date', { ascending: false })
-  .limit(1);
-const closing = closings?.[0];
-if (!closing) {
-  console.error('There is no closed day in the books to check against.');
+  .insert({
+    petpooja_id: FIXTURE_PETPOOJA_ID,
+    closing_date: FIXTURE_DATE,
+    day_start_at: '2020-01-01T14:00:00.000Z',
+    day_end_at: '2020-01-01T18:00:00.000Z',
+    opened_by: 'biller (biller)',
+    closed_by: 'biller (biller)',
+    opening_cash: 5000,
+    expected_cash: 9590,
+    actual_cash: 8820,
+    expected_card: 13525,
+    actual_card: 13525,
+    system_upi: 21459,
+    cash_sales: 4590,
+    card_sales: 13525,
+    online_sales: 7693,
+    grand_total: 62063,
+    invoice_range: '27497 - 27604',
+  })
+  .select()
+  .single();
+if (fixtureError) {
+  console.error(`The day's own row could not be written: ${fixtureError.message}`);
   process.exit(2);
 }
+const closing = fixtureRows;
 
 /** What the actual UPI was before this run touched it — put back at the end. */
 const actualUpiBefore = closing.actual_upi;
@@ -889,22 +955,25 @@ await check('somebody who is not signed in is refused', async () => {
 // ── The clean-up ───────────────────────────────────────────────────────────
 //
 // **Every row this run wrote carries the mark**, so the clean-up can find
-// them all — including a run that was killed before it got here. And the
-// actual UPI is put back, because it is the owner's own figure and not the
-// suite's to change.
+// them all — including a run that was killed before it got here. **The day
+// the suite wrote is taken away with them** — the notes and the adjustments
+// go with it — and the owner's own days are never touched, so the actual UPI
+// the owner wrote is still exactly as he wrote it.
 const { error: noteError } = await sb.from('day_closing_notes').delete().like('body', `${MARK}%`);
 if (noteError) console.error(`  ⚠️ The notes were not taken away: ${noteError.message}`);
 const { error: billError } = await sb.from('owner_complimentary_bills').delete().like('bill_no', `${MARK}%`);
 if (billError) console.error(`  ⚠️ The owner bills were not taken away: ${billError.message}`);
 const { error: adjustmentError } = await sb.from('day_closing_adjustments').delete().like('note', `${MARK}%`);
 if (adjustmentError) console.error(`  ⚠️ The adjustments were not taken away: ${adjustmentError.message}`);
-await sb.from('day_closings').update({ actual_upi: actualUpiBefore }).eq('id', closing.id);
+const { error: fixtureDeleteError } = await sb.from('day_closings').delete().eq('petpooja_id', FIXTURE_PETPOOJA_ID);
+if (fixtureDeleteError) console.error(`  ⚠️ The day's own row was not taken away: ${fixtureDeleteError.message}`);
 
 const { data: leftNotes } = await sb.from('day_closing_notes').select('id').like('body', `${MARK}%`);
 const { data: leftBills } = await sb.from('owner_complimentary_bills').select('id').like('bill_no', `${MARK}%`);
 const { data: leftAdjustments } = await sb.from('day_closing_adjustments').select('id').like('note', `${MARK}%`);
-if ((leftNotes || []).length || (leftBills || []).length || (leftAdjustments || []).length) {
-  console.error(`  ✗ the clean-up left ${(leftNotes || []).length} note(s), ${(leftBills || []).length} bill(s) and ${(leftAdjustments || []).length} adjustment(s) behind`);
+const { data: leftDays } = await sb.from('day_closings').select('id').eq('petpooja_id', FIXTURE_PETPOOJA_ID);
+if ((leftNotes || []).length || (leftBills || []).length || (leftAdjustments || []).length || (leftDays || []).length) {
+  console.error(`  ✗ the clean-up left ${(leftNotes || []).length} note(s), ${(leftBills || []).length} bill(s), ${(leftAdjustments || []).length} adjustment(s) and ${(leftDays || []).length} day(s) behind`);
   process.exitCode = 1;
 } else {
   console.log('  ✓ the clean-up left nothing behind');
