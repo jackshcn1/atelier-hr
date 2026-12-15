@@ -40,6 +40,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `node scripts/verify-live.mjs --url https://atelier-hr-inky.vercel.app/operations` — the deployed site
   - `npm run test:live` — the same script, no arguments
   - Flags: `--url`, `--path`, `--email` (which account to sign in as; the default is the first super admin), `--expect` (repeatable), `--shot`, `--headed`, `--click` (repeatable — it reaches a button on the page, not only a menu in the navigation), `--viewport` (a shot of the screen rather than of the whole page — a page of bills is 38,000 pixels tall), `--scroll <px>` (how far down before the shot). Exit code 0 means the page loaded signed in and every `--expect` was found.
+- **A route called by hand needs the session cookie, not only the bearer token.** The gate in `middleware.js` builds a cookie-based Supabase client and asks `getUser()`, which never sees an `Authorization` header — so a request with the token alone is treated as signed out and is sent to `/login` (a POST comes back **405 with an empty body**, which reads like a missing method and is not one). Send **both**: the `Authorization` header *and* the `sb-<projectRef>-auth-token` cookie that `verify-live.mjs` builds. A machine-to-machine endpoint carries a shared secret instead, so the gate's matcher leaves it alone — and the anchor matters: `api/sync$` leaves `/api/sync` alone but **not** `/api/sync/day-closing`.
 
 ## High-Level Architecture
 
