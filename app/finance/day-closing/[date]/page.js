@@ -7,22 +7,23 @@
  *
  *   the three tenders   the cash, the card and the UPI — what the system
  *                       expected against what was counted
- *   the difference      expected minus counted, and what explains it
+ *   the variance        counted minus expected, and what explains it
  *   the owner&apos;s bills   the bills the owner gave away, which close under
- *                       Cash in Petpooja and so come off the cash difference
+ *                       Cash in Petpooja and so come off a cash **short**
  *   what was counted   the notes the cashier counted, note by note
  *   the thread         what the billers saw, and what each correction
  *                       accounts for
+ *   the administrator's hand   what an administrator reduced by hand, and
+ *                       why — and the mark that lifts the flag
  *
- * **The difference is never netted away silently.** The gross difference, the
- * owner&apos;s line and the difference that is left over are three separate
- * numbers, and all three are shown — because a day that looks tidy only
- * because the money was quietly written off is not a tidy day, it is an
- * unexplained one.
+ * **The variance is never netted away silently.** The gross variance, what
+ * explains it and the variance that is left over are three separate numbers,
+ * and all three are shown — because a day that looks tidy only because the
+ * money was quietly written off is not a tidy day, it is an unexplained one.
  */
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { closingDateLabel } from '../../../../lib/dayClosing.js';
+import { closingDateLabel, denominationTotal, signedRupees } from '../../../../lib/dayClosing.js';
 
 const rupees = (value) =>
   value === null || value === undefined
@@ -35,6 +36,7 @@ const STATUS_BAND = {
   flagged: 'border-warn text-warn',
   waiting: 'border-rule text-ink-soft',
   closed: 'border-accent text-accent',
+  verified: 'border-accent text-accent',
 };
 
 export default function DayClosingPage({ params }) {
@@ -85,6 +87,7 @@ export default function DayClosingPage({ params }) {
   }
 
   const closings = data?.data || [];
+  const powers = data?.powers || {};
 
   return (
     <main className="min-h-screen bg-page text-ink">
@@ -128,15 +131,99 @@ export default function DayClosingPage({ params }) {
             {notice && <p className="text-sm text-ink-soft mt-3">{notice}</p>}
           </div>
         ) : (
-          closings.map((closing) => <Closing key={closing.id} closing={closing} onRead={readPetpoojaNow} busy={busy} notice={notice} />)
+          closings.map((closing) => (
+            <Closing
+              key={closing.id}
+              closing={closing}
+              powers={powers}
+              onRead={readPetpoojaNow}
+              onChange={load}
+              busy={busy}
+              notice={notice}
+            />
+          ))
         )}
       </div>
     </main>
   );
 }
 
-function Closing({ closing, onRead, busy, notice }) {
+function Closing({ closing, powers, onRead, onChange, busy, notice }) {
   const { figures } = closing;
+
+  /**
+   * What the administrator has written down by hand.
+   *
+   * **Nothing is written until Save is pressed.** The owner's rule: *"But also
+   * add a save button to ensure something is not corrected accidentally."*
+   */
+  const [draft, setDraft] = useState(() => {
+    const start = { cash: { amount: '', note: '' }, card: { amount: '', note: '' }, upi: { amount: '', note: '' } };
+    for (const row of closing.adjustments || []) {
+      if (!(row.tender in start)) continue;
+      start[row.tender] = { amount: String(row.amount ?? ''), note: row.note || '' };
+    }
+    return start;
+  });
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [verifyNote, setVerifyNote] = useState(closing.verified_note || '');
+  const [verifying, setVerifying] = useState(false);
+
+  /** Save the administrator's own figures. */
+  async function saveAdjustments() {
+    setMessage('');
+    setSaving(true);
+    try {
+      const res = await fetch('/api/finance/day-closing/adjust', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          closing_id: closing.id,
+          adjustments: ['cash', 'card', 'upi'].map((tender) => ({
+            tender,
+            amount: draft[tender].amount.trim(),
+            note: draft[tender].note.trim(),
+          })),
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || body.success === false) {
+        setMessage(body.error || 'The adjustment could not be saved.');
+        return;
+      }
+      setMessage('Saved.');
+      onChange();
+    } catch (err) {
+      setMessage(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  /** Lift the flag, or put it back. */
+  async function markVerified(verified) {
+    setMessage('');
+    setVerifying(true);
+    try {
+      const res = await fetch('/api/finance/day-closing/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ closing_id: closing.id, verified, note: verifyNote.trim() }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || body.success === false) {
+        setMessage(body.error || 'The mark could not be saved.');
+        return;
+      }
+      setMessage(verified ? 'Marked as admin verified.' : 'The mark was taken away.');
+      onChange();
+    } catch (err) {
+      setMessage(err.message);
+    } finally {
+      setVerifying(false);
+    }
+  }
 
   return (
     <>
@@ -147,6 +234,13 @@ function Closing({ closing, onRead, busy, notice }) {
           {closing.day_end_at ? istMoment(closing.day_end_at) : '—'}
           {closing.invoice_range && closing.invoice_range !== '-' ? ` · bills ${closing.invoice_range}` : ''}
         </p>
+        {closing.verified_at && (
+          <p className="text-xs text-ink-muted mt-1">
+            Marked as admin verified by {closing.verified_by_name || 'an administrator'} on{' '}
+            {whenWritten(closing.verified_at)}
+            {closing.verified_note ? ` — ${closing.verified_note}` : ''}
+          </p>
+        )}
         <div className="flex flex-wrap gap-3 mt-4">
           <Link href={`/finance/day-closing/${closing.closing_date}/upi`} className="btn-primary text-sm px-4 py-2">
             Enter the actual UPI
@@ -164,12 +258,13 @@ function Closing({ closing, onRead, busy, notice }) {
         {notice && <p className="text-sm text-ink-soft mt-3">{notice}</p>}
       </div>
 
-      {/* The three tenders, and the difference in each. */}
+      {/* The three tenders, and the variance in each. */}
       <div className="panel bg-white border border-rule rounded-card shadow-sm overflow-hidden mb-8">
         <h2 className="text-lg font-medium text-ink p-6 pb-2">The three tenders</h2>
         <p className="text-xs text-ink-soft px-6 pb-4">
-          The system says what it took; the count says what was there. The difference is expected minus
-          counted — and what explains it is shown beside it, never folded into it.
+          The system says what it took; the count says what was there. The variance is counted minus
+          expected — <strong>so a negative figure is a short</strong> — and what explains it is shown
+          beside it, never folded into it.
         </p>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -178,7 +273,7 @@ function Closing({ closing, onRead, busy, notice }) {
                 <th className="table-cell text-left">Tender</th>
                 <th className="table-cell text-right">The system says</th>
                 <th className="table-cell text-right">Counted</th>
-                <th className="table-cell text-right">The difference</th>
+                <th className="table-cell text-right">The variance</th>
                 <th className="table-cell text-right">Explained by</th>
                 <th className="table-cell text-right">Left over</th>
               </tr>
@@ -186,18 +281,22 @@ function Closing({ closing, onRead, busy, notice }) {
             <tbody>
               {['cash', 'card', 'upi'].map((tender) => {
                 const t = figures[tender];
-                const over = t.unexplained !== null && Math.abs(t.unexplained) >= 1;
+                const over = t.remaining !== null && Math.abs(t.remaining) >= 1;
                 // **A figure that is not known is a dash, not a zero.** The UPI
-                // has no difference until the actual UPI is in.
-                const known = t.gap !== null;
+                // has no variance until the actual UPI is in.
+                const known = t.variance !== null;
                 return (
                   <tr key={tender} className="border-t border-rule-soft">
                     <td className="table-cell font-medium">{TENDER_LABEL[tender]}</td>
                     <td className="table-cell text-right">{rupees(t.expected)}</td>
                     <td className="table-cell text-right">{rupees(t.actual)}</td>
-                    <td className="table-cell text-right">{rupees(t.gap)}</td>
+                    <td className={`table-cell text-right tabular-nums ${t.variance < 0 ? 'text-warn font-medium' : ''}`}>
+                      {signedRupees(t.variance)}
+                    </td>
                     <td className="table-cell text-right">{known ? rupees(t.explained) : '—'}</td>
-                    <td className={`table-cell text-right ${over ? 'text-warn font-medium' : ''}`}>{rupees(t.unexplained)}</td>
+                    <td className={`table-cell text-right tabular-nums ${over ? 'text-warn font-medium' : ''}`}>
+                      {signedRupees(t.remaining)}
+                    </td>
                   </tr>
                 );
               })}
@@ -217,9 +316,9 @@ function Closing({ closing, onRead, busy, notice }) {
             label={`Less the owner's own bills (${figures.ownerComplimentary.count} on this day)`}
             value={figures.ownerComplimentary.total ? `− ${rupees(figures.ownerComplimentary.total)}` : rupees(0)}
           />
-          <Line label="So the drawer should have held" value={rupees(Number(closing.expected_cash || 0) - figures.ownerComplimentary.total)} strong />
+          <Line label="So the drawer should have held" value={rupees(drawerExpected(closing, figures))} strong />
           <Line label="What was counted" value={rupees(closing.actual_cash)} />
-          <Line label="The difference left over" value={rupees(figures.cash.unexplained)} strong />
+          <Line label="The variance left over" value={signedRupees(figures.cash.remaining)} strong />
         </dl>
 
         {closing.ownerBills?.length > 0 && (
@@ -250,6 +349,103 @@ function Closing({ closing, onRead, busy, notice }) {
         )}
       </div>
 
+      {/* The administrator's own hand. */}
+      {(powers.adjust || powers.verify) && (
+        <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 lg:p-8 mb-8">
+          <h2 className="text-lg font-medium text-ink mb-2">For an administrator</h2>
+          <p className="text-xs text-ink-soft mb-5">
+            Reduce a variance by hand when somebody has given a good reason — a bill entered in error, or
+            something like that. <strong>Nothing is saved until you press Save</strong>, so a stray
+            keystroke changes nothing.
+          </p>
+
+          {powers.adjust && (
+            <div className="space-y-4">
+              {['cash', 'card', 'upi'].map((tender) => (
+                <div key={tender} className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                  <div>
+                    <span className="field-label">{TENDER_LABEL[tender]}</span>
+                    <p className="text-xs text-ink-muted">
+                      Variance {signedRupees(figures[tender].variance)} · left over {signedRupees(figures[tender].remaining)}
+                    </p>
+                  </div>
+                  <label className="block">
+                    <span className="field-label">Reduce by (₹)</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={draft[tender].amount}
+                      onChange={e => setDraft(d => ({ ...d, [tender]: { ...d[tender], amount: e.target.value } }))}
+                      placeholder="0.00"
+                      className="field text-sm w-full"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="field-label">The reason</span>
+                    <input
+                      type="text"
+                      value={draft[tender].note}
+                      onChange={e => setDraft(d => ({ ...d, [tender]: { ...d[tender], note: e.target.value } }))}
+                      placeholder="Why this is right"
+                      className="field text-sm w-full"
+                    />
+                  </label>
+                </div>
+              ))}
+
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={saveAdjustments}
+                  disabled={saving}
+                  className="btn-primary text-sm px-5 py-2.5 disabled:opacity-50"
+                >
+                  {saving ? 'Saving…' : 'Save'}
+                </button>
+                <p className="text-xs text-ink-muted">An empty figure takes the adjustment away again.</p>
+              </div>
+            </div>
+          )}
+
+          {powers.verify && (
+            <div className="border-t border-rule-soft mt-6 pt-5">
+              <h3 className="text-sm font-medium text-ink mb-2">Lift the flag</h3>
+              <p className="text-xs text-ink-soft mb-3">
+                <strong>A super administrator may mark a day as admin verified</strong> — it says the day
+                has been looked at and accepted. The figures are not changed by it.
+              </p>
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="block flex-1 min-w-[16rem]">
+                  <span className="field-label">Why (optional)</span>
+                  <input
+                    type="text"
+                    value={verifyNote}
+                    onChange={e => setVerifyNote(e.target.value)}
+                    placeholder="What was checked"
+                    className="field text-sm w-full"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => markVerified(!closing.verified_at)}
+                  disabled={verifying}
+                  className={closing.verified_at ? 'btn-secondary text-sm px-5 py-2.5' : 'btn-primary text-sm px-5 py-2.5'}
+                >
+                  {verifying
+                    ? 'Saving…'
+                    : closing.verified_at
+                      ? 'Take the mark away'
+                      : 'Mark as admin verified'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {message && <p className="text-sm text-ink-soft mt-4">{message}</p>}
+        </div>
+      )}
+
       {/* What was counted. */}
       {closing.denominations?.length > 0 && (
         <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 lg:p-8 mb-8">
@@ -258,10 +454,13 @@ function Closing({ closing, onRead, busy, notice }) {
             The notes the cashier counted at the end of the day, as Petpooja recorded them.
           </p>
           <p className="text-sm">
-            {closing.denominations.map((d) => `${d.note} × ${d.qty}`).join(' · ')}
+            {closing.denominations.map((d) => (d.extra ? 'Extra cash' : `${d.note} × ${d.qty}`)).join(' · ')}
           </p>
           <p className="text-sm text-ink-muted mt-2">
-            {rupees(closing.denominations.reduce((sum, d) => sum + (Number(d.total) || 0), 0))} in the notes.
+            {rupees(denominationTotal(closing.denominations))} in the notes.
+            {denominationTotal(closing.denominations) === Number(closing.actual_cash || 0)
+              ? ' That is what was counted.'
+              : ` The drawer was counted at ${rupees(closing.actual_cash)}.`}
           </p>
         </div>
       )}
@@ -270,13 +469,13 @@ function Closing({ closing, onRead, busy, notice }) {
       <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 lg:p-8">
         <h2 className="text-lg font-medium text-ink mb-2">The notes</h2>
         <p className="text-xs text-ink-soft mb-4">
-          What the billers saw. A correction says how much of the difference it accounts for, and for
+          What the billers saw. A correction says how much of the variance it accounts for, and for
           which tender.
         </p>
 
         {closing.notes?.length === 0 ? (
           <p className="text-sm text-ink-soft">
-            Nothing has been written down about this day. A difference stays flagged until somebody
+            Nothing has been written down about this day. A variance stays flagged until somebody
             says why.
           </p>
         ) : (
@@ -310,6 +509,21 @@ function Line({ label, value, strong }) {
       <dd className={strong ? 'text-ink font-medium tabular-nums' : 'text-ink-soft tabular-nums'}>{value}</dd>
     </div>
   );
+}
+
+/**
+ * What the drawer should have held, once the owner's own bills come off it.
+ *
+ * **The owner's bills come off a short only** — a bill given away closes
+ * under Cash, so it explains a drawer that came up short, never one that was
+ * over.
+ */
+function drawerExpected(closing, figures) {
+  const expected = Number(closing.expected_cash || 0);
+  const owner = figures?.ownerComplimentary?.total || 0;
+  const variance = figures?.cash?.variance;
+  const short = variance !== null && variance !== undefined && variance < 0;
+  return expected - (short ? owner : 0);
 }
 
 /** A moment in the outlet's own time. */

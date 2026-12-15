@@ -8,15 +8,17 @@
  *
  * **What the route reads**
  *
- *   the closings   one row per closed day, with the cash and the card the
- *                  system expected against what was counted
- *   the notes      the thread on each day — what a biller saw, and what each
- *                  correction accounts for
- *   the register   the owner's complimentary bills for the day, whose total
- *                  comes off the cash gap
+ *   the closings     one row per closed day, with the cash and the card the
+ *                    system expected against what was counted
+ *   the notes        the thread on each day — what a biller saw, and what each
+ *                    correction accounts for
+ *   the register     the owner's complimentary bills for the day, whose total
+ *                    comes off a cash **short**
+ *   the adjustments  what an administrator wrote down by hand to reduce a
+ *                    variance, and why
  *
- * The three are read together because the gap is only knowable with all
- * three: the gross gap, what the owner's bills explain, and what is left over.
+ * The four are read together because the variance is only knowable with all
+ * four: the gross variance, what explains it, and what is left over.
  *
  * **Two ways in**
  *
@@ -24,11 +26,18 @@
  *   POST  the owner's actual UPI for a day — the one figure the system
  *         cannot know
  *
+ * **The actual UPI may be entered once, and changed by an administrator
+ * after that.** The owner's rule: *"Offer the option to enter UPI from the
+ * summary view itself… Once entered, only give admin the right to edit or
+ * change."* The first figure is the person's own to write; the second one is
+ * the books' own, and only an administrator may put it right.
+ *
  * The rules are in `lib/dayClosing.js`, so the page, this route and the
  * checks cannot disagree about what a day is saying.
  */
 import { requirePermission } from '../../../../lib/access.js';
 import { getSupabase } from '../../../../lib/supabaseServer.js';
+import { can, canAdminOnly, isSuperAdmin } from '../../../../lib/permissions.js';
 import {
   closingFigures,
   closingStatusLine,
@@ -104,27 +113,52 @@ async function readComplimentary(supabase, dates) {
 }
 
 /**
+ * What an administrator wrote down by hand, for a set of closings.
+ *
+ * @param {object} supabase
+ * @param {Array<string>} ids
+ * @returns {Promise<object>} the adjustments, keyed by closing id
+ */
+async function readAdjustments(supabase, ids) {
+  if (!ids.length) return {};
+  const { data, error } = await supabase
+    .from('day_closing_adjustments')
+    .select('*')
+    .in('closing_id', ids);
+  if (error) throw error;
+  const byClosing = {};
+  for (const row of data || []) {
+    (byClosing[row.closing_id] = byClosing[row.closing_id] || []).push(row);
+  }
+  return byClosing;
+}
+
+/**
  * A closing, with everything the pages need to say about it.
  *
  * @param {object} closing
  * @param {object} figures
  * @param {Array<object>} notes
  * @param {Array<object>} bills the owner's complimentary bills for the day
+ * @param {Array<object>} adjustments what an administrator wrote by hand
+ * @param {boolean} canEditUpi may this person change the actual UPI
  * @returns {object}
  */
-function withFigures(closing, figures, notes, bills) {
+function withFigures(closing, figures, notes, bills, adjustments, canEditUpi) {
   return {
     ...closing,
     figures,
     notes: notes || [],
     ownerBills: bills || [],
+    adjustments: adjustments || [],
+    canEditUpi: Boolean(canEditUpi),
     status: figures.status,
     statusLine: closingStatusLine(closing, figures),
   };
 }
 
 export async function GET(request) {
-  const { denied } = await requirePermission(request, 'view_day_closing');
+  const { profile, denied } = await requirePermission(request, 'view_day_closing');
   if (denied) return denied;
 
   try {
@@ -141,22 +175,36 @@ export async function GET(request) {
 
     const all = await readClosings(supabase, filters);
     const dates = [...new Set(all.map((row) => row.closing_date))];
-    const [notesByClosing, billsByDate] = await Promise.all([
-      readNotes(supabase, all.map((row) => row.id)),
+    const ids = all.map((row) => row.id);
+    const [notesByClosing, billsByDate, adjustmentsByClosing] = await Promise.all([
+      readNotes(supabase, ids),
       readComplimentary(supabase, dates),
+      readAdjustments(supabase, ids),
     ]);
 
-    const rows = all.map((row) =>
-      withFigures(
+    // **What this person may do with a day.** The pages ask once and draw the
+    // controls they are allowed to draw.
+    const mayRecord = can(profile, 'record_day_closing');
+    const mayAdjust = canAdminOnly(profile, 'adjust_day_closing');
+    const mayVerify = isSuperAdmin(profile);
+
+    const rows = all.map((row) => {
+      // **The actual UPI may be entered once; after that only an
+      // administrator may change it.**
+      const upiIsThere = row.actual_upi !== null && row.actual_upi !== undefined;
+      return withFigures(
         row,
         closingFigures(row, {
           notes: notesByClosing[row.id] || [],
           complimentary: billsByDate[row.closing_date] || [],
+          adjustments: adjustmentsByClosing[row.id] || [],
         }),
         notesByClosing[row.id] || [],
         billsByDate[row.closing_date] || [],
-      ),
-    );
+        adjustmentsByClosing[row.id] || [],
+        upiIsThere ? mayAdjust : mayRecord,
+      );
+    });
 
     // **One page of days at a time**, with the whole set counted beside it —
     // so the page can say how many there are and what is on the next page.
@@ -171,6 +219,7 @@ export async function GET(request) {
       size,
       pages: Math.max(1, Math.ceil(rows.length / size)),
       statuses: DAY_CLOSING_STATUS,
+      powers: { record: mayRecord, adjust: mayAdjust, verify: mayVerify },
     });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 500 });
@@ -178,7 +227,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { denied } = await requirePermission(request, 'record_day_closing');
+  const { profile, denied } = await requirePermission(request, 'record_day_closing');
   if (denied) return denied;
 
   try {
@@ -188,9 +237,11 @@ export async function POST(request) {
       return Response.json({ success: false, error: 'Which day is this for?' }, { status: 400 });
     }
 
-    // **The actual UPI is the owner's own figure.** It is what came in by UPI
-    // on the day, and no system knows it — so it is written here and nowhere
-    // else. The pull from Petpooja never touches it.
+    const supabase = getSupabase();
+
+    // **The figure is the owner's own.** It is what came in by UPI on the day,
+    // and no system knows it — so it is written here and nowhere else. The
+    // pull from Petpooja never touches it.
     const raw = body.actual_upi;
     let actualUpi = null;
     if (raw !== null && raw !== undefined && String(raw).trim() !== '') {
@@ -201,7 +252,26 @@ export async function POST(request) {
       actualUpi = Math.round(value * 100) / 100;
     }
 
-    const supabase = getSupabase();
+    // **Once it is in, only an administrator may change it.** The owner's
+    // rule: *"Once entered, only give admin the right to edit or change."*
+    const { data: closing, error: readError } = await supabase
+      .from('day_closings')
+      .select('id, actual_upi')
+      .eq('id', closingId)
+      .maybeSingle();
+    if (readError) throw readError;
+    if (!closing) {
+      return Response.json({ success: false, error: 'That day is not in the books.' }, { status: 404 });
+    }
+
+    const alreadyThere = closing.actual_upi !== null && closing.actual_upi !== undefined;
+    if (alreadyThere && !canAdminOnly(profile, 'adjust_day_closing')) {
+      return Response.json(
+        { success: false, error: 'The actual UPI is already written down. Only an administrator can change it.' },
+        { status: 403 },
+      );
+    }
+
     const { data, error } = await supabase
       .from('day_closings')
       .update({ actual_upi: actualUpi, updated_at: new Date().toISOString() })

@@ -29,7 +29,7 @@
  */
 
 import { requirePermission } from '../../../../../lib/access.js';
-import { isAdmin } from '../../../../../lib/sessionUser.js';
+import { isAdmin } from '../../../../../lib/permissions.js';
 import { restoreEngineSettings, snapshotEngineSettings } from '../../../../../lib/syncEngineSettings.js';
 import {
   dayClosingRefreshLines,
