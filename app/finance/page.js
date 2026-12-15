@@ -46,6 +46,12 @@ export default function FinanceOverviewPage() {
       description: 'View consolidated profit and loss statements, margins, and financial health.',
       href: '/finance/pnl',
     },
+    {
+      title: 'Day Closing',
+      subtitle: 'The Daily Close',
+      description: 'Each day the outlet closed in Petpooja: the cash, card and UPI against what was counted, and what is still unexplained.',
+      href: '/finance/day-closing',
+    },
   ];
 
   return (

@@ -362,10 +362,14 @@ export default function Navbar() {
           { href: '/finance/vendors', label: 'Suppliers', perm: 'view_suppliers' },
           { href: '/finance/cashflow', label: 'Cashflow', perm: 'view_cashflow' },
           { href: '/finance/pnl', label: 'P&L Statement', perm: 'view_pnl' },
+          { href: '/finance/day-closing', label: 'Day Closing', perm: 'view_day_closing' },
         ] },
       ],
       employee: [
-        { label: 'Finance', links: [{ href: '/finance', label: 'Overview', perm: 'view_finance' }] },
+        { label: 'Finance', links: [
+          { href: '/finance', label: 'Overview', perm: 'view_finance' },
+          { href: '/finance/day-closing', label: 'Day Closing', perm: 'view_day_closing' },
+        ] },
       ]
     },
     customers: {

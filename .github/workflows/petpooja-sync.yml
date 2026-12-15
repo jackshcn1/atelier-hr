@@ -31,7 +31,7 @@ on:
         description: 'Optional Pay Period End Date (YYYY-MM-DD)'
         required: false
       group:
-        description: 'Run only one report group (1-14). Leave empty for the finance groups.'
+        description: 'Run only one report group (1-15). Leave empty for the finance groups.'
         required: false
       variable_pay:
         description: 'Write the variable-pay metrics as well (they are paused by default)'
@@ -84,6 +84,12 @@ jobs:
           #  10 = Purchase returns  (debit notes)
           #  11 = Customer orders (the last 90 days)
           #  12 = Customer reviews (Zomato and Swiggy)
+          #  15 = Day End Summary  (the day's closing)
+          #
+          # Group 15 is **the closing of the business day** — what the outlet
+          # closed in Petpooja, and the cash, card and UPI against what was
+          # counted. It is pulled every night, because the day is closed every
+          # night.
           #
           # Group 13 is the Customer section's older history — the 285 days
           # before the last 90. It does not change with the day, so it is
@@ -107,11 +113,11 @@ jobs:
           if [ -n "$ONLY_GROUP" ]; then
             SYNC_GROUPS="$ONLY_GROUP"
           elif [ "$VARIABLE_PAY" = "true" ]; then
-            SYNC_GROUPS="1 2 3 4 5 6 7 8 9 10 11 12"
+            SYNC_GROUPS="1 2 3 4 5 6 7 8 9 10 11 12 15"
           elif [ "$(date -u +%w)" = "0" ]; then
-            SYNC_GROUPS="5 6 9 10 11 12 13 14"
+            SYNC_GROUPS="5 6 9 10 11 12 13 14 15"
           else
-            SYNC_GROUPS="5 6 9 10 11 12"
+            SYNC_GROUPS="5 6 9 10 11 12 15"
           fi
 
           # `finance=1` tells the server this is a finance run: it pulls the

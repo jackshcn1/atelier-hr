@@ -38,6 +38,15 @@ import {
   ratingsWindowFor,
 } from '../lib/customerSync.js';
 import { RUN_TMP_DIR as BROWSER_TMP_DIR } from '../lib/browserTempDir.js';
+import {
+  closingFromListing,
+  closingFromPetpooja,
+  dayEndRecordsShown,
+  parseDayEndDetail,
+  parseDayEndListing,
+  petpoojaDayText,
+  shiftDay,
+} from '../lib/dayClosing.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -83,6 +92,11 @@ function loadLocalConfig() {
 // past that ceiling — the run came back with HTTP 504 for the groups that were
 // too big. One report per group keeps every request well inside the limit and
 // costs only one extra login.
+// The Day End Summary — the closing the outlet makes in Petpooja.
+const DAY_END_LISTING_URL = 'https://billing.petpooja.com/orders/dayendsummary/';
+const DAY_END_DETAIL_URL = 'https://billing.petpooja.com/orders/day_end_summary_detail';
+const PETPOOJA_RESTAURANT_ID = '428501';
+
 export const REPORT_GROUPS = {
   1: ['captain'],
   2: ['pax'],
@@ -117,6 +131,8 @@ export const REPORT_GROUPS = {
   12: ['customer_ratings'],
   13: ['customer_orders_history'],
   14: ['customer_ratings_history'],
+  // The Day End Summary — Petpooja's own closing of the business day.
+  15: ['day_end'],
 };
 
 // The login gets one time budget for every attempt it makes. A serverless
@@ -955,6 +971,177 @@ async function syncVendorList(supabase) {
   }
 
   return { added: missing.length, total: wanted.size };
+}
+
+/**
+ * The Day End Summary — Petpooja's own closing of the business day.
+ *
+ * The employee opens the till with the opening float and closes the day by
+ * counting the notes and typing the card total; Petpooja then says what the
+ * system expected against what was counted, and names the difference.
+ * **That page is the record** — so this reads it back, rather than closing
+ * the day a second time here and hoping the two agree.
+ *
+ * Two requests:
+ *
+ *   the listing   POST orders/dayendsummary/ — one row per closed day, with
+ *                  the expected and the counted cash and card
+ *   the detail    GET  orders/day_end_summary_detail/<id>/<restaurant>/ —
+ *                  the day's own figures, which is **where the UPI is**,
+ *                  because the closing screen does not carry it
+ *
+ * The listing is asked for **a week at a time**. Petpooja's list is
+ * paginated, and a week of closings is small enough to fit on one page — so
+ * the run does not have to know how the pagination works. The page says how
+ * many records it is showing, so a week that did overflow is noticed and
+ * asked for a day at a time instead.
+ *
+ * The detail is read **only for the days the books do not have yet**: a
+ * closed day never changes, so asking again would cost a request and learn
+ * nothing. The day's own actual UPI — the owner's figure — is never written
+ * by this pull, because it is his and not Petpooja's.
+ *
+ * @param {object} page the browser page, already signed in to Petpooja
+ * @param {object} supabase a Supabase service-role client
+ * @returns {Promise<{pulled: number, days: number}>}
+ */
+export async function pullDayClosings(page, supabase) {
+  const days = Number(process.env.SYNC_DAY_CLOSING_DAYS || 30);
+  const to = todayInIST();
+  const from = shiftDay(to, -(days - 1));
+  console.log(`📥 Reading the Day End Summary (${from} → ${to})...`);
+
+  // Which days the books already have.
+  const { data: known, error: knownError } = await supabase
+    .from('day_closings')
+    .select('id, petpooja_id, system_upi');
+  if (knownError) throw new Error(knownError.message);
+  const knownById = new Map((known || []).map((row) => [row.petpooja_id, row]));
+
+  // The listing, a week at a time.
+  const rows = [];
+  for (let start = from; start <= to;) {
+    const last = shiftDay(start, 6) > to ? to : shiftDay(start, 6);
+    const html = await readDayEndListing(page, start, last);
+    const shown = dayEndRecordsShown(html);
+    if (shown && shown.to < shown.total) {
+      // This week did not fit on one page — ask for its days one at a time.
+      console.log(`  ℹ️ ${start} → ${last} has ${shown.total} closings and did not fit on one page — asking for its days one at a time.`);
+      for (let day = start; day <= last;) {
+        rows.push(...parseDayEndListing(await readDayEndListing(page, day, day)));
+        day = shiftDay(day, 1);
+      }
+    } else {
+      rows.push(...parseDayEndListing(html));
+    }
+    start = shiftDay(last, 1);
+  }
+
+  if (!rows.length) {
+    console.log('  📅 No closed day in that window — the outlet has not closed a day since.');
+    return { pulled: 0, days: 0 };
+  }
+
+  // Each day, written into the books.
+  const stamp = new Date().toISOString();
+  let written = 0;
+  let read = 0;
+  for (const row of rows) {
+    const base = closingFromListing(row);
+    const existing = knownById.get(row.petpooja_id);
+
+    // A day whose UPI is still empty is a day whose detail was never read —
+    // so it is read now, whether or not the day was in the books already.
+    const needsDetail = !existing || existing.system_upi === null || existing.system_upi === undefined;
+
+    if (existing && !needsDetail) {
+      // The day is already in the books with its detail. A closed day never
+      // changes, so its detail is not read again — but the listing's own
+      // figures are put right, and everything the owner wrote (the actual
+      // UPI) is left alone.
+      const { error } = await supabase
+        .from('day_closings')
+        .update({ ...base, pulled_at: stamp, updated_at: stamp })
+        .eq('id', existing.id);
+      if (error) throw new Error(error.message);
+      continue;
+    }
+
+    let detail = null;
+    try {
+      detail = parseDayEndDetail(await readDayEndDetail(page, row.petpooja_id));
+      read++;
+    } catch (error) {
+      // A day whose detail could not be read is still written — the cash and
+      // the card are known — but the UPI is left empty rather than guessed,
+      // and the page says the UPI was not read.
+      console.error(`  ⚠️ The detail of ${row.petpooja_id} could not be read: ${error.message}`);
+    }
+    const closing = closingFromPetpooja(row, detail);
+    const { error } = await supabase
+      .from('day_closings')
+      .upsert({ ...closing, pulled_at: stamp, updated_at: stamp }, { onConflict: 'petpooja_id' });
+    if (error) throw new Error(error.message);
+    written++;
+  }
+
+  console.log(`  📊 Day closing: ${written} day(s) written, ${rows.length - written} already in the books, ${read} day's detail read.`);
+  return { pulled: written, days: rows.length };
+}
+
+/**
+ * The Day End Summary listing, for a window of days.
+ *
+ * The request is made from inside the page, so Petpooja's own session cookie
+ * goes with it — the same way the page asks for it.
+ *
+ * @param {object} page the browser page
+ * @param {string} from `YYYY-MM-DD`
+ * @param {string} to `YYYY-MM-DD`
+ * @returns {Promise<string>} the page's HTML
+ */
+async function readDayEndListing(page, from, to) {
+  const response = await page.evaluate(async (args) => {
+    const body = new URLSearchParams();
+    body.append('data[DayEnd][startdate]', args.fromText);
+    body.append('data[DayEnd][enddate]', args.toText);
+    body.append('data[DayEnd][biller_user]', '');
+    body.append('data[restaurant_id]', args.restaurant);
+    body.append('data[current_page_url]', '');
+    const res = await fetch(args.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    return { status: res.status, text: await res.text() };
+  }, {
+    url: DAY_END_LISTING_URL,
+    restaurant: PETPOOJA_RESTAURANT_ID,
+    fromText: petpoojaDayText(from),
+    toText: petpoojaDayText(to),
+  });
+  if (response.status !== 200) {
+    throw new Error(`The Day End Summary answered ${response.status}.`);
+  }
+  return response.text;
+}
+
+/**
+ * One day's own detail — the figures the listing does not carry.
+ *
+ * @param {object} page the browser page
+ * @param {string} id Petpooja's own number for the closing
+ * @returns {Promise<string>} the page's HTML
+ */
+async function readDayEndDetail(page, id) {
+  const response = await page.evaluate(async (args) => {
+    const res = await fetch(args.url, { method: 'GET' });
+    return { status: res.status, text: await res.text() };
+  }, { url: `${DAY_END_DETAIL_URL}/${id}/${PETPOOJA_RESTAURANT_ID}/?fancybox=true` });
+  if (response.status !== 200) {
+    throw new Error(`The day-end detail answered ${response.status}.`);
+  }
+  return response.text;
 }
 
 export async function runPetpoojaSync(options = {}) {
@@ -3071,7 +3258,28 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
       }
     }
 
-    
+    // **The Day End Summary** — Petpooja's own closing of the business day.
+    //
+    // The employee opens the till with the opening float and closes the day
+    // by counting the notes and typing the card total; Petpooja then says
+    // what the system expected against what was counted, and names the
+    // difference. **That page is the record** — so this reads it back rather
+    // than closing the day a second time here and hoping the two agree.
+    //
+    // The listing carries the cash and the card. The day's own detail carries
+    // the UPI, which the listing does not have — and the UPI is the one
+    // figure the closing screen cannot give.
+    if (reportEnabled('day_end')) {
+      try {
+        const pulled = await pullDayClosings(page, supabase);
+        if (pulled) successfulReports++;
+        else failedReports++;
+      } catch (e) {
+        failedReports++;
+        console.error('⚠️ Could not read the Day End Summary:', e.message);
+      }
+    }
+
     if (reportEnabled('executive')) {
       try {
         // A backfill asks for one calendar month of sales. The pay-cycle
