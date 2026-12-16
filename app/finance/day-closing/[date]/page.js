@@ -107,7 +107,7 @@ export default function DayClosingPage({ params }) {
         </div>
 
         {error && (
-          <div className="panel bg-white border border-rule rounded-card p-6 mb-8">
+          <div className="panel bg-surface border border-rule rounded-card p-6 mb-8">
             <p className="text-sm text-warn">{error}</p>
           </div>
         )}
@@ -115,7 +115,7 @@ export default function DayClosingPage({ params }) {
         {loading ? (
           <p className="text-ink-soft">Loading…</p>
         ) : closings.length === 0 ? (
-          <div className="panel bg-white border border-rule rounded-card p-8">
+          <div className="panel bg-surface border border-rule rounded-card p-8">
             <p className="text-ink-soft">
               This day was not closed in Petpooja — so there is nothing to close here. The days are
               read from Petpooja&apos;s Day End Summary.
@@ -227,7 +227,7 @@ function Closing({ closing, powers, onRead, onChange, busy, notice }) {
 
   return (
     <>
-      <div className={`panel bg-white border-l-4 rounded-card shadow-sm p-6 mb-8 ${STATUS_BAND[closing.status]}`}>
+      <div className={`panel bg-surface border-l-4 rounded-card p-6 mb-8 ${STATUS_BAND[closing.status]}`}>
         <p className="text-sm font-medium">{closing.statusLine}</p>
         <p className="text-xs text-ink-muted mt-1">
           Opened {closing.day_start_at ? istMoment(closing.day_start_at) : '—'} · closed{' '}
@@ -259,7 +259,7 @@ function Closing({ closing, powers, onRead, onChange, busy, notice }) {
       </div>
 
       {/* The three tenders, and the variance in each. */}
-      <div className="panel bg-white border border-rule rounded-card shadow-sm overflow-hidden mb-8">
+      <div className="panel bg-surface border border-rule rounded-card overflow-hidden mb-8">
         <h2 className="text-lg font-medium text-ink p-6 pb-2">The three tenders</h2>
         <p className="text-xs text-ink-soft px-6 pb-4">
           The system says what it took; the count says what was there. The variance is counted minus
@@ -306,7 +306,7 @@ function Closing({ closing, powers, onRead, onChange, busy, notice }) {
       </div>
 
       {/* The drawer money, and the owner's bills that come off it. */}
-      <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 lg:p-8 mb-8">
+      <div className="panel bg-surface border border-rule rounded-card p-6 lg:p-8 mb-8">
         <h2 className="text-lg font-medium text-ink mb-4">The drawer</h2>
         <dl className="space-y-2 text-sm">
           <Line label="Opening float" value={rupees(closing.opening_cash)} />
@@ -351,7 +351,7 @@ function Closing({ closing, powers, onRead, onChange, busy, notice }) {
 
       {/* The administrator's own hand. */}
       {(powers.adjust || powers.verify) && (
-        <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 lg:p-8 mb-8">
+        <div className="panel bg-surface border border-rule rounded-card p-6 lg:p-8 mb-8">
           <h2 className="text-lg font-medium text-ink mb-2">For an administrator</h2>
           <p className="text-xs text-ink-soft mb-5">
             Reduce a variance by hand when somebody has given a good reason — a bill entered in error, or
@@ -448,7 +448,7 @@ function Closing({ closing, powers, onRead, onChange, busy, notice }) {
 
       {/* What was counted. */}
       {closing.denominations?.length > 0 && (
-        <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 lg:p-8 mb-8">
+        <div className="panel bg-surface border border-rule rounded-card p-6 lg:p-8 mb-8">
           <h2 className="text-lg font-medium text-ink mb-2">What was counted</h2>
           <p className="text-xs text-ink-soft mb-4">
             The notes the cashier counted at the end of the day, as Petpooja recorded them.
@@ -466,7 +466,7 @@ function Closing({ closing, powers, onRead, onChange, busy, notice }) {
       )}
 
       {/* The thread. */}
-      <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 lg:p-8">
+      <div className="panel bg-surface border border-rule rounded-card p-6 lg:p-8">
         <h2 className="text-lg font-medium text-ink mb-2">The notes</h2>
         <p className="text-xs text-ink-soft mb-4">
           What the billers saw. A correction says how much of the variance it accounts for, and for

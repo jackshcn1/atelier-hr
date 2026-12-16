@@ -111,7 +111,7 @@ export default function DayClosingNotePage({ params }) {
         ) : !closing ? (
           <p className="text-sm text-ink-soft">This day was not closed in Petpooja.</p>
         ) : (
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 lg:p-8">
+          <div className="panel bg-surface border border-rule rounded-card p-6 lg:p-8">
             <div className="panel-body space-y-6">
               <div className="flex gap-2">
                 <button

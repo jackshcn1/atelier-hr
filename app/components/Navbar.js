@@ -580,7 +580,7 @@ export default function Navbar() {
                                 onClick={() => setMenuOpen(false)}
                                 className={`block px-3 py-2 rounded-control text-sm transition-colors ${
                                   isLinkActive(pathname, link.href)
-                                    ? 'text-ink font-medium bg-surface '
+                                    ? 'text-ink font-medium bg-surface'
                                     : 'text-ink-muted hover:text-ink hover:bg-surface/50'
                                 }`}
                               >

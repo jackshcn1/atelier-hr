@@ -237,12 +237,12 @@ export default function DayClosingListPage() {
         </div>
 
         {error && (
-          <div className="panel bg-white border border-rule rounded-card p-6 mb-8">
+          <div className="panel bg-surface border border-rule rounded-card p-6 mb-8">
             <p className="text-sm text-warn">{error}</p>
           </div>
         )}
 
-        <div className="panel bg-white border border-rule rounded-card shadow-sm overflow-hidden">
+        <div className="panel bg-surface border border-rule rounded-card overflow-hidden">
           <div className="flex flex-wrap items-center gap-4 p-6 pb-4">
             <h2 className="text-lg font-medium text-ink">The days</h2>
             <span className="text-xs text-ink-muted">
@@ -350,7 +350,7 @@ export default function DayClosingListPage() {
           )}
 
           {/* The filters are at the bottom, the way the owner asked for them. */}
-          <div className="panel bg-white border border-rule-soft rounded-card p-6 m-6">
+          <div className="panel bg-surface border border-rule-soft rounded-card p-6 m-6">
             <h2 className="panel-title text-sm uppercase tracking-wide text-ink-muted mb-4">Filters</h2>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <label className="block">
