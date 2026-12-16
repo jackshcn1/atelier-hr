@@ -115,7 +115,7 @@ export default function MyPayslipsPage() {
           </div>
 
           {/* Profile card */}
-          <div className="panel bg-white border border-rule-soft rounded-card p-6 mb-6">
+          <div className="panel bg-surface border border-rule-soft rounded-card p-6 mb-6">
             <div className="text-2xs uppercase tracking-wide text-ink-muted">
               Employee Self-Service
             </div>
@@ -147,7 +147,7 @@ export default function MyPayslipsPage() {
           </div>
 
           {error && (
-            <div className="panel bg-white border border-bad rounded-card p-4 mb-6 text-sm text-bad">
+            <div className="panel bg-surface border border-bad rounded-card p-4 mb-6 text-sm text-bad">
               {error}
             </div>
           )}
@@ -164,7 +164,7 @@ export default function MyPayslipsPage() {
                 <p className="font-medium text-ink">No payslips issued yet</p>
               </div>
             ) : (
-              <div className="panel bg-white border border-rule-soft rounded-card overflow-hidden">
+              <div className="panel bg-surface border border-rule-soft rounded-card overflow-hidden">
                 <div className="hairline-list">
                   {payslips.map(item => {
                     const run = runsMap[item.payroll_run_id];

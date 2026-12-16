@@ -138,7 +138,7 @@ export default function FixedCostsPage() {
           </div>
         )}
 
-        <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 mb-8">
+        <div className="panel bg-surface border border-rule rounded-card p-6 mb-8">
           <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">
             Counted for {period?.label || 'this month'}
           </p>
@@ -155,7 +155,7 @@ export default function FixedCostsPage() {
         </div>
 
         {missing.length > 0 && (
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 mb-8">
+          <div className="panel bg-surface border border-rule rounded-card p-6 mb-8">
             <h2 className="text-lg font-semibold mb-1">Common costs</h2>
             <p className="text-sm text-ink-soft mb-4">
               Click one to start a new line — only the amount is left to type. Skip anything that does not apply.
@@ -174,7 +174,7 @@ export default function FixedCostsPage() {
           </div>
         )}
 
-        <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 mb-8">
+        <div className="panel bg-surface border border-rule rounded-card p-6 mb-8">
           <h2 className="text-xl font-semibold mb-4">Add a standing cost</h2>
           <form onSubmit={handleAdd} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
             <div>
@@ -197,7 +197,7 @@ export default function FixedCostsPage() {
           {message && <p className="mt-4 text-sm text-ink-soft">{message}</p>}
         </div>
 
-        <div className="panel bg-white border border-rule rounded-card shadow-sm overflow-hidden">
+        <div className="panel bg-surface border border-rule rounded-card overflow-hidden">
           <h2 className="text-xl font-semibold p-6 pb-4">The standing costs</h2>
           {loading ? (
             <p className="p-6 pt-0 text-ink-soft">Loading…</p>

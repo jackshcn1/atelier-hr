@@ -755,7 +755,7 @@ export default function EmployeeDetail() {
             )}
             {/* Photo Upload Trigger */}
             <label
-              className="absolute -bottom-1.5 -right-1.5 bg-ink text-white rounded-full w-6 h-6 flex items-center justify-center text-sm leading-none shadow cursor-pointer hover:bg-accent transition-colors border-2 border-page"
+              className="absolute -bottom-1.5 -right-1.5 bg-ink text-white rounded-full w-6 h-6 flex items-center justify-center text-sm leading-none cursor-pointer hover:bg-accent transition-colors border-2 border-page"
               title="Upload/Update Passport Photo"
             >
               +

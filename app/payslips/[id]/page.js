@@ -97,7 +97,7 @@ export default function PayslipViewPage() {
     return (
       <main className="min-h-screen bg-page text-ink">
         <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
-          <div className="panel bg-white border border-bad rounded-card p-4 mb-6 text-sm text-bad">
+          <div className="panel bg-surface border border-bad rounded-card p-4 mb-6 text-sm text-bad">
             {error || 'Payslip not found.'}
           </div>
           <div>

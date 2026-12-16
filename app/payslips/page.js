@@ -133,13 +133,13 @@ function PayslipsListContent() {
         </div>
 
         {error && (
-          <div className="panel bg-white border border-bad rounded-card p-4 mb-6 text-sm text-bad">
+          <div className="panel bg-surface border border-bad rounded-card p-4 mb-6 text-sm text-bad">
             {error}
           </div>
         )}
 
         {/* Search & Filter Toolbar */}
-        <div className="panel bg-white border border-rule-soft rounded-card p-4 mb-8 flex flex-wrap items-center gap-4 justify-between">
+        <div className="panel bg-surface border border-rule-soft rounded-card p-4 mb-8 flex flex-wrap items-center gap-4 justify-between">
           {/* Search Bar */}
           <div className="flex-1 min-w-[280px]">
             <input

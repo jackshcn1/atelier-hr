@@ -132,7 +132,7 @@ export default function AssetConfigPage() {
   };
 
   const listPanel = (title, description, rows, table, countFn, extra) => (
-    <div className="panel bg-white border border-rule-soft rounded-card shadow-sm mb-8">
+    <div className="panel bg-surface border border-rule-soft rounded-card mb-8">
       <div className="panel-body p-8">
         <h3 className="font-serif text-xl mb-1">{title}</h3>
         <p className="text-sm text-ink-muted mb-4">{description}</p>
@@ -182,12 +182,12 @@ export default function AssetConfigPage() {
         </div>
 
         {message && (
-          <div className="panel bg-white border border-rule-soft rounded-card mb-5">
+          <div className="panel bg-surface border border-rule-soft rounded-card mb-5">
             <div className="panel-body p-4 text-sm text-good">{message}</div>
           </div>
         )}
         {error && (
-          <div className="panel bg-white border border-bad/40 rounded-card mb-5">
+          <div className="panel bg-surface border border-bad/40 rounded-card mb-5">
             <div className="panel-body p-4 text-sm text-bad">{error}</div>
           </div>
         )}
@@ -196,7 +196,7 @@ export default function AssetConfigPage() {
           <p className="text-sm text-ink-muted">Loading…</p>
         ) : (
           <>
-            <div className="panel bg-white border border-rule-soft rounded-card shadow-sm mb-8">
+            <div className="panel bg-surface border border-rule-soft rounded-card mb-8">
               <div className="panel-body p-8">
                 <h3 className="font-serif text-xl mb-1">Categories</h3>
                 <p className="text-sm text-ink-muted mb-4">
@@ -220,14 +220,14 @@ export default function AssetConfigPage() {
               row => <span className="text-xs text-ink-muted ml-2">{row.prefix}</span>,
             )}
 
-            <div className="panel bg-white border border-rule-soft rounded-card shadow-sm mb-8">
+            <div className="panel bg-surface border border-rule-soft rounded-card mb-8">
               <div className="panel-body p-8">
                 <h3 className="font-serif text-xl mb-1">Add a type</h3>
                 <p className="text-sm text-ink-muted mb-4">
                   What it is within the category — Chiller within Kitchen Equipment.
                 </p>
                 <div className="flex flex-wrap gap-2 mb-4">
-                  <select className="field text-sm bg-white" value={typeCategory} onChange={e => setTypeCategory(e.target.value)}>
+                  <select className="field text-sm bg-surface" value={typeCategory} onChange={e => setTypeCategory(e.target.value)}>
                     <option value="">Choose a category</option>
                     {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
@@ -251,7 +251,7 @@ export default function AssetConfigPage() {
               ),
             )}
 
-            <div className="panel bg-white border border-rule-soft rounded-card shadow-sm mb-8">
+            <div className="panel bg-surface border border-rule-soft rounded-card mb-8">
               <div className="panel-body p-8">
                 <h3 className="font-serif text-xl mb-1">Add a location</h3>
                 <p className="text-sm text-ink-muted mb-4">Where it is — Kitchen, Restaurant, Office, Storage.</p>

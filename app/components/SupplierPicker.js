@@ -107,7 +107,7 @@ export default function SupplierPicker({
       />
 
       {open && matches.length > 0 && (
-        <div className="mt-1 border border-rule rounded-control bg-white overflow-hidden">
+        <div className="mt-1 border border-rule rounded-control bg-surface overflow-hidden">
           {matches.map((vendor) => (
             <button
               key={vendor.id ?? vendor.name}

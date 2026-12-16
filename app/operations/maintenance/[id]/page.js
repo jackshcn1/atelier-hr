@@ -692,7 +692,7 @@ export default function MaintenanceJobDetailPage() {
         {/* Rejection Reason Dialog */}
         {showRejectDialog && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-            <div className="bg-white rounded-card shadow-2xl max-w-md mx-4 p-6 border border-rule">
+            <div className="bg-surface rounded-card shadow-float max-w-md mx-4 p-6 border border-rule">
               <h3 className="font-serif text-xl mb-2">Reject Maintenance Request</h3>
               <p className="text-xs text-ink-soft mb-4">Job {job.id} for asset {job.asset_serial} will move to <strong>Rejected</strong>. The asset status stays unchanged.</p>
               <label className="block">
@@ -717,7 +717,7 @@ export default function MaintenanceJobDetailPage() {
         {/* The final form — closing a job, or putting the record right afterwards. */}
         {showCompletedPicker && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-            <div className="bg-white rounded-card shadow-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-6 border border-rule">
+            <div className="bg-surface rounded-card shadow-float max-w-2xl w-full max-h-[92vh] overflow-y-auto p-6 border border-rule">
               <h3 className="font-serif text-xl mb-2">
                 {completionMode === 'complete' ? 'Complete Maintenance Job' : 'The completion record'}
               </h3>
@@ -731,7 +731,7 @@ export default function MaintenanceJobDetailPage() {
                 <label className="block">
                   <span className="text-xs font-medium text-ink-soft mb-1 block">Asset Status After Completion</span>
                   <select
-                    className="field text-sm w-full bg-white"
+                    className="field text-sm w-full bg-surface"
                     value={completedStatus}
                     onChange={e => setCompletedStatus(e.target.value)}
                     autoFocus
@@ -817,7 +817,7 @@ export default function MaintenanceJobDetailPage() {
         )}
 
         {/* Audit + Stage */}
-        <div className="panel bg-white border border-rule rounded-card p-4 mb-6">
+        <div className="panel bg-surface border border-rule rounded-card p-4 mb-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs font-medium text-ink-muted">
               <span>Maintenance Job Progress Stage</span>
@@ -842,7 +842,7 @@ export default function MaintenanceJobDetailPage() {
         {/* POC Picker */}
         {showPocPicker && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-            <div className="bg-white rounded-card shadow-2xl max-w-2xl mx-4 p-6 border border-rule w-full max-h-[90vh] overflow-y-auto">
+            <div className="bg-surface rounded-card shadow-float max-w-2xl mx-4 p-6 border border-rule w-full max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-serif text-xl">Assign Maintenance POC</h3>
                 <button onClick={() => setShowPocPicker(false)} className="btn-quiet text-xs px-2 py-1">Close</button>
@@ -852,7 +852,7 @@ export default function MaintenanceJobDetailPage() {
               <div className="flex items-center gap-2 mb-4 flex-wrap">
                 <span className="text-xs font-medium text-ink-soft">Speciality:</span>
                 {['All', ...SPECIALITY_OPTIONS].map(s => (
-                  <button key={s} onClick={() => { setPocSpeciality(s); loadPOCs(pocSearch, s); }} className={`text-xs px-2 py-0.5 rounded-control ${pocSpeciality === s ? 'bg-ink text-white' : 'bg-white border border-rule'}`}>{s}</button>
+                  <button key={s} onClick={() => { setPocSpeciality(s); loadPOCs(pocSearch, s); }} className={`text-xs px-2 py-0.5 rounded-control ${pocSpeciality === s ? 'bg-ink text-white' : 'bg-surface border border-rule'}`}>{s}</button>
                 ))}
                 <input className="field text-xs flex-1 min-w-[140px]" placeholder="Search name / contact" value={pocSearch} onChange={e => { setPocSearch(e.target.value); loadPOCs(e.target.value, pocSpeciality); }} />
               </div>
@@ -891,7 +891,7 @@ export default function MaintenanceJobDetailPage() {
                   <form onSubmit={handleSaveNewPoc} className="space-y-3 text-sm">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <input required className="field text-sm" placeholder="POC Name *" value={pocForm.name} onChange={e => setPocForm({...pocForm, name: e.target.value})} />
-                      <select className="field text-sm bg-white" value={pocForm.speciality} onChange={e => setPocForm({...pocForm, speciality: e.target.value})}>
+                      <select className="field text-sm bg-surface" value={pocForm.speciality} onChange={e => setPocForm({...pocForm, speciality: e.target.value})}>
                         {SPECIALITY_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
                       </select>
                       <input required className="field text-sm" placeholder="Primary Contact *" value={pocForm.contact} onChange={e => setPocForm({...pocForm, contact: e.target.value})} />
@@ -926,7 +926,7 @@ export default function MaintenanceJobDetailPage() {
         {/* All Sections Stacked */}
         <div className="space-y-6">
           {/* Overview */}
-          <section className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <section className="panel bg-surface border border-rule rounded-card p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-serif text-xl">Overview</h2>
               {allowEdit && (
@@ -938,8 +938,8 @@ export default function MaintenanceJobDetailPage() {
             </div>
             {isEditing ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                <label><span className="text-xs font-medium text-ink-soft mb-1 block">Service Type</span><select className="field text-sm bg-white" value={editForm.service_type} onChange={e=>setEditForm({...editForm,service_type:e.target.value})}><option>Routine Service</option><option>Faulty or defective repair</option></select></label>
-                <label><span className="text-xs font-medium text-ink-soft mb-1 block">Priority</span><select className="field text-sm bg-white" value={editForm.priority} onChange={e=>setEditForm({...editForm,priority:e.target.value})}><option>Low</option><option>Normal</option><option>Urgent</option></select></label>
+                <label><span className="text-xs font-medium text-ink-soft mb-1 block">Service Type</span><select className="field text-sm bg-surface" value={editForm.service_type} onChange={e=>setEditForm({...editForm,service_type:e.target.value})}><option>Routine Service</option><option>Faulty or defective repair</option></select></label>
+                <label><span className="text-xs font-medium text-ink-soft mb-1 block">Priority</span><select className="field text-sm bg-surface" value={editForm.priority} onChange={e=>setEditForm({...editForm,priority:e.target.value})}><option>Low</option><option>Normal</option><option>Urgent</option></select></label>
                 <label className="md:col-span-2"><span className="text-xs font-medium text-ink-soft mb-1 block">Comments</span><textarea rows={3} className="field text-sm w-full" value={editForm.comments} onChange={e=>setEditForm({...editForm,comments:e.target.value})}/></label>
                 <div className="md:col-span-2 flex gap-3 pt-2"><button onClick={handleUpdateOverview} className="btn-primary text-xs px-3 py-1">Save</button><button onClick={()=>setIsEditing(false)} className="btn-secondary text-xs px-3 py-1">Cancel</button></div>
               </div>
@@ -956,7 +956,7 @@ export default function MaintenanceJobDetailPage() {
           </section>
 
           {/* Maintenance POC */}
-          <section className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <section className="panel bg-surface border border-rule rounded-card p-6">
             <div className="flex items-center justify-between mb-4 gap-3">
               <h2 className="font-serif text-xl">Maintenance POC</h2>
               {job.maintenance_pocs ? (
@@ -975,7 +975,7 @@ export default function MaintenanceJobDetailPage() {
                 <span className="text-xs text-ink-soft"><strong>Speciality:</strong> {job.maintenance_pocs.speciality || '—'}</span>
                 <span className="text-xs text-ink-soft"><strong>Contact:</strong> {job.maintenance_pocs.contact_primary || '—'}</span>
                 <span className="text-xs text-ink-soft"><strong>Rating:</strong> <StarRating rating={job.maintenance_pocs.star_rating} /></span>
-                <select className="field text-[11px] py-1 px-2 bg-white w-40" value={job.maintenance_pocs.stage || 'New'} onChange={e => handlePocStageUpdate(job.maintenance_pocs.id, e.target.value)}>
+                <select className="field text-[11px] py-1 px-2 bg-surface w-40" value={job.maintenance_pocs.stage || 'New'} onChange={e => handlePocStageUpdate(job.maintenance_pocs.id, e.target.value)}>
                   {POC_STAGES.map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
@@ -985,7 +985,7 @@ export default function MaintenanceJobDetailPage() {
           </section>
 
           {/* Quotes & Estimates */}
-          <section className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <section className="panel bg-surface border border-rule rounded-card p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-serif text-xl">Quotes & Estimates</h2>
               <button onClick={openNewEstimateModal} className="btn-primary text-xs px-3 py-1">New Estimate</button>
@@ -1030,10 +1030,10 @@ export default function MaintenanceJobDetailPage() {
           {/* Estimate Modal */}
           {showEstimateModal && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-              <div className="bg-white rounded-card shadow-2xl max-w-lg mx-4 p-6 border border-rule w-full max-h-[90vh] overflow-y-auto">
+              <div className="bg-surface rounded-card shadow-float max-w-lg mx-4 p-6 border border-rule w-full max-h-[90vh] overflow-y-auto">
                 <h3 className="font-serif text-xl mb-2">New Estimate</h3>
                 <label className="block mb-2 text-xs font-medium text-ink-soft">Date <input type="date" className="field text-sm w-full mt-0.5" value={estDate} onChange={e=>setEstDate(e.target.value)} /></label>
-                <label className="block mb-2 text-xs font-medium text-ink-soft">POC <select className="field text-sm w-full mt-0.5 bg-white" value={estPoc} onChange={e=>setEstPoc(e.target.value)}><option value="">Select assigned POC</option>{(job.maintenance_pocs ? [job.maintenance_pocs] : []).map(p=> <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+                <label className="block mb-2 text-xs font-medium text-ink-soft">POC <select className="field text-sm w-full mt-0.5 bg-surface" value={estPoc} onChange={e=>setEstPoc(e.target.value)}><option value="">Select assigned POC</option>{(job.maintenance_pocs ? [job.maintenance_pocs] : []).map(p=> <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
                 <LineItemsEditor lines={estLines} onChange={setEstLines} />
                 <div className="flex gap-2">
                   <button onClick={saveEstimate} className="btn-primary text-sm px-4 py-2">Save Estimate</button>
@@ -1044,7 +1044,7 @@ export default function MaintenanceJobDetailPage() {
           )}
 
           {/* Completion Report */}
-          <section className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <section className="panel bg-surface border border-rule rounded-card p-6">
             <div className="flex items-center justify-between mb-4 gap-3">
               <h2 className="font-serif text-xl">Completion Report</h2>
               {job.status === 'Completed' && (
@@ -1137,7 +1137,7 @@ export default function MaintenanceJobDetailPage() {
           </section>
 
           {/* Audit Log */}
-          <section className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <section className="panel bg-surface border border-rule rounded-card p-6">
             <h2 className="font-serif text-xl mb-4">Audit Log</h2>
             {job.status === 'Approved' && (
               <div className="pill-good text-xs px-2 py-1 mb-3 inline-block">

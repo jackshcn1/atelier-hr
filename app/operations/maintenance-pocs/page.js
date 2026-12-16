@@ -247,7 +247,7 @@ export default function MaintenancePOCsPage() {
             <button
               key={spec}
               onClick={() => setFilterSpeciality(spec)}
-              className={`text-xs px-3 py-1.5 rounded-control transition-colors ${filterSpeciality === spec ? 'bg-ink text-white font-medium' : 'bg-white border border-rule text-ink-soft hover:text-ink'}`}
+              className={`text-xs px-3 py-1.5 rounded-control transition-colors ${filterSpeciality === spec ? 'bg-ink text-white font-medium' : 'bg-surface border border-rule text-ink-soft hover:text-ink'}`}
             >
               {spec}
             </button>
@@ -257,7 +257,7 @@ export default function MaintenancePOCsPage() {
         {/* Add POC Modal */}
         {showForm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-            <div className="bg-white rounded-card shadow-2xl max-w-lg mx-4 p-8 border border-rule w-full max-h-[90vh] overflow-y-auto">
+            <div className="bg-surface rounded-card shadow-float max-w-lg mx-4 p-8 border border-rule w-full max-h-[90vh] overflow-y-auto">
               <h3 className="font-serif text-2xl mb-4">{editingPOCId ? 'Edit Maintenance POC' : (formTitle || 'Add New Maintenance POC')}</h3>
               <form onSubmit={handleAddPOC} className="space-y-4 text-sm">
                 <div>
@@ -266,7 +266,7 @@ export default function MaintenancePOCsPage() {
                 </div>
                 <div>
                   <label className="text-xs font-medium text-ink-soft mb-1 block">Speciality *</label>
-                  <select className="field text-sm w-full bg-white" value={form.speciality} onChange={e => setForm({...form, speciality: e.target.value, newSpeciality: e.target.value === 'Add New' ? form.newSpeciality : ''})}>
+                  <select className="field text-sm w-full bg-surface" value={form.speciality} onChange={e => setForm({...form, speciality: e.target.value, newSpeciality: e.target.value === 'Add New' ? form.newSpeciality : ''})}>
                     {currentPOCStages.map(s => <option key={s} value={s}>{s === 'Add New' ? 'Add New…' : s}</option>)}
                   </select>
                   {form.speciality === 'Add New' && (
@@ -296,13 +296,13 @@ export default function MaintenancePOCsPage() {
                 </div>
                 <div>
                   <label className="text-xs font-medium text-ink-soft mb-1 block">Stage</label>
-                  <select className="field text-sm w-full bg-white" value={form.stage} onChange={e => setForm({...form, stage: e.target.value})}>
+                  <select className="field text-sm w-full bg-surface" value={form.stage} onChange={e => setForm({...form, stage: e.target.value})}>
                     {POC_STAGES.map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="text-xs font-medium text-ink-soft mb-1 block">Star Rating (1 to 5)</label>
-                  <select className="field text-sm w-full bg-white" value={form.rating} onChange={e => setForm({...form, rating: Number(e.target.value)})}>
+                  <select className="field text-sm w-full bg-surface" value={form.rating} onChange={e => setForm({...form, rating: Number(e.target.value)})}>
                     <option value={5}>5 Stars - Excellent</option>
                     <option value={4}>4 Stars - Very Good</option>
                     <option value={3}>3 Stars - Average</option>
@@ -318,7 +318,7 @@ export default function MaintenancePOCsPage() {
                   <label className="text-xs font-medium text-ink-soft mb-1 block">Attachment</label>
                   <input
                     type="file"
-                    className="field text-sm w-full bg-white p-1"
+                    className="field text-sm w-full bg-surface p-1"
                     accept=".pdf,.jpg,.png"
                     onChange={e => {
                       const file = e.target.files?.[0];
@@ -353,7 +353,7 @@ export default function MaintenancePOCsPage() {
         {/* POC Directory Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredPocs.map(poc => (
-            <div key={poc.id} className="panel bg-white border border-rule rounded-card shadow-sm p-6 flex flex-col justify-between">
+            <div key={poc.id} className="panel bg-surface border border-rule rounded-card p-6 flex flex-col justify-between">
               <div>
                 <div className="flex justify-between items-start mb-3">
                   <div>
@@ -393,7 +393,7 @@ export default function MaintenancePOCsPage() {
                 <div className="mt-3">
                   <label className="text-xs font-medium text-ink-soft mb-1 block">Stage</label>
                   <select
-                    className="field text-xs bg-white w-full"
+                    className="field text-xs bg-surface w-full"
                     value={poc.stage || 'New'}
                     onChange={e => handleStageChange(poc, e.target.value)}
                   >

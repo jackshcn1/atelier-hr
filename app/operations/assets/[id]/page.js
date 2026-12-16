@@ -394,7 +394,7 @@ export default function AssetDetailPage({ params }) {
       <main className="min-h-screen bg-page text-ink">
         <div className="max-w-3xl mx-auto px-6 py-16 lg:py-24">
           <Link href="/operations/assets" className="btn-secondary text-xs px-3 py-1.5">← Assets</Link>
-          <div className="panel bg-white border border-rule-soft rounded-card mt-6">
+          <div className="panel bg-surface border border-rule-soft rounded-card mt-6">
             <div className="panel-body p-8 text-center">
               <p className="font-serif text-xl mb-2">That asset is not on the register</p>
               <p className="text-sm text-ink-muted">{loadError || `Nothing is filed under ${assetId}.`}</p>
@@ -425,17 +425,17 @@ export default function AssetDetailPage({ params }) {
         </div>
 
         {message && (
-          <div className="panel bg-white border border-rule-soft rounded-card mb-5">
+          <div className="panel bg-surface border border-rule-soft rounded-card mb-5">
             <div className="panel-body p-4 text-sm text-good">{message}</div>
           </div>
         )}
         {error && (
-          <div className="panel bg-white border border-bad/40 rounded-card mb-5">
+          <div className="panel bg-surface border border-bad/40 rounded-card mb-5">
             <div className="panel-body p-4 text-sm text-bad">{error}</div>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="panel bg-white border border-rule rounded-card shadow-sm">
+        <form onSubmit={handleSubmit} className="panel bg-surface border border-rule rounded-card">
           <div className="panel-body p-6 lg:p-8">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
               <label className="block">
@@ -465,7 +465,7 @@ export default function AssetDetailPage({ params }) {
                   name="category_id"
                   value={form.category_id}
                   onChange={e => { setField('category_id', e.target.value); setField('type_id', ''); }}
-                  className="field text-sm bg-white"
+                  className="field text-sm bg-surface"
                 >
                   <option value="">Not set</option>
                   {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -473,26 +473,26 @@ export default function AssetDetailPage({ params }) {
               </label>
               <label className="block">
                 <span className="field-label">Type of asset</span>
-                <select name="type_id" value={form.type_id} onChange={e => setField('type_id', e.target.value)} className="field text-sm bg-white">
+                <select name="type_id" value={form.type_id} onChange={e => setField('type_id', e.target.value)} className="field text-sm bg-surface">
                   <option value="">Not set</option>
                   {typesForCategory.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
               </label>
               <label className="block">
                 <span className="field-label">Condition</span>
-                <select name="condition" value={form.condition} onChange={e => setField('condition', e.target.value)} className="field text-sm bg-white">
+                <select name="condition" value={form.condition} onChange={e => setField('condition', e.target.value)} className="field text-sm bg-surface">
                   {CONDITIONS.map(c => <option key={c}>{c}</option>)}
                 </select>
               </label>
               <label className="block">
                 <span className="field-label">Status</span>
-                <select name="status" value={form.status} onChange={e => setStatus(e.target.value)} className="field text-sm bg-white">
+                <select name="status" value={form.status} onChange={e => setStatus(e.target.value)} className="field text-sm bg-surface">
                   {STATUSES.map(s => <option key={s}>{s}</option>)}
                 </select>
               </label>
               <label className="block">
                 <span className="field-label">Where it is</span>
-                <select name="location_id" value={form.location_id} onChange={e => setField('location_id', e.target.value)} className="field text-sm bg-white">
+                <select name="location_id" value={form.location_id} onChange={e => setField('location_id', e.target.value)} className="field text-sm bg-surface">
                   <option value="">Not set</option>
                   {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                 </select>
@@ -504,7 +504,7 @@ export default function AssetDetailPage({ params }) {
                     name="assigned_employee_id"
                     value={form.assigned_employee_id}
                     onChange={e => setField('assigned_employee_id', e.target.value)}
-                    className="field text-sm bg-white"
+                    className="field text-sm bg-surface"
                   >
                     <option value="">Nobody</option>
                     {employees.map(e => <option key={e.employee_id} value={e.employee_id}>{e.name}</option>)}
@@ -522,7 +522,7 @@ export default function AssetDetailPage({ params }) {
               </label>
               <label className="block">
                 <span className="field-label">Vendor</span>
-                <select name="vendor_id" value={form.vendor_id} onChange={e => setField('vendor_id', e.target.value)} className="field text-sm bg-white">
+                <select name="vendor_id" value={form.vendor_id} onChange={e => setField('vendor_id', e.target.value)} className="field text-sm bg-surface">
                   <option value="">Not set</option>
                   {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
                 </select>
@@ -663,7 +663,7 @@ export default function AssetDetailPage({ params }) {
                   name="maintenance_cadence"
                   value={form.maintenance_cadence}
                   onChange={e => setField('maintenance_cadence', e.target.value)}
-                  className="field text-sm bg-white"
+                  className="field text-sm bg-surface"
                 >
                   <option value="">Not on a schedule</option>
                   {CADENCES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
@@ -777,7 +777,7 @@ export default function AssetDetailPage({ params }) {
         {/* ---- the change comment ---- */}
         {showCommentDialog && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-            <div className="bg-white rounded-card shadow-2xl max-w-md mx-4 p-6 border border-rule-soft">
+            <div className="bg-surface rounded-card shadow-float max-w-md mx-4 p-6 border border-rule-soft">
               <h3 className="font-serif text-xl mb-2">What changed</h3>
               <div className="text-sm text-ink-muted mb-4">
                 <p className="font-medium mb-1">These will be written into the history:</p>
@@ -823,7 +823,7 @@ export default function AssetDetailPage({ params }) {
         {/* ---- the maintenance request ---- */}
         {showMaintenanceModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-            <div className="bg-white rounded-card shadow-2xl max-w-lg mx-4 p-8 border border-rule-soft w-full max-h-[90vh] overflow-y-auto">
+            <div className="bg-surface rounded-card shadow-float max-w-lg mx-4 p-8 border border-rule-soft w-full max-h-[90vh] overflow-y-auto">
               <h3 className="font-serif text-2xl mb-2">Request maintenance</h3>
               <p className="text-xs text-ink-muted mb-6">
                 {asset.asset_number} — {asset.name}
@@ -833,7 +833,7 @@ export default function AssetDetailPage({ params }) {
                 <div>
                   <label className="field-label">Service type</label>
                   <select
-                    className="field text-sm w-full bg-white"
+                    className="field text-sm w-full bg-surface"
                     value={maintenanceForm.serviceType}
                     onChange={e => setMaintenanceForm({ ...maintenanceForm, serviceType: e.target.value })}
                   >
@@ -865,7 +865,7 @@ export default function AssetDetailPage({ params }) {
                 <div>
                   <label className="field-label">Priority</label>
                   <select
-                    className="field text-sm w-full bg-white"
+                    className="field text-sm w-full bg-surface"
                     value={maintenanceForm.priority}
                     onChange={e => setMaintenanceForm({ ...maintenanceForm, priority: e.target.value })}
                   >

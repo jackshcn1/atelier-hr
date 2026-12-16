@@ -98,7 +98,7 @@ export default function DayClosingUpiPage({ params }) {
         ) : !closing ? (
           <p className="text-sm text-ink-soft">This day was not closed in Petpooja.</p>
         ) : (
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 lg:p-8">
+          <div className="panel bg-surface border border-rule rounded-card p-6 lg:p-8">
             <div className="panel-body space-y-6">
               <div className="flex items-baseline justify-between gap-4 text-sm">
                 <span className="text-ink-soft">The system took by UPI</span>

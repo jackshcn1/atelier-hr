@@ -1,6 +1,6 @@
 ---
 name: design-audit-plan
-description: "The owner's plan for the Atelier HR interface — build every page first, then run one design audit over them with the unslop skill. The HR module's audit was done on 12 Dec 2026; the remaining modules still owe theirs."
+description: "The owner's plan for the Atelier HR interface — build every page first, then run one design audit over them with the unslop skill. The HR module's audit was done on 12 Dec 2026; the shadow sweep across the whole site was done on 16 Dec 2026; the remaining modules still owe theirs."
 metadata:
   node_type: memory
   type: project
@@ -115,11 +115,45 @@ Two decisions worth keeping:
   forbids. The module landing pages have no dot, so the home page now matches
   them.
 
-**Still owed — and deliberately not done:** about **90 flat panels still carry
-a drop shadow**, and six card grids still lift on hover (`transition-all`
-with `hover:-translate-y-0.5`). The owner was told this and chose to leave it
-for now. It is the last of the old language, and it is the reason those pages
-still read slightly heavier than the converted half.
+**The shadows were swept on 16 Dec 2026 — nothing is owed now.** The owner
+was first asked to choose how far to take a sweep of all 88 pages and picked
+*"just the worst of it — the default palette and the last emoji, leave the
+shadows"*, so the colour went and the shadows stood. On 16 Dec, after looking
+at the live site and saying he still saw no change, he asked for the rest:
+**flat panels everywhere**, the hairline doing the work.
+
+What the sweep did, across the whole site — every page and shared component:
+
+- **Every flat panel and card lost its shadow.** The old language was a drop
+  shadow on a card, which made a flat surface read as a thing floating above
+  the page.
+- **The modals and the dropdown menus kept one** — `shadow-float`, which is
+  the house's only shadow (`tailwind.config.js` defines no other) and is for
+  things that genuinely float. The old `shadow-2xl` and `shadow-lg` became it.
+- **The hover lift went.** Six card grids (the six module landing pages) rose
+  by half a pixel on hover; they now answer the pointer with their **hairline**
+  (`hover:border-accent/40 transition-colors`), which is the pattern the
+  converted pages already used.
+- **The panels sit on the house surface.** `bg-white` — 175 places, which was
+  overriding `.panel`'s own `bg-surface` with a colder white — became
+  `bg-surface`, and the inputs that carried it match `.field`.
+- **The house radius.** `rounded-2xl` and `rounded-xl` became `rounded-card`;
+  a legend dot became `rounded-full`.
+
+**What was deliberately left:** the three **document sheets** — the quote, the
+payslip and the petty-cash voucher. They are a sheet of paper on a desk, not a
+panel, and their shadow is already switched off in `@media print` so the
+printer sends a clean page.
+
+**The day-closing module joined the sweep on 16 Dec 2026.** It was written
+after the sweep had been made — six pages that landed on `main` between
+14 and 16 Dec — and it kept the two habits the sweep was about: a panel
+with `shadow-sm` on it, and a panel left on `bg-white` rather than on the
+house surface. They are the owner's most-used pages, so leaving them would
+have meant the first thing he saw after the sweep went out was a row of
+shadowed panels saying the sweep had missed. **A sweep is not done when the
+branch is merged; it is done when the newest pages are on the same
+language.** Any module built after a sweep must be swept before it ships.
 
 ## The two pages the gate blocked — opened on 12 Dec 2026
 

@@ -155,7 +155,7 @@ export default function FinanceDashboard() {
 
   const DrilldownModal = ({ title, items, onClose }) => (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-2xl w-full max-w-lg p-6 max-h-[80vh] overflow-y-auto">
+      <div className="bg-surface rounded-card w-full max-w-lg p-6 max-h-[80vh] overflow-y-auto">
         <div className="flex justify-between items-center mb-4">
           <h4 className="font-serif text-lg">{title}</h4>
           <button onClick={onClose} className="text-ink-muted">Close</button>
@@ -191,7 +191,7 @@ export default function FinanceDashboard() {
 
     return (
       <button
-        className="mb-4 w-full text-left hover:bg-page p-2 rounded-lg transition"
+        className="mb-4 w-full text-left hover:bg-page p-2 rounded-control transition-colors"
         onClick={onClick}
         disabled={!onClick}
       >
@@ -359,7 +359,7 @@ export default function FinanceDashboard() {
             says it in amber rather than in a confident red.
         */}
         <div
-          className={`px-5 py-3 rounded-xl border flex items-center gap-3 shadow-sm ${
+          className={`px-5 py-3 rounded-card border flex items-center gap-3 ${
             revenueIncomplete
               ? 'bg-warn-wash border-warn/40 text-warn'
               : isProfit
@@ -398,7 +398,7 @@ export default function FinanceDashboard() {
       )}
 
       {data.revenue.synced === false && (
-        <div className="px-4 py-3 rounded-xl bg-warn-wash border border-warn/40 text-warn text-sm">
+        <div className="px-4 py-3 rounded-card bg-warn-wash border border-warn/40 text-warn text-sm">
           {isRange
             ? `Revenue has not been pulled from Petpooja for ${missingRevenueMonths.length} of the ${months} months (${missingRevenueMonths.join(', ')}). The nightly sync fills this in — the figures below are the costs that are already on record.`
             : `Revenue for ${period.label} has not been pulled from Petpooja yet. The nightly sync fills this in — the figures below are the costs that are already on record.`}
@@ -409,7 +409,7 @@ export default function FinanceDashboard() {
           A profit shown without its fixed costs is not a real profit, so the
           page says which parts of the month are still waiting. */}
       {data.missing?.length > 0 && (
-        <div className="px-4 py-4 rounded-xl bg-warn-wash border border-warn/40">
+        <div className="px-4 py-4 rounded-card bg-warn-wash border border-warn/40">
           <p className="text-warn text-sm font-medium mb-2">
             This month is not fully on the books yet
           </p>
@@ -439,7 +439,7 @@ export default function FinanceDashboard() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="bg-white p-6 rounded-2xl border border-rule shadow-sm flex flex-col justify-between">
+        <div className="bg-surface p-6 rounded-card border border-rule flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-6 pb-4 border-b border-rule-soft">
               <h3 className="font-serif text-xl font-medium text-ink">Revenue Channels</h3>
@@ -475,7 +475,7 @@ export default function FinanceDashboard() {
               onClick={() => setDrilldown({ title: `Revenue — ${isRange ? `last ${months} months` : period.label}`, items: revenueItems })}
             />
           </div>
-          <div className="mt-8 pt-4 border-t border-rule flex flex-col gap-2 bg-page p-4 rounded-xl">
+          <div className="mt-8 pt-4 border-t border-rule flex flex-col gap-2 bg-page p-4 rounded-card">
             <div className="flex justify-between items-center">
               <span className="text-sm font-semibold text-ink">Total Revenue</span>
               <span className="text-lg font-serif font-bold text-good">{formatINR(data.revenue.total)}</span>
@@ -505,7 +505,7 @@ export default function FinanceDashboard() {
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl border border-rule shadow-sm flex flex-col justify-between">
+        <div className="bg-surface p-6 rounded-card border border-rule flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-6 pb-4 border-b border-rule-soft">
               <h3 className="font-serif text-xl font-medium text-ink">Cost Breakdown</h3>
@@ -566,7 +566,7 @@ export default function FinanceDashboard() {
               </div>
             )}
           </div>
-          <div className="mt-8 pt-4 border-t border-rule flex flex-col gap-2 bg-page p-4 rounded-xl">
+          <div className="mt-8 pt-4 border-t border-rule flex flex-col gap-2 bg-page p-4 rounded-card">
             <div className="flex justify-between items-center">
               <span className="text-sm font-semibold text-ink">Total Costs</span>
               <span className="text-lg font-serif font-bold text-bad">{formatINR(totalCosts)}</span>
@@ -602,7 +602,7 @@ export default function FinanceDashboard() {
           month has gone against what it was expected to do — and what the
           months ahead are forecast at. */}
       {forecast?.series?.length > 0 && (
-        <div className="bg-white p-6 rounded-2xl border border-rule shadow-sm">
+        <div className="bg-surface p-6 rounded-card border border-rule">
           <div className="flex items-center justify-between mb-4 pb-4 border-b border-rule-soft">
             <h3 className="font-serif text-xl font-medium text-ink">
               Month by month against the forecast
@@ -676,7 +676,7 @@ export default function FinanceDashboard() {
           November is still unpaid in December — so they carry forward and
           the page says so. */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="bg-white p-6 rounded-2xl border border-rule shadow-sm">
+        <div className="bg-surface p-6 rounded-card border border-rule">
           <div className="flex items-center justify-between mb-4 pb-4 border-b border-rule-soft">
             <h3 className="font-serif text-xl font-medium text-ink">Money owed by customers</h3>
             <span className="text-xs font-medium px-2.5 py-1 bg-page text-ink-muted rounded-full">
@@ -734,7 +734,7 @@ export default function FinanceDashboard() {
           )}
         </div>
 
-        <div className="bg-white p-6 rounded-2xl border border-rule shadow-sm">
+        <div className="bg-surface p-6 rounded-card border border-rule">
           <div className="flex items-center justify-between mb-4 pb-4 border-b border-rule-soft">
             <h3 className="font-serif text-xl font-medium text-ink">Money owed to suppliers</h3>
             <span className="text-xs font-medium px-2.5 py-1 bg-page text-ink-muted rounded-full">

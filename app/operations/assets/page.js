@@ -379,39 +379,39 @@ export default function AssetsPage() {
         </div>
 
         {loadError && (
-          <div className="panel bg-white border border-bad/40 rounded-card mb-6">
+          <div className="panel bg-surface border border-bad/40 rounded-card mb-6">
             <div className="panel-body p-5 text-sm text-bad">The register could not be loaded: {loadError}</div>
           </div>
         )}
 
         {message && (
-          <div className="panel bg-white border border-rule-soft rounded-card mb-6">
+          <div className="panel bg-surface border border-rule-soft rounded-card mb-6">
             <div className="panel-body p-5 text-sm text-good">{message}</div>
           </div>
         )}
         {error && (
-          <div className="panel bg-white border border-bad/40 rounded-card mb-6">
+          <div className="panel bg-surface border border-bad/40 rounded-card mb-6">
             <div className="panel-body p-5 text-sm text-bad">{error}</div>
           </div>
         )}
 
         {/* ---- the three figures ---- */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6 mb-8">
-          <div className="panel bg-white border border-rule-soft rounded-card">
+          <div className="panel bg-surface border border-rule-soft rounded-card">
             <div className="panel-body p-6">
               <p className="figure-label">Assets on the books</p>
               <p className="figure">{figures.total}</p>
               <p className="note mt-1">Everything we own, counted</p>
             </div>
           </div>
-          <div className="panel bg-white border border-rule-soft rounded-card">
+          <div className="panel bg-surface border border-rule-soft rounded-card">
             <div className="panel-body p-6">
               <p className="figure-label">In maintenance</p>
               <p className="figure">{figures.inMaintenance}</p>
               <p className="note mt-1">Something is open on it</p>
             </div>
           </div>
-          <div className="panel bg-white border border-rule-soft rounded-card">
+          <div className="panel bg-surface border border-rule-soft rounded-card">
             <div className="panel-body p-6">
               <p className="figure-label">With a person</p>
               <p className="figure">{figures.withHolder}</p>
@@ -451,7 +451,7 @@ export default function AssetsPage() {
 
         {/* ---- the form ---- */}
         {showForm && (
-          <form onSubmit={save} className="panel bg-white border border-rule rounded-card shadow-sm mb-8">
+          <form onSubmit={save} className="panel bg-surface border border-rule rounded-card mb-8">
             <div className="panel-body p-6 lg:p-8">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="font-serif text-xl">Add to the register</h2>
@@ -465,7 +465,7 @@ export default function AssetsPage() {
               >
                 <Field id="asset-category" label="Category">
                   <select
-                    className="field text-sm bg-white"
+                    className="field text-sm bg-surface"
                     id="asset-category" value={form.category_id}
                     onChange={e => { setField('category_id', e.target.value); setField('type_id', ''); }}
                   >
@@ -475,7 +475,7 @@ export default function AssetsPage() {
                 </Field>
                 <Field id="asset-type" label="Type">
                   <select
-                    className="field text-sm bg-white" id="asset-type" value={form.type_id}
+                    className="field text-sm bg-surface" id="asset-type" value={form.type_id}
                     onChange={e => setField('type_id', e.target.value)} required
                   >
                     <option value="">Choose</option>
@@ -528,25 +528,25 @@ export default function AssetsPage() {
               {/* ---- where it is and who has it ---- */}
               <Section title="Where it is, and who has it" cols={4}>
                 <Field id="asset-location" label="Where it is">
-                  <select className="field text-sm bg-white" id="asset-location" value={form.location_id} onChange={e => setField('location_id', e.target.value)}>
+                  <select className="field text-sm bg-surface" id="asset-location" value={form.location_id} onChange={e => setField('location_id', e.target.value)}>
                     <option value="">Not set</option>
                     {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                   </select>
                 </Field>
                 <Field id="asset-condition" label="Condition">
-                  <select className="field text-sm bg-white" id="asset-condition" value={form.condition} onChange={e => setField('condition', e.target.value)}>
+                  <select className="field text-sm bg-surface" id="asset-condition" value={form.condition} onChange={e => setField('condition', e.target.value)}>
                     {CONDITIONS.map(c => <option key={c}>{c}</option>)}
                   </select>
                 </Field>
                 <Field id="asset-status" label="Status">
-                  <select className="field text-sm bg-white" id="asset-status" value={form.status} onChange={e => setStatus(e.target.value)}>
+                  <select className="field text-sm bg-surface" id="asset-status" value={form.status} onChange={e => setStatus(e.target.value)}>
                     {STATUSES.map(s => <option key={s}>{s}</option>)}
                   </select>
                 </Field>
                 {wantsHolder && (
                   <Field id="asset-holder" label="With" hint="Only the people still with us.">
                     <select
-                      className="field text-sm bg-white" id="asset-holder" value={form.assigned_employee_id}
+                      className="field text-sm bg-surface" id="asset-holder" value={form.assigned_employee_id}
                       onChange={e => setField('assigned_employee_id', e.target.value)} required
                     >
                       <option value="">Choose</option>
@@ -569,7 +569,7 @@ export default function AssetsPage() {
                   <input type="number" min="0" className="field text-sm" id="asset-price" value={form.purchase_price} onChange={e => setField('purchase_price', e.target.value)} />
                 </Field>
                 <Field id="asset-vendor" label="Bought from">
-                  <select className="field text-sm bg-white" id="asset-vendor" value={form.vendor_id} onChange={e => setField('vendor_id', e.target.value)}>
+                  <select className="field text-sm bg-surface" id="asset-vendor" value={form.vendor_id} onChange={e => setField('vendor_id', e.target.value)}>
                     <option value="">Not set</option>
                     {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
                   </select>
@@ -633,7 +633,7 @@ export default function AssetsPage() {
                 hint="Most things need none. The ones that do — an AC that is serviced twice a year, a gas burner that is cleaned every three months — come round on the calendar."
               >
                 <Field id="asset-cadence" label="How often">
-                  <select className="field text-sm bg-white" id="asset-cadence" value={form.maintenance_cadence} onChange={e => setField('maintenance_cadence', e.target.value)}>
+                  <select className="field text-sm bg-surface" id="asset-cadence" value={form.maintenance_cadence} onChange={e => setField('maintenance_cadence', e.target.value)}>
                     <option value="">No scheduled service</option>
                     {CADENCES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
                   </select>
@@ -660,7 +660,7 @@ export default function AssetsPage() {
         {loading ? (
           <p className="text-sm text-ink-muted">Loading the register…</p>
         ) : visibleGroups.length === 0 ? (
-          <div className="panel bg-white border border-rule-soft rounded-card">
+          <div className="panel bg-surface border border-rule-soft rounded-card">
             <div className="panel-body p-8 text-center">
               <p className="font-serif text-xl mb-2">Nothing on the register yet</p>
               <p className="text-sm text-ink-muted">
@@ -674,7 +674,7 @@ export default function AssetsPage() {
             {visibleGroups.map(group => {
               const isOpen = openGroups[group.id] || search.trim().length > 0;
               return (
-                <div key={group.id} className="panel bg-white border border-rule-soft rounded-card">
+                <div key={group.id} className="panel bg-surface border border-rule-soft rounded-card">
                   <div className="panel-body p-0">
                     <button
                       onClick={() => toggleGroup(group.id)}

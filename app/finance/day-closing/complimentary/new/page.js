@@ -83,7 +83,7 @@ export default function OwnerComplimentaryNewPage() {
           </p>
         </div>
 
-        <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 lg:p-8">
+        <div className="panel bg-surface border border-rule rounded-card p-6 lg:p-8">
           <div className="panel-body">
             <form onSubmit={save} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -142,7 +142,7 @@ export default function OwnerComplimentaryNewPage() {
                   type="file"
                   accept="application/pdf,image/jpeg,image/png"
                   onChange={e => setFile(e.target.files?.[0] || null)}
-                  className="w-full text-sm text-ink-soft file:mr-3 file:px-4 file:py-2 file:rounded-control file:border file:border-rule file:bg-white file:text-sm file:text-ink"
+                  className="w-full text-sm text-ink-soft file:mr-3 file:px-4 file:py-2 file:rounded-control file:border file:border-rule file:bg-surface file:text-sm file:text-ink"
                 />
                 <p className="text-xs text-ink-soft mt-1.5">
                   {file

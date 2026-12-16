@@ -75,7 +75,7 @@ export default function ToolsModulePage() {
         </div>
 
         {tools.length === 0 ? (
-          <div className="panel bg-white border border-rule-soft rounded-card shadow-sm p-8 text-ink-muted">
+          <div className="panel bg-surface border border-rule-soft rounded-card p-8 text-ink-muted">
             There is nothing here for you yet. Ask an administrator to open the
             tools you need.
           </div>
@@ -85,7 +85,7 @@ export default function ToolsModulePage() {
               <Link
                 key={tool.key}
                 href={tool.href}
-                className="panel bg-white border border-rule-soft rounded-card shadow-sm hover:shadow-md transition-all duration-300 block hover:-translate-y-0.5"
+                className="panel bg-surface border border-rule-soft rounded-card transition-colors duration-200 block hover:border-accent/40"
               >
                 <div className="panel-body p-8 lg:p-10 flex flex-col h-full">
                   <div className="flex items-start justify-between gap-4 mb-2">

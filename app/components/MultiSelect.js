@@ -54,7 +54,7 @@ export default function MultiSelect({ label, options, value, onChange, emptyLabe
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
         aria-haspopup="true"
-        className="field text-sm bg-white flex items-center justify-between gap-2 text-left"
+        className="field text-sm bg-surface flex items-center justify-between gap-2 text-left"
       >
         <span className="truncate">
           <span className="text-ink-soft mr-1">{label}:</span>
@@ -64,7 +64,7 @@ export default function MultiSelect({ label, options, value, onChange, emptyLabe
       </button>
 
       {open && (
-        <div className="absolute z-30 mt-1 w-full min-w-[200px] bg-white border border-rule rounded-card shadow-lg p-1 max-h-64 overflow-y-auto">
+        <div className="absolute z-30 mt-1 w-full min-w-[200px] bg-surface border border-rule rounded-card shadow-float p-1 max-h-64 overflow-y-auto">
           <label className="flex items-center gap-2 px-2 py-1.5 text-sm cursor-pointer hover:bg-page">
             <input
               type="checkbox"
