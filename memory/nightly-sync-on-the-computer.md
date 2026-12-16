@@ -104,6 +104,17 @@ failure was reported as a missed morning pull.
 The mail needs a Gmail **app password** in `~/.atelier-smtp-pass`. Without
 it the pull still works and only the mail is skipped.
 
+A Gmail app password is **16 characters**, and it must be the 16 — a password
+of any other length is refused by the mail server with a message about a
+login, which says nothing about the real cause. The run checks the length
+when it reads the password, so a wrong one is said out loud rather than
+failing quietly every day.
+
+**On this computer (16 Dec 2026):** the file is there, but it holds 19
+characters, so every mail since 11 December was refused. A new app password
+for `atelier.trivandrum@gmail.com` is what is needed — see
+https://myaccount.google.com/apppasswords.
+
 ## What still runs on Vercel, and when to switch it off
 
 - The **compliance reminders** stay there. They touch neither Petpooja nor a
