@@ -47,12 +47,18 @@
  *     computer was shut, or the pull failed), this is the last chance
  *     before the owner is told.
  *
- * ## The failure email
+ * ## The email
  *
- * The sync engine already sends one when a report fails. This script adds
- * the other half: if noon comes and the books were never pulled, the owner
- * is told that too. One mail a day at the most, never two for the same
- * thing.
+ * One mail a day at the most, and it reports **what actually happened**:
+ *
+ *   - the pull finished → the books are up to date, and that is what the
+ *     mail says. It used to say the books were missed, which was wrong: the
+ *     mail went out *before* the pull, so it could only ever describe the
+ *     moment before it;
+ *   - the pull did not finish → the mail says that, and says what failed.
+ *
+ * The rule is in `lib/nightlyPull.js` (`pullMailOutcome`), so the decision is
+ * made in one place.
  *
  * ## Running it by hand
  *
@@ -65,7 +71,13 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { pullEverything, reportsForToday, sendMissedEmail } from '../lib/nightlyPull.js';
+import {
+  pullEverything,
+  reportsForToday,
+  pullMailOutcome,
+  sendMissedEmail,
+  sendCaughtUpEmail,
+} from '../lib/nightlyPull.js';
 import { timeInIST, todayInIST } from '../lib/financePeriod.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -90,6 +102,10 @@ const STATE_PATH = join(
 );
 
 const SMTP_PASS_PATH = join(homedir(), '.atelier-smtp-pass');
+
+// How long a Gmail app password is. Anything else is refused by the mail
+// server, and the message it gives says nothing about the real cause.
+const APP_PASSWORD_LENGTH = 16;
 
 // ---------------------------------------------------------------------------
 // The small helpers
@@ -132,6 +148,10 @@ function loadLocalConfig() {
  * so it is never written into the project and never committed. Without it
  * the run still works; only the failure mail is skipped, and the run says so
  * out loud.
+ *
+ * A Gmail app password is **16 characters**. Anything else is refused by the
+ * mail server with a message about a login, which says nothing about the
+ * real cause — so the length is checked here, where the owner can see it.
  */
 function loadMailPassword() {
   if (process.env.SMTP_USER && process.env.SMTP_PASS) return true;
@@ -140,6 +160,13 @@ function loadMailPassword() {
   try {
     const pass = readFileSync(SMTP_PASS_PATH, 'utf8').trim();
     if (!pass) return false;
+    if (pass.length !== APP_PASSWORD_LENGTH) {
+      console.warn(
+        `⚠️  The mail password in ~/.atelier-smtp-pass is ${pass.length} characters long. ` +
+          `A Gmail app password is ${APP_PASSWORD_LENGTH}, so this one will be refused and no ` +
+          'mail will go out. Create a new one at https://myaccount.google.com/apppasswords.',
+      );
+    }
     process.env.SMTP_PASS = pass;
     if (!process.env.SMTP_USER) {
       // The account that sends the mail. The file only holds the password;
@@ -194,32 +221,28 @@ async function main() {
     return 0;
   }
 
-  // The noon checkpoint.
+  // Was the morning pull missed?
   //
-  // If noon has come and the books were never pulled, the owner is told.
-  // The mail goes out **once** a day, so a day that goes wrong does not turn
-  // into a day of mail.
+  // The computer may have been off, or the job may not have run. If it was,
+  // this run is doing the morning's work as well — and the owner is told
+  // **after** the pull, so that the mail says what actually happened rather
+  // than what was true a moment before the pull.
   const afterNoon = Number(timeInIST(now).split(':')[0]) >= 12;
-  const neverPulled = state.lastDate !== today;
-  if (afterNoon && neverPulled && state.alertedOn !== today) {
-    const reason = state.lastAttemptDate === today
-      ? 'The pull was tried today and did not finish.'
-      : 'The computer was not switched on this morning, so the morning pull never happened.';
-    await sendMissedEmail(reason, state.lastDetail || '');
-    state.alertedOn = today;
-    writeState(state);
-  }
+  const morningPullMissed = state.lastAttemptDate !== today;
 
   // Remember the attempt, so an interrupted run is tried again next time.
   state.lastAttemptDate = today;
   writeState(state);
 
+  // The machine's own settings first, and then the mail password: a password
+  // in the settings counts, and the warning below should only be printed when
+  // there is really no way to send a mail.
+  loadLocalConfig();
   if (!loadMailPassword()) {
     console.warn(
       '⚠️  No mail password on this machine (~/.atelier-smtp-pass is missing), so a failure would not be reported by email.',
     );
   }
-  loadLocalConfig();
 
   const { getSupabase } = await import('../lib/supabaseServer.js');
   const supabase = getSupabase();
@@ -245,6 +268,20 @@ async function main() {
 
   console.log('');
   console.log('=============================================================');
+
+  // The mail.
+  //
+  // It reports **what actually happened**. A pull that finished says the
+  // books are up to date; a pull that did not says so, and says what failed.
+  // It goes out **once** a day, at the most, so a day that goes wrong does
+  // not turn into a day of mail.
+  const outcome = pullMailOutcome({
+    ok: result.ok,
+    afterNoon,
+    morningPullMissed,
+    alreadyTold: state.alertedOn === today,
+  });
+
   if (!result.ok) {
     console.log('❌ The pull did not finish cleanly.');
     console.log('=============================================================');
@@ -261,7 +298,7 @@ async function main() {
     // A pull that fails at 9am and is retried at noon has already been
     // reported by the first attempt, so the second one does not send a
     // second mail.
-    if (state.alertedOn !== today) {
+    if (outcome === 'failed') {
       const reason = result.petpooja?.failed
         ? `${result.petpooja.failed} Petpooja report(s) did not come through.`
         : 'A part of the pull did not finish.';
@@ -275,6 +312,21 @@ async function main() {
 
   console.log('✅ The books are up to date.');
   console.log('=============================================================');
+
+  // The mail, when this run had to catch the morning up.
+  //
+  // It says what actually happened: the books are up to date. The mail that
+  // says the books were missed is the one for a pull that did not finish —
+  // the two are never confused, and a run that finishes never sends the
+  // wrong one.
+  if (outcome === 'caught-up') {
+    await sendCaughtUpEmail(
+      'The computer was not switched on this morning, so the morning pull never happened. ' +
+        'This run has caught it up.',
+    );
+    state.alertedOn = today;
+  }
+
   writeState({
     ...state,
     lastDate: today,
