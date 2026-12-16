@@ -267,7 +267,7 @@ export default function MaintenancePOCsPage() {
                 <div>
                   <label className="text-xs font-medium text-ink-soft mb-1 block">Speciality *</label>
                   <select className="field text-sm w-full bg-surface" value={form.speciality} onChange={e => setForm({...form, speciality: e.target.value, newSpeciality: e.target.value === 'Add New' ? form.newSpeciality : ''})}>
-                    {currentPOCStages.map(s => <option key={s} value={s}>{s === 'Add New' ? 'Add New…' : s}</option>)}
+                    {SPECIALITY_OPTIONS.map(s => <option key={s} value={s}>{s === 'Add New' ? 'Add New…' : s}</option>)}
                   </select>
                   {form.speciality === 'Add New' && (
                     <input
