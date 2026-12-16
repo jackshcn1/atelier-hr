@@ -79,6 +79,7 @@ import {
   sendCaughtUpEmail,
 } from '../lib/nightlyPull.js';
 import { timeInIST, todayInIST } from '../lib/financePeriod.js';
+import { appPasswordFrom, DEFAULT_SMTP_USER } from '../lib/notificationService.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CONFIG_PATH = join(__dirname, 'petpooja-config.json');
@@ -158,7 +159,14 @@ function loadMailPassword() {
   if (!existsSync(SMTP_PASS_PATH)) return false;
 
   try {
-    const pass = readFileSync(SMTP_PASS_PATH, 'utf8').trim();
+    // Google shows an app password as four groups of four — "abcd efgh ijkl
+    // mnop" — and the spaces are pasted along with it. They are not part of
+    // the password, so they are stripped with the line endings, the way
+    // `scripts/setup-smtp-alerts.sh` strips them for the server. Without
+    // this, the password is 19 characters long and the mail server refuses
+    // it with a message about a login that says nothing about the real
+    // cause.
+    const pass = appPasswordFrom(readFileSync(SMTP_PASS_PATH, 'utf8'));
     if (!pass) return false;
     if (pass.length !== APP_PASSWORD_LENGTH) {
       console.warn(
@@ -172,7 +180,7 @@ function loadMailPassword() {
       // The account that sends the mail. The file only holds the password;
       // the address comes from the local settings.
       const config = loadLocalConfig();
-      process.env.SMTP_USER = config.SMTP_USER || 'atelier.trivandrum@gmail.com';
+      process.env.SMTP_USER = config.SMTP_USER || DEFAULT_SMTP_USER;
     }
     return true;
   } catch {

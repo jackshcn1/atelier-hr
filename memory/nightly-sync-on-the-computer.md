@@ -110,9 +110,20 @@ login, which says nothing about the real cause. The run checks the length
 when it reads the password, so a wrong one is said out loud rather than
 failing quietly every day.
 
-**On this computer (16 Dec 2026):** the file is there, but it holds 19
-characters, so every mail since 11 December was refused. A new app password
-for `atelier.trivandrum@gmail.com` is what is needed — see
+Google shows the password as four groups of four — "abcd efgh ijkl mnop" —
+and the spaces are pasted along with it. They are **not** part of the
+password. The computer's pull strips them, the way `setup-smtp-alerts.sh`
+strips them for the server; without that, the password is 19 characters long
+and every mail is refused.
+
+**Who sends and who receives (16 Dec 2026):** the sending account is
+**`apirishab@gmail.com`** — the account the project moved to — and the mail
+lands at **`ateliernextplate@gmail.com`**. The sender and the receiver are
+two separate settings (`SMTP_USER` and `NOTIFICATION_EMAIL`).
+
+**On this computer (16 Dec 2026):** the password file held the password
+pasted with its spaces, so every mail since 11 December was refused. A new
+app password for `apirishab@gmail.com` is what is needed — see
 https://myaccount.google.com/apppasswords.
 
 ## What still runs on Vercel, and when to switch it off

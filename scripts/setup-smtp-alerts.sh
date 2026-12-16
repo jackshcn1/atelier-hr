@@ -50,7 +50,7 @@
 set -euo pipefail
 
 PASS_FILE="${1:-$HOME/.atelier-smtp-pass}"
-SMTP_USER="${SMTP_USER:-atelier.trivandrum@gmail.com}"
+SMTP_USER="${SMTP_USER:-apirishab@gmail.com}"
 NOTIFICATION_EMAIL="${NOTIFICATION_EMAIL:-}"
 PROJECT_URL="${PROJECT_URL:-https://atelier-hr-inky.vercel.app}"
 
@@ -74,7 +74,7 @@ if [ -z "$PASS" ]; then
 fi
 
 echo "✓ Sending account : $SMTP_USER"
-echo "✓ Arrives at      : ${NOTIFICATION_EMAIL:-atelier.trivandrum@gmail.com (the default)}"
+echo "✓ Arrives at      : ${NOTIFICATION_EMAIL:-ateliernextplate@gmail.com (the default)}"
 echo "✓ Password file   : $PASS_FILE (${#PASS} characters)"
 
 printf '%s' "$SMTP_USER" | vercel env add SMTP_USER production --sensitive --force --yes

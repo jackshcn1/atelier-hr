@@ -22,12 +22,22 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   caughtUpMessage,
   missedMessage,
   pullMailOutcome,
 } from '../lib/nightlyPull.js';
+import {
+  appPasswordFrom,
+  DEFAULT_RECIPIENT,
+  DEFAULT_SMTP_USER,
+} from '../lib/notificationService.js';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 let passed = 0;
 async function check(name, fn) {
@@ -151,6 +161,51 @@ await check('a detail is put into the mail without breaking the page', () => {
   const message = missedMessage('Because.', 'the report said <b>no</b> & "stop"');
   assert.match(message.html, /&lt;b&gt;no&lt;\/b&gt; &amp; &quot;stop&quot;|no&lt;\/b&gt; &amp; "stop"/);
   assert.doesNotMatch(message.html, /<b>no<\/b>/);
+});
+
+console.log('\nWho sends the mail, and who it lands in');
+
+await check('the sending account is the one the project moved to', () => {
+  assert.equal(DEFAULT_SMTP_USER, 'apirishab@gmail.com');
+});
+
+await check('the mail lands in the address the owner watches', () => {
+  assert.equal(DEFAULT_RECIPIENT, 'ateliernextplate@gmail.com');
+});
+
+await check('the server script sends from the same account', () => {
+  // The script that puts the settings on Vercel has its own default, and it
+  // has to be the same account — or the server would send from somewhere
+  // else while the computer sends from here.
+  const script = readFileSync(
+    join(__dirname, '..', 'scripts', 'setup-smtp-alerts.sh'),
+    'utf8',
+  );
+  assert.match(script, /SMTP_USER="\$\{SMTP_USER:-apirishab@gmail\.com\}"/);
+  assert.doesNotMatch(script, /atelier\.trivandrum/);
+});
+
+console.log('\nThe app password, as Google shows it');
+
+await check('the spaces Google puts in the password are not part of it', () => {
+  const pasted = 'abcd efgh ijkl mnop';
+  assert.equal(pasted.length, 19);
+  assert.equal(appPasswordFrom(pasted).length, 16);
+  assert.equal(appPasswordFrom(pasted), 'abcdefghijklmnop');
+});
+
+await check('the line ending that comes with the paste is stripped too', () => {
+  assert.equal(appPasswordFrom('abcd efgh ijkl mnop\n'), 'abcdefghijklmnop');
+  assert.equal(appPasswordFrom('abcd efgh ijkl mnop\r\n'), 'abcdefghijklmnop');
+});
+
+await check('a password pasted without spaces is left alone', () => {
+  assert.equal(appPasswordFrom('abcdefghijklmnop'), 'abcdefghijklmnop');
+});
+
+await check('nothing at all is nothing at all', () => {
+  assert.equal(appPasswordFrom(''), '');
+  assert.equal(appPasswordFrom(undefined), '');
 });
 
 console.log(`\n${passed} checks passed.`);
