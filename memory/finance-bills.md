@@ -65,6 +65,42 @@ for the bills. Everything else is shared: the period filter, the payment
 filter, the tiles, picking several bills and marking them paid under one
 transfer, and the "Check Petpooja for payments" button.
 
+## The cards are the way into the list
+
+The four cards at the top of the page — **Still owed**, **Already paid**,
+**Debit notes**, **Suppliers owed** — are **buttons**.
+
+The owner's question after a figure is always *which bills make this up?* —
+and the list below the cards is those bills. So a card names the filter that
+finds them, and clicking it opens that list, says which one is open, and
+brings the list into view. The card that is open says so on its face
+(*Showing*, in the accent, and an accent border).
+
+**A card and the list behind it cannot disagree.** That is the whole point of
+putting the rules in `lib/financeBills.js`:
+
+- the figure on a card is the **sum of the bills the list shows** — the money
+  already paid is the money in the paid list, the goods returned are the
+  debit notes in the debit-note list, and what is still owed is what the
+  supplier list adds up to;
+- the **suppliers owed** card counts exactly the rows its list holds, so the
+  number on the card is the length of the list;
+- the two layouts answer "who is owed?" the same way, because
+  `supplierMatchesFilter` is the supplier-side twin of `billMatchesFilter`.
+
+**The suppliers owed card opens the supplier list** — its figure is a count of
+suppliers, so a list of bills cannot answer it. The other three leave the
+reader in the layout they chose, because a bill-by-bill list answers "which
+bills" just as well as a supplier list does.
+
+**The line above the list says what is in it** — *"Showing 53 of 55 suppliers
+— the ones that have been paid."* — so the reader can tell, without counting
+rows, whether the list has been narrowed.
+
+The chip row (*Not paid yet / Paid / Debit notes / Suppliers owed / All
+bills*) says the same thing in plain words, so the open list can be seen from
+either place.
+
 ## The times are read in IST
 
 The books keep the moment in UTC and the people reading them are in IST.

@@ -23,7 +23,12 @@ import {
   billsInEntryOrder,
   entryStamp,
   periodNote,
+  supplierMatchesFilter,
+  showingNote,
+  emptyNote,
+  BILL_CARDS,
 } from '../lib/financeBills.js';
+import { dueBySupplier } from '../lib/debitNotes.js';
 
 let passed = 0;
 async function check(name, fn) {
@@ -140,6 +145,127 @@ await check('a bill that is unpaid is unpaid whatever it is written like', () =>
   assert.equal(billMatchesFilter({ id: 'x', payment_status: 'settled' }, 'paid'), true);
   assert.equal(billMatchesFilter({ id: 'x', payment_status: 'due' }, 'unpaid'), true);
   assert.equal(billMatchesFilter({ id: 'x', payment_status: '' }, 'unpaid'), true);
+});
+
+// ---------------------------------------------------------------------------
+// The cards, and the list behind each of them.
+//
+// A card on the Bills page is a figure, and the reader's next question is
+// always *which bills make this up?* — so each card names the list that
+// answers it. These checks pin down that the figure on the card and the
+// list behind it always agree: the same bills, the same count, the same
+// money.
+// ---------------------------------------------------------------------------
+
+// Two suppliers with a bill still open, one that has been paid in full, and
+// one that has only a debit note against it.
+const BOOKS = [
+  { id: 'a1', vendor_name: 'Fresh Co', invoice_date: '2026-12-01', amount: 1000, payment_status: 'unpaid', debit_note: 0 },
+  { id: 'a2', vendor_name: 'Fresh Co', invoice_date: '2026-12-02', amount: 500, payment_status: 'paid', debit_note: 0 },
+  { id: 'b1', vendor_name: 'Bright Ltd', invoice_date: '2026-12-03', amount: 2000, payment_status: 'unpaid', debit_note: 0 },
+  { id: 'b2', vendor_name: 'Bright Ltd', invoice_date: '2026-12-04', amount: 300, payment_status: 'unpaid', debit_note: 300 },
+  { id: 'c1', vendor_name: 'Cool Co', invoice_date: '2026-12-05', amount: 700, payment_status: 'paid', debit_note: 0 },
+  { id: 'c2', vendor_name: 'Dull Co', invoice_date: '2026-12-06', amount: 400, payment_status: 'unpaid', debit_note: 400 },
+];
+
+// The suppliers, the way the page builds them.
+const SUPPLIERS = [...dueBySupplier(BOOKS).values()];
+
+// The figures the four cards carry.
+const stillOwed = SUPPLIERS.reduce((sum, line) => sum + line.net, 0);
+const alreadyPaid = SUPPLIERS.reduce((sum, line) => sum + line.paid, 0);
+const debitNotes = SUPPLIERS.reduce((sum, line) => sum + line.returns, 0);
+const suppliersOwed = SUPPLIERS.filter((line) => line.unpaidCount > 0).length;
+
+// The bills a filter names.
+const billsIn = (filter) => BOOKS.filter((bill) => billMatchesFilter(bill, filter));
+// The suppliers a filter names.
+const suppliersIn = (filter) => SUPPLIERS.filter((line) => supplierMatchesFilter(line, filter));
+
+await check('every card opens a list that exists', () => {
+  assert.equal(BILL_CARDS.length, 4, 'the page has four cards');
+  for (const card of BILL_CARDS) {
+    assert.ok(
+      ['unpaid', 'paid', 'returns', 'owed', 'all'].includes(card.filter),
+      `the list a card opens is one the page knows — ${card.filter}`
+    );
+  }
+  assert.deepEqual(
+    BILL_CARDS.map((card) => card.filter),
+    ['unpaid', 'paid', 'returns', 'owed'],
+    'the four cards open the four lists'
+  );
+});
+
+await check('the suppliers owed card opens the supplier list', () => {
+  // It counts suppliers, so a list of bills would not answer it.
+  const card = BILL_CARDS.find((c) => c.filter === 'owed');
+  assert.equal(card.view, 'supplier', 'the card brings the reader to the suppliers');
+  for (const other of BILL_CARDS.filter((c) => c.filter !== 'owed')) {
+    assert.equal(other.view, null, 'the other cards leave the layout as the reader left it');
+  }
+});
+
+await check('the suppliers owed card and the list behind it are the same number', () => {
+  assert.equal(suppliersOwed, 2, 'two suppliers have a bill still open');
+  assert.equal(
+    suppliersIn('owed').length,
+    suppliersOwed,
+    'the list the card opens has exactly as many suppliers as the card says'
+  );
+});
+
+await check('the already paid card is the sum of the bills behind it', () => {
+  const sum = billsIn('paid').reduce((total, bill) => total + Number(bill.amount || 0), 0);
+  assert.equal(sum, alreadyPaid, 'the money on the card is the money in the list');
+  assert.equal(alreadyPaid, 1200);
+});
+
+await check('the debit notes card is the sum of the bills behind it', () => {
+  const sum = billsIn('returns').reduce((total, bill) => total + Number(bill.debit_note || 0), 0);
+  assert.equal(sum, debitNotes, 'the money on the card is the money in the list');
+  assert.equal(debitNotes, 700);
+});
+
+await check('the still owed card is the sum of what the suppliers list shows', () => {
+  const shown = suppliersIn('unpaid').reduce((sum, line) => sum + line.net, 0);
+  assert.equal(shown, stillOwed, 'the money on the card is the money in the list');
+  assert.equal(stillOwed, 2700);
+});
+
+await check('the two layouts answer who is owed the same way', () => {
+  for (const line of SUPPLIERS) {
+    const open = line.rows.filter((bill) => billMatchesFilter(bill, 'owed')).length;
+    assert.equal(open, line.unpaidCount, `the bills and the supplier count agree for ${line.name}`);
+  }
+});
+
+await check('a supplier with only goods returned is not owed anything', () => {
+  // Dull Co sent goods back and has no bill. The goods come off what is owed
+  // — but there is nothing to come off, so the supplier is owed nothing, and
+  // is not on the list of the suppliers we owe.
+  const dull = SUPPLIERS.find((line) => line.name === 'Dull Co');
+  assert.equal(dull.net, 0);
+  assert.equal(dull.returns, 400, 'the goods are still on the books');
+  assert.equal(supplierMatchesFilter(dull, 'owed'), false, 'but no bill is open');
+});
+
+await check('the page says what the list is showing', () => {
+  const note = showingNote('owed', 'supplier', 2, 4);
+  assert.match(note, /Showing 2 of 4 suppliers/, 'it says how many of the period are shown');
+  assert.match(note, /bill still open/, 'and which ones they are');
+});
+
+await check('the page says so when the list is everything', () => {
+  assert.match(showingNote('all', 'bills', 6, 6), /Showing all 6 bills/);
+});
+
+await check('the empty list says why it is empty', () => {
+  for (const filter of ['unpaid', 'paid', 'returns', 'owed', 'all']) {
+    const note = emptyNote(filter, 'bills');
+    assert.ok(note && note.length > 10, `the ${filter} list says something when it is empty`);
+  }
+  assert.match(emptyNote('unpaid', 'supplier'), /Every bill is paid/);
 });
 
 // The entry order: bills that came in at different moments.
