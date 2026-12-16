@@ -234,9 +234,17 @@ variable-pay-feedback-sync@atelier-hr-drive.iam.gserviceaccount.com
 
 in the Google Cloud project `atelier-hr-drive` (number `187302776196`) — a
 project of its own, with nothing sensitive in it. **Reuse it** — do not create a
-second one. The old account in the sensitive company project
-`my-project-27246-510206` is retired: its key was disabled, and the account
-should be deleted.
+second one.
+
+The old account in the sensitive company project `my-project-27246-510206`
+(`variable-pay-feedback-sync@my-project-27246-510206.iam.gserviceaccount.com`)
+**was deleted on 16 Dec 2026**, together with its one key
+(`edce775e7ba3507af8c7ea704e04fecce96b2490`). It had never been shared with
+the folder or with either sheet, and nothing pointed at it — the key was
+disabled first, the app was checked, and only then was the account removed.
+The project itself was left alone. **The old key file on the office computer
+is dead now**: `scripts/setup-google-sheets.sh` has to be run there again to
+put the new one in its place, or that machine's feedback pull will fail.
 
 The service account needs the **"ERP Website Files"** folder in the
 restaurant's Drive shared with it as **Editor** (Viewer is enough to read, but
