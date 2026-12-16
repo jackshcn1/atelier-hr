@@ -27,6 +27,7 @@ import { NextResponse } from 'next/server';
 import { requirePermission } from '../../../../lib/access.js';
 import { getSupabase } from '../../../../lib/supabaseServer.js';
 import { PERMISSIONS, mergeAccess } from '../../../../lib/permissions.js';
+import { trimOwnLayer } from '../../../../lib/accessTrim.js';
 import { banUser, unbanUser } from '../../../../lib/employeeAccounts.js';
 import { EMPLOYED_STATUSES, hasLeft } from '../../../../lib/employmentStatus.js';
 
@@ -251,8 +252,8 @@ export async function POST(req) {
   // person's own layer, so it replaces what was there.
   if (scope === 'user-bulk') {
     const subject = String(body?.subject || '');
-    const given = body?.permissions;
-    if (!subject || !given || typeof given !== 'object') {
+    const asked = body?.permissions;
+    if (!subject || !asked || typeof asked !== 'object') {
       return NextResponse.json({ error: 'Who, and what?' }, { status: 400 });
     }
     const people = await readPeople();
@@ -272,11 +273,16 @@ export async function POST(req) {
     // name the person — so the same person is always found in the same place.
     const rowKey = String(person.subject);
     // The powers that cannot be given away are not in a preset either.
-    const own = {};
-    for (const [k, v] of Object.entries(given)) {
+    const given = {};
+    for (const [k, v] of Object.entries(asked)) {
       if (!PERMISSIONS[k] || PERMISSIONS[k].adminOnly) continue;
-      own[k] = v === true;
+      given[k] = v === true;
     }
+    // **The own layer is an override, not a copy of the blanket.** What
+    // everybody already gets is not written down again — so the blanket keeps
+    // governing it, and this person's layer says only what is theirs. The
+    // answer in force is the same either way; only the wording is shorter.
+    const own = trimOwnLayer(await readBlanket(), given).own;
     if (Object.keys(own).length === 0) {
       await getSupabase().from('employee_access').delete().eq('subject', rowKey);
     } else {
