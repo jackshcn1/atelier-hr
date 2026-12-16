@@ -162,6 +162,60 @@ function DateCell({ bill }) {
   return <td className="table-cell text-ink-soft">{bill.invoice_date || '—'}</td>;
 }
 
+/**
+ * The month the cost belongs to.
+ *
+ * **A bill is dated when it is raised, and a cost is incurred when it
+ * happens** — so the month a bill is counted in is not always the month it is
+ * dated in. KSEB raises its power bill on the first, for the month before.
+ *
+ * The month is a control: click it to say which month the bill is really for.
+ */
+function PeriodCell({ bill, editing, draft, saving, onEdit, onChange, onSave, onCancel }) {
+  if (!editing) {
+    return (
+      <td className="table-cell">
+        <button
+          onClick={onEdit}
+          title="Change which month this bill belongs to"
+          className="text-left hover:underline whitespace-nowrap"
+        >
+          {bill.period_label || '—'}
+        </button>
+      </td>
+    );
+  }
+
+  return (
+    <td className="table-cell">
+      <div className="flex flex-col gap-1.5">
+        <input
+          type="date"
+          value={draft.start}
+          onChange={(e) => onChange({ ...draft, start: e.target.value })}
+          aria-label="The cost is from"
+          className="border border-rule rounded px-2 py-1 text-xs bg-surface"
+        />
+        <input
+          type="date"
+          value={draft.end}
+          onChange={(e) => onChange({ ...draft, end: e.target.value })}
+          aria-label="The cost is to"
+          className="border border-rule rounded px-2 py-1 text-xs bg-surface"
+        />
+        <div className="flex items-center gap-3">
+          <button onClick={onSave} disabled={saving} className="text-accent text-xs hover:underline">
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+          <button onClick={onCancel} className="text-ink-muted text-xs hover:underline">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </td>
+  );
+}
+
 /** What the bill is for. A debit note comes off, so it is shown as a minus. */
 function AmountCell({ bill }) {
   const isDebitNote = Number(bill.debit_note || 0) > 0;
@@ -277,6 +331,11 @@ export default function BillsPage() {
   const [checking, setChecking] = useState(false);
   const [checkResult, setCheckResult] = useState(null);
 
+  // The month a bill belongs to, while it is being changed. The bill's own id
+  // is what is held — the draft is the two ends of the period.
+  const [periodEdit, setPeriodEdit] = useState(null);
+  const [periodSaving, setPeriodSaving] = useState(false);
+
   const load = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -297,6 +356,46 @@ export default function BillsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Change which month a bill belongs to.
+  //
+  // The period is written into the **accountant's sheet**, which is the
+  // record the books follow, and the sheet is then pulled into the books — the
+  // same way a payment is recorded.
+  const openPeriod = (bill) =>
+    setPeriodEdit({
+      id: bill.id,
+      start: String(bill.period_start || '').slice(0, 10),
+      end: String(bill.period_end || '').slice(0, 10),
+    });
+
+  const savePeriod = async () => {
+    if (!periodEdit) return;
+    setPeriodSaving(true);
+    try {
+      const res = await fetch('/api/finance/expenses/period', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: periodEdit.id,
+          period_start: periodEdit.start,
+          period_end: periodEdit.end,
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setPeriodEdit(null);
+        setMessage('That bill now belongs to the month you set.');
+        await load();
+      } else {
+        setMessage(json.error || 'That could not be changed.');
+      }
+    } catch (error) {
+      setMessage('That could not be changed.');
+    } finally {
+      setPeriodSaving(false);
+    }
+  };
 
   // Mark a bill paid (or unpaid again).
   //
@@ -501,6 +600,11 @@ export default function BillsPage() {
           <p className="page-purpose text-ink-soft text-base lg:text-lg mt-3">
             What the restaurant owes its suppliers. The bills come from the nightly Petpooja pull;
             a bill typed by hand sits in the same list.
+          </p>
+          <p className="text-sm text-ink-soft mt-3">
+            <strong className="font-medium text-ink">For</strong> is the month the cost belongs to,
+            which is not always the month the bill is dated in — KSEB raises its power bill on the
+            first, for the month before. Click the month to change it.
           </p>
         </div>
 
@@ -783,6 +887,7 @@ export default function BillsPage() {
                       <th className="table-cell text-left">Supplier</th>
                       <th className="table-cell text-left">Bill</th>
                       <th className="table-cell text-left">Dated</th>
+                      <th className="table-cell text-left">For</th>
                       <th className="table-cell text-right">Amount</th>
                       <th className="table-cell text-right">Status</th>
                       <th className="table-cell text-right">Action</th>
@@ -796,6 +901,16 @@ export default function BillsPage() {
                         <SupplierCell bill={bill} />
                         <BillCell bill={bill} />
                         <DateCell bill={bill} />
+                        <PeriodCell
+                          bill={bill}
+                          editing={periodEdit?.id === bill.id}
+                          draft={periodEdit || { start: '', end: '' }}
+                          saving={periodSaving}
+                          onEdit={() => openPeriod(bill)}
+                          onChange={setPeriodEdit}
+                          onSave={savePeriod}
+                          onCancel={() => setPeriodEdit(null)}
+                        />
                         <AmountCell bill={bill} />
                         <StatusCell bill={bill} />
                         <ActionCell
@@ -849,6 +964,7 @@ export default function BillsPage() {
                           <th className="table-cell w-8" />
                           <th className="table-cell text-left">Bill</th>
                           <th className="table-cell text-left">Date</th>
+                          <th className="table-cell text-left">For</th>
                           <th className="table-cell text-right">Amount</th>
                           <th className="table-cell text-right">Status</th>
                           <th className="table-cell text-right">Action</th>
@@ -862,6 +978,16 @@ export default function BillsPage() {
                               <PickCell bill={bill} selected={selected} onToggle={toggleSelected} />
                               <BillCell bill={bill} />
                               <DateCell bill={bill} />
+                              <PeriodCell
+                                bill={bill}
+                                editing={periodEdit?.id === bill.id}
+                                draft={periodEdit || { start: '', end: '' }}
+                                saving={periodSaving}
+                                onEdit={() => openPeriod(bill)}
+                                onChange={setPeriodEdit}
+                                onSave={savePeriod}
+                                onCancel={() => setPeriodEdit(null)}
+                              />
                               <AmountCell bill={bill} />
                               <StatusCell bill={bill} />
                               <ActionCell

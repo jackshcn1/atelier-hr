@@ -20,6 +20,7 @@
     "backfill:finance": "node scripts/backfill-finance-history.mjs",
     "verify:invoice": "node scripts/verify-invoice-upload.mjs",
     "test:forecast": "node tests/finance-forecast-verify.mjs",
+    "test:cost-period": "node tests/cost-period-verify.mjs",
     "test:bills": "node tests/finance-bills-verify.mjs",
     "test:debit-notes": "node tests/debit-notes-verify.mjs",
     "test:customers": "node tests/customer-parsers-verify.mjs",

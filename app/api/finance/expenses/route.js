@@ -3,6 +3,7 @@ import { getSupabase, readAllRows } from '../../../../lib/supabaseServer.js';
 import { financePeriod } from '../../../../lib/financePeriod.js';
 import { cleanExpensePatch, normalizePaymentStatus, PAID } from '../../../../lib/expenseHelpers.js';
 import { vendorNameKey } from '../../../../lib/vendorName.js';
+import { periodLabel, resolvePeriod, ruleFor, vendorRuleMap } from '../../../../lib/costPeriod.js';
 import { dueBySupplier, supplierDue } from '../../../../lib/debitNotes.js';
 
 // The expenses are the bills — what the restaurant has bought and what it
@@ -71,6 +72,24 @@ export async function GET(request) {
       return normalizePaymentStatus(row.payment_status) === paymentStatus;
     });
 
+    // The month each bill belongs to.
+    //
+    // **A bill is dated when it is raised, and a cost is incurred when it
+    // happens** — so the month a bill is counted in is the period it covers,
+    // not the date on it. The period is resolved here, once, so the list can
+    // say which month each bill falls in and the owner can see which one is
+    // worth changing.
+    const { data: vendorRows } = await supabase.from('vendors').select('name, bill_period_rule');
+    const rules = vendorRuleMap(vendorRows || []);
+    const withPeriod = filtered.map((row) => {
+      const billPeriod = resolvePeriod(row, ruleFor(row.vendor_name, rules));
+      return {
+        ...row,
+        period_label: periodLabel(billPeriod),
+        period_source: billPeriod.source,
+      };
+    });
+
     if (view === 'bills') {
       return Response.json({
         success: true,
@@ -78,13 +97,13 @@ export async function GET(request) {
           period: period
             ? { key: period.key, label: period.label, start: period.start, end: period.end, through: period.through }
             : null,
-          vendors: billsByVendor(filtered),
-          totals: billTotals(filtered),
+          vendors: billsByVendor(withPeriod),
+          totals: billTotals(withPeriod),
         },
       });
     }
 
-    return Response.json({ success: true, data: filtered });
+    return Response.json({ success: true, data: withPeriod });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 500 });
   }

@@ -85,6 +85,11 @@ function entryId() {
       // paid before it was entered keeps both.
       'Payment Mode': body.paymentMode || '',
       'Bank Reference': body.bankReference || '',
+      // The period the cost covers, when the person entering the bill said
+      // so. **Left empty when they did not** — then the supplier's rule
+      // decides, and the month the bill is dated in is the last resort.
+      'Cost From': body.costFrom || '',
+      'Cost To': body.costTo || '',
     };
   }
 
@@ -222,6 +227,29 @@ export async function POST(request) {
       return Response.json({ success: false, error: 'The paid-on date is not a date.' }, { status: 400 });
     }
 
+    // The period the cost covers — the month the bill belongs to, whatever day
+    // the invoice was raised. It is optional: without it, the supplier's rule
+    // decides, and failing that the month the bill is dated in.
+    const costFrom = String(body.costFrom || '').trim();
+    const costTo = String(body.costTo || '').trim();
+    for (const [label, value] of [['Cost from', costFrom], ['Cost to', costTo]]) {
+      if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return Response.json({ success: false, error: `${label} is not a date.` }, { status: 400 });
+      }
+    }
+    if ((costFrom && !costTo) || (!costFrom && costTo)) {
+      return Response.json(
+        { success: false, error: 'Give both ends of the period, or neither.' },
+        { status: 400 },
+      );
+    }
+    if (costFrom && costTo && costFrom > costTo) {
+      return Response.json(
+        { success: false, error: 'The period ends before it starts.' },
+        { status: 400 },
+      );
+    }
+
     const row = {
       type,
       costType,
@@ -234,6 +262,10 @@ export async function POST(request) {
       // How the bill was paid, and the bank's reference for it.
       paymentMode: String(body.paymentMode || '').trim(),
       bankReference: String(body.bankReference || '').trim(),
+      // The period the cost covers. Empty when the person entering the bill
+      // did not say — the supplier's rule decides then.
+      costFrom,
+      costTo,
       // The link to the invoice itself. It is only ever a link, and only ever
       // an https one — anything else is dropped rather than written down.
       attachment: cleanAttachment(body.attachment) || '',

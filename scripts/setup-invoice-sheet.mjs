@@ -2,7 +2,7 @@
  * scripts/setup-invoice-sheet.mjs — prepare the accountant's invoice sheet.
  *
  * The sheet is a Google Form's response sheet, and its questions do not hold
- * everything the books need. Three columns are added to the tab:
+ * everything the books need. The columns this system adds are:
  *
  *   Supplier        who the bill was paid to. The Form has no supplier
  *                   question for the variable and fixed blocks, so the
@@ -11,6 +11,11 @@
  *   Entry ID        the row's own identity. The site's entry form writes it,
  *                   and it is what lets a corrected entry be found again.
  *   Invoice Number  the invoice number, when there is one.
+ *   Description     what the bill was for, in a line of its own.
+ *   Payment Mode    how it was paid.
+ *   Bank Reference  the bank's own reference for the payment.
+ *   Cost From       the period the cost covers — the month the bill belongs
+ *   Cost To         to, whatever day the invoice was raised.
  *
  * The columns are added at the end of the tab, so they do not move the
  * Form's own columns. The importer finds every column by its heading, so

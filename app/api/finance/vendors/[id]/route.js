@@ -51,7 +51,8 @@ export async function GET(request, { params }) {
         .from('expenses')
         .select(
           'id, vendor_name, invoice_number, invoice_date, amount, debit_note, payment_status, ' +
-            'payment_date, payment_mode, bank_reference, description, category, source, invoice_attachment'
+            'payment_date, payment_mode, bank_reference, description, category, source, invoice_attachment, ' +
+            'period_start, period_end, period_source'
         )
         .order('id')
         .range(from, to)

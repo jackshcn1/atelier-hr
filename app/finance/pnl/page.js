@@ -5,6 +5,21 @@ import Link from 'next/link';
 import MonthPicker, { monthFromLocation, setMonthInLocation } from '../../components/MonthPicker';
 
 /**
+ * Money, the way the rest of Finance shows it — whole rupees.
+ *
+ * A bill that covers several months carries a share of each, so a month's costs
+ * can work out to a third of a rupee. A page that printed three decimals
+ * ("₹17,61,695.333") read like a mistake, so the statement rounds, and it shows
+ * the same figure for a month as the Costs page does.
+ */
+const money = (value) =>
+  new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(Number(value) || 0);
+
+/**
  * The P&L statement, for a plain calendar month.
  *
  * The figures used to be placeholders — a hardcoded revenue of 50 lakh and
@@ -125,38 +140,38 @@ export default function PnLPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
           <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Revenue</p>
-            <p className="text-ink text-3xl font-medium">₹{revenue.toLocaleString('en-IN')}</p>
+            <p className="text-ink text-3xl font-medium">₹{money(revenue)}</p>
             <p className="text-xs text-ink-muted mt-2">
               {revenue_synced ? `Petpooja sales to ${revenue_as_of}` : 'Not synced yet for this month'}
             </p>
           </div>
           <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Total Expenses</p>
-            <p className="text-ink text-3xl font-medium">₹{total_expenses.toLocaleString('en-IN')}</p>
+            <p className="text-ink text-3xl font-medium">₹{money(total_expenses)}</p>
             <p className="text-xs text-ink-muted mt-2">
-              Cost of revenue ₹{cost_of_revenue.toLocaleString('en-IN')} + operating ₹{operating_costs.toLocaleString('en-IN')}
+              Cost of revenue ₹{money(cost_of_revenue)} + operating ₹{money(operating_costs)}
             </p>
           </div>
           <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Gross Profit</p>
-            <p className="text-ink text-3xl font-medium">₹{gross_profit.toLocaleString('en-IN')}</p>
+            <p className="text-ink text-3xl font-medium">₹{money(gross_profit)}</p>
             <p className="text-xs text-ink-muted mt-2">Revenue minus the variable costs of the month</p>
           </div>
           <div className="panel bg-surface border border-accent rounded-card p-6">
             <p className="text-ink text-sm font-medium mb-2 uppercase tracking-wide">Operating Profit</p>
-            <p className="text-ink text-3xl font-medium">₹{operating_profit.toLocaleString('en-IN')}</p>
+            <p className="text-ink text-3xl font-medium">₹{money(operating_profit)}</p>
             <p className="text-xs text-ink-muted mt-2">After the month's standing costs</p>
           </div>
           <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Operating Costs</p>
-            <p className="text-ink text-3xl font-medium">₹{operating_costs.toLocaleString('en-IN')}</p>
+            <p className="text-ink text-3xl font-medium">₹{money(operating_costs)}</p>
             <p className="text-xs text-ink-muted mt-2">
-              Staff salary ₹{(salary?.amount || 0).toLocaleString('en-IN')} · fixed costs and petty cash
+              Staff salary ₹{money(salary?.amount)} · fixed costs and petty cash
             </p>
           </div>
           <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Staff Salary</p>
-            <p className="text-ink text-3xl font-medium">₹{(salary?.amount || 0).toLocaleString('en-IN')}</p>
+            <p className="text-ink text-3xl font-medium">₹{money(salary?.amount)}</p>
             <p className="text-xs text-ink-muted mt-2">
               {salary?.state === 'actual'
                 ? `Actual — the payroll for ${salary.cycle.start} → ${salary.cycle.end} has been processed`
@@ -165,7 +180,7 @@ export default function PnLPage() {
           </div>
           <div className={`panel bg-surface border ${netLine.border} rounded-card p-6`}>
             <p className={`${netLine.text} text-sm font-medium mb-2 uppercase tracking-wide`}>{netLine.label}</p>
-            <p className={`${netLine.text} text-3xl font-medium`}>₹{Math.abs(net_profit).toLocaleString('en-IN')}</p>
+            <p className={`${netLine.text} text-3xl font-medium`}>₹{money(Math.abs(net_profit))}</p>
             <p className="text-xs text-ink-muted mt-2">
               {isProfit ? 'Operating profit' : 'Operating loss'} — no interest, depreciation or tax is on the books yet
             </p>
