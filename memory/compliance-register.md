@@ -91,7 +91,7 @@ the paperwork. The same two secrets are used; no new ones.
 
 **The mail is switched on.** The sending account is **`apirishab@gmail.com`**
 (a dedicated address, not the owner's personal one) and the mail lands at
-**`atelier.trivandrum@gmail.com`** — the sender and the receiver are two
+**`ateliernextplate@gmail.com`** — the sender and the receiver are two
 separate settings (`SMTP_USER` and `NOTIFICATION_EMAIL`), because the app
 lets them differ. On Vercel production: `SMTP_USER`, `SMTP_PASS` and
 `NOTIFICATION_EMAIL` are set as secrets.
