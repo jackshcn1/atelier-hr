@@ -361,22 +361,49 @@ export default function BillsPage() {
   const listRef = useRef(null);
   const [drillTick, setDrillTick] = useState(0);
 
+  // The bills could not be loaded.
+  //
+  // When this happens the figures are **unknown** — so the cards are not
+  // drawn at all. A card reading ₹0 because nothing arrived is worse than no
+  // card, because ₹0 is a figure a reader believes.
+  const [loadError, setLoadError] = useState('');
+
+  // Whether the load has already been tried again on its own.
+  const retried = useRef(false);
+
   const load = useCallback(async () => {
     setIsLoading(true);
     try {
       const res = await fetch('/api/finance/expenses');
       const json = await res.json();
-      if (json.success) {
-        setBills(json.data || []);
+      // The figures are only real if the bills actually came back. A reply
+      // that says nothing, or says nothing about the bills, is a failure —
+      // not an empty set of bills.
+      if (json.success && Array.isArray(json.data)) {
+        setBills(json.data);
+        setLoadError('');
+        retried.current = false;
       } else {
-        setMessage(json.error || 'Could not load the bills.');
+        setLoadError(json.error || 'The bills could not be read.');
       }
     } catch (error) {
-      setMessage('Could not load the bills.');
+      setLoadError('The bills could not be read.');
     } finally {
       setIsLoading(false);
     }
   }, []);
+
+  // The load is tried once more on its own, a few seconds later.
+  //
+  // The usual cause is a momentary one — the site being replaced under the
+  // page, or the network dropping — and by then it is over. One retry, not a
+  // loop: a reader who is told twice gets told twice.
+  useEffect(() => {
+    if (!loadError || retried.current) return;
+    retried.current = true;
+    const timer = setTimeout(load, 4000);
+    return () => clearTimeout(timer);
+  }, [loadError, load]);
 
   useEffect(() => {
     load();
@@ -653,6 +680,45 @@ export default function BillsPage() {
     [bills, selected]
   );
   const selectedTotal = selectedBills.reduce((sum, bill) => sum + Number(bill.amount || 0), 0);
+
+  // The bills could not be loaded, so the figures are unknown.
+  //
+  // The page says so, in place — rather than showing cards that read ₹0,
+  // because ₹0 is a figure a reader believes, and here it would be a lie.
+  if (loadError) {
+    return (
+      <main className="min-h-screen bg-page text-ink">
+        <div className="max-w-shell mx-auto px-6 py-16 lg:py-24">
+          <div className="flex items-center gap-3 mb-6">
+            <Link href="/finance" className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
+              ← Back to Finance
+            </Link>
+            <span className="text-ink-muted text-sm">Finance / Bills</span>
+          </div>
+
+          <div className="page-head mb-10">
+            <h1 className="page-title font-serif text-4xl lg:text-5xl">Bills</h1>
+            <p className="page-purpose text-ink-soft text-base lg:text-lg mt-3">
+              What the restaurant owes its suppliers.
+            </p>
+          </div>
+
+          <div className="bg-bad-wash border border-bad/40 rounded-card p-6 max-w-2xl">
+            <p className="text-ink font-medium mb-1">The bills could not be loaded</p>
+            <p className="text-sm text-ink-soft mb-5">{loadError}</p>
+            <button
+              type="button"
+              onClick={load}
+              disabled={isLoading}
+              className="btn-secondary text-sm px-4 py-2 disabled:opacity-50"
+            >
+              {isLoading ? 'Trying again…' : 'Try again'}
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-page text-ink">

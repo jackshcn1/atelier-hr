@@ -101,6 +101,27 @@ The chip row (*Not paid yet / Paid / Debit notes / Suppliers owed / All
 bills*) says the same thing in plain words, so the open list can be seen from
 either place.
 
+## A page that could not load shows no figure
+
+**A figure that is unknown must never look like a figure.**
+
+The page fetches the bills once, when it opens. When that fetch fails — the
+site being replaced under the page, the network dropping — the bills are
+**unknown**, and the old page drew its four cards at ₹0 anyway. ₹0 is a
+number a reader believes, and it was a lie: nothing had been read at all.
+
+So now, when the bills do not arrive:
+
+- the four cards are **not drawn** — no figure of any kind is on the page;
+- the page says *The bills could not be loaded*, and why;
+- it offers a **Try again** button;
+- and it retries **once on its own**, a few seconds later, because the usual
+  cause is a momentary one and by then it is over. One retry, not a loop.
+
+The check for it is `tests/bills-page-verify.mjs` (`npm run test:bills-page`),
+which breaks the API on purpose and proves that no ₹0 appears, that the page
+offers the retry, and that the figures come back when the bills do.
+
 ## The times are read in IST
 
 The books keep the moment in UTC and the people reading them are in IST.
