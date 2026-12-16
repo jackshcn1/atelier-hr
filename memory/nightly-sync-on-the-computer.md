@@ -116,6 +116,14 @@ password. The computer's pull strips them, the way `setup-smtp-alerts.sh`
 strips them for the server; without that, the password is 19 characters long
 and every mail is refused.
 
+**A secret on the server cannot be read back.** Vercel keeps a secret
+environment variable's value forever hidden — the API returns a placeholder
+for it, a build never receives it, and the dashboard says "Secret" with
+nothing to reveal. So the copy of the app password on the server is gone
+for good if it is lost: the only way to put a working one there is to make
+a new app password and **replace** it, which needs no knowledge of the old
+value.
+
 **Who sends and who receives (16 Dec 2026):** the sending account is
 **`apirishab@gmail.com`** — the account the project moved to — and the mail
 lands at **`ateliernextplate@gmail.com`**. The sender and the receiver are
