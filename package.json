@@ -13,6 +13,7 @@
     "test:finance-routes": "node tests/finance-routes-verify.mjs",
     "test:invoice-sheet": "node tests/invoice-sheet-verify.mjs",
     "test:service-account": "node tests/service-account-verify.mjs",
+    "test:nightly-mail": "node tests/nightly-mail-verify.mjs",
     "test:petty-cash": "node tests/petty-cash-verify.mjs",
     "test:drive": "node tests/google-drive-verify.mjs",
     "test:backfill": "node tests/sync-backfill-verify.mjs",

@@ -84,7 +84,22 @@ failed.
 The engine sends its own failure mail when a report fails. The nightly
 switches that off (`SYNC_FAILURE_EMAIL=off`) and sends **one** mail a day
 itself, because a failed morning plus a noon retry would otherwise be two
-mails for the same thing. The mail says the books were not pulled, and why.
+mails for the same thing.
+
+**The mail reports what actually happened.** It is decided in
+`lib/nightlyPull.js` (`pullMailOutcome`), after the pull, not before:
+
+- the pull finished → the mail says **the books are up to date**;
+- the pull did not finish → the mail says the books were not pulled, and
+  says what failed;
+- the pull finished on time → no mail at all.
+
+It used to be wrong in a way that mattered. The mail went out *before* the
+pull, so it could only ever describe the moment before it: it said the books
+were missed even on a day when the noon pull went on to finish and put
+everything right. Worse, because that mail marked the day as "already told",
+the mail that reports an **actual failure** never went out at all — a real
+failure was reported as a missed morning pull.
 
 The mail needs a Gmail **app password** in `~/.atelier-smtp-pass`. Without
 it the pull still works and only the mail is skipped.
@@ -134,9 +149,10 @@ state file and the noon checkpoint), which is the computer's own business.
 
 A machine that is switched off cannot send a mail. If the office computer is
 off for a day, nothing says so — the books are simply a day behind. The noon
-checkpoint covers a computer that is on but was shut in the morning; it does
-not cover a machine that is never switched on at all. That is the trade this
-design makes, and it is the owner's to know.
+run covers a computer that is on but was shut in the morning: it does the
+morning's work and says the books are up to date. It does not cover a
+machine that is never switched on at all. That is the trade this design
+makes, and it is the owner's to know.
 
 **How to apply:** when the owner asks why the books are a day behind, check
 the launchd log (`~/Library/Logs/Atelier/nightly-sync.log`) and the state
