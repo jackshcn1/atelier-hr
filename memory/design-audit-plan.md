@@ -122,7 +122,7 @@ shadows"*, so the colour went and the shadows stood. On 16 Dec, after looking
 at the live site and saying he still saw no change, he asked for the rest:
 **flat panels everywhere**, the hairline doing the work.
 
-What the sweep did, across 34 pages and four shared components:
+What the sweep did, across the whole site — every page and shared component:
 
 - **Every flat panel and card lost its shadow.** The old language was a drop
   shadow on a card, which made a flat surface read as a thing floating above
@@ -144,6 +144,16 @@ What the sweep did, across 34 pages and four shared components:
 payslip and the petty-cash voucher. They are a sheet of paper on a desk, not a
 panel, and their shadow is already switched off in `@media print` so the
 printer sends a clean page.
+
+**The day-closing module joined the sweep on 16 Dec 2026.** It was written
+after the sweep had been made — six pages that landed on `main` between
+14 and 16 Dec — and it kept the two habits the sweep was about: a panel
+with `shadow-sm` on it, and a panel left on `bg-white` rather than on the
+house surface. They are the owner's most-used pages, so leaving them would
+have meant the first thing he saw after the sweep went out was a row of
+shadowed panels saying the sweep had missed. **A sweep is not done when the
+branch is merged; it is done when the newest pages are on the same
+language.** Any module built after a sweep must be swept before it ships.
 
 ## The two pages the gate blocked — opened on 12 Dec 2026
 
