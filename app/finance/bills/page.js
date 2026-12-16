@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { normalizePaymentStatus, sourceText } from '../../../lib/expenseHelpers.js';
 import { monthLabel, todayInIST } from '../../../lib/financePeriod.js';
@@ -10,6 +10,10 @@ import {
   billsInEntryOrder,
   entryStamp,
   periodNote,
+  supplierMatchesFilter,
+  showingNote,
+  emptyNote,
+  BILL_CARDS,
 } from '../../../lib/financeBills.js';
 import { dueBySupplier } from '../../../lib/debitNotes.js';
 
@@ -17,12 +21,26 @@ import { dueBySupplier } from '../../../lib/debitNotes.js';
 // else is not a link we put there.
 const isDriveLink = (value) => String(value || '').startsWith('https://drive.google.com/');
 
+// The four cards, and the list each one opens.
+//
+// A card is a figure, and the reader's next question is always *which bills
+// make that up?* — so each card drives the filter that finds them, and the
+// list below the cards is the answer. The rules live in `lib/financeBills.js`
+// so the card and the list cannot disagree about what a figure is made of.
+//
+// The chips below say the same thing in plain words, so the reader can see
+// which list is open from either place.
 const FILTERS = [
   { value: 'unpaid', label: 'Not paid yet' },
   { value: 'paid', label: 'Paid' },
   { value: 'returns', label: 'Debit notes' },
+  { value: 'owed', label: 'Suppliers owed' },
   { value: 'all', label: 'All bills' },
 ];
+
+// The card that opens a given list. The rules are in
+// `lib/financeBills.js`, so the card and the list below it cannot disagree.
+const cardFor = (filter) => BILL_CARDS.find((card) => card.filter === filter);
 
 // How the list is laid out.
 //
@@ -336,6 +354,13 @@ export default function BillsPage() {
   const [periodEdit, setPeriodEdit] = useState(null);
   const [periodSaving, setPeriodSaving] = useState(false);
 
+  // The list of bills, and the count of times a card has been clicked.
+  //
+  // The count is what brings the list into view after a card is clicked: the
+  // cards are at the top of the page and the list is well below them.
+  const listRef = useRef(null);
+  const [drillTick, setDrillTick] = useState(0);
+
   const load = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -356,6 +381,36 @@ export default function BillsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Open the list behind a card.
+  //
+  // The card is a figure; the reader wants to see the bills behind it, and
+  // the list below is those bills. So the card sets the filter — and brings
+  // the list into view, because the cards are at the top of the page and the
+  // list is a long way below them.
+  //
+  // The card says which layout it needs; the others leave the reader in the
+  // layout they chose, because a bill-by-bill list answers "which bills" just
+  // as well as a supplier list does.
+  const drill = (card) => {
+    setFilter(card.filter);
+    if (card.view) setView(card.view);
+    setDrillTick((n) => n + 1);
+  };
+
+  // A card is a button, so it has to say which one is open.
+  //
+  // The accent is the app's "this is the one" colour, and only one card is
+  // open at a time — so it is used once on the page, as it should be.
+  const cardClass = (key) =>
+    `bg-surface border rounded-card p-6 text-left w-full transition-colors ${
+      filter === key ? 'border-accent ring-1 ring-accent' : 'border-rule hover:border-ink-muted'
+    }`;
+
+  useEffect(() => {
+    if (!drillTick) return;
+    listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [drillTick]);
 
   // Change which month a bill belongs to.
   //
@@ -553,12 +608,12 @@ export default function BillsPage() {
     }))
     .sort((a, b) => (sort === 'name' ? a.vendor.localeCompare(b.vendor) : b.net - a.net));
 
-  const visible = vendors.filter((line) => {
-    if (filter === 'unpaid') return line.unpaidCount > 0 || line.returns > 0;
-    if (filter === 'paid') return line.paid > 0;
-    if (filter === 'returns') return line.returns > 0;
-    return true;
-  });
+  // The suppliers the filter names.
+  //
+  // The rule is in `lib/financeBills.js` — the same rule the bill list uses,
+  // seen from the supplier's side — so the two layouts can never disagree
+  // about who is owed.
+  const visible = vendors.filter((line) => supplierMatchesFilter(line, filter));
 
   // The same bills, one row each, in the order they were entered into the
   // books.
@@ -577,6 +632,20 @@ export default function BillsPage() {
   const grandReturns = vendors.reduce((sum, line) => sum + line.returns, 0);
   const grandReturnsOpen = vendors.reduce((sum, line) => sum + line.returnsOpen, 0);
   const unpaidCount = vendors.reduce((sum, line) => sum + line.unpaidCount, 0);
+
+  // The suppliers we owe, with a bill still open. This is the number on the
+  // **suppliers owed** card, and it is the length of the list the card opens
+  // — the two always agree.
+  const suppliersOwed = vendors.filter((line) => line.unpaidCount > 0).length;
+
+  // What the list is showing, in words — so the reader can tell, without
+  // counting, whether the list has been narrowed.
+  const showingText = showingNote(
+    filter,
+    view,
+    view === 'bills' ? billRows.length : visible.length,
+    view === 'bills' ? scoped.length : vendors.length
+  );
 
   // The bills that are picked for a payment.
   const selectedBills = useMemo(
@@ -608,35 +677,79 @@ export default function BillsPage() {
           </p>
         </div>
 
+        {/* The four figures of the period.
+
+            Each one is a button. The reader's next question after a figure is
+            always *which bills make this up?* — and the list below is those
+            bills — so clicking a card opens the list behind it and says which
+            one is open. The card that is open says so on its face. */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-          <div className="panel bg-surface border border-rule rounded-card p-6">
-            <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Still owed</p>
+          <button
+            type="button"
+            onClick={() => drill(cardFor('unpaid'))}
+            aria-pressed={filter === 'unpaid'}
+            className={cardClass('unpaid')}
+          >
+            <p className="flex items-baseline justify-between gap-2 mb-2">
+              <span className="text-ink-muted text-sm font-medium uppercase tracking-wide">
+                Still owed
+              </span>
+              {filter === 'unpaid' && <span className="text-accent text-xs font-medium">Showing</span>}
+            </p>
             <p className="text-ink text-3xl font-medium">₹{grandUnpaid.toLocaleString('en-IN')}</p>
             <p className="text-xs text-ink-soft mt-1">
               {unpaidCount} unpaid bill(s){' '}
               {grandReturnsOpen > 0 &&
                 `· ₹${grandUnpaidGross.toLocaleString('en-IN')} less ₹${grandReturnsOpen.toLocaleString('en-IN')} of goods returned`}
             </p>
-          </div>
-          <div className="panel bg-surface border border-rule rounded-card p-6">
-            <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Already paid</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => drill(cardFor('paid'))}
+            aria-pressed={filter === 'paid'}
+            className={cardClass('paid')}
+          >
+            <p className="flex items-baseline justify-between gap-2 mb-2">
+              <span className="text-ink-muted text-sm font-medium uppercase tracking-wide">
+                Already paid
+              </span>
+              {filter === 'paid' && <span className="text-accent text-xs font-medium">Showing</span>}
+            </p>
             <p className="text-ink text-3xl font-medium">₹{grandPaid.toLocaleString('en-IN')}</p>
             <p className="text-xs text-ink-soft mt-1">Marked settled</p>
-          </div>
-          <div className="panel bg-surface border border-rule rounded-card p-6">
-            <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Debit notes</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => drill(cardFor('returns'))}
+            aria-pressed={filter === 'returns'}
+            className={cardClass('returns')}
+          >
+            <p className="flex items-baseline justify-between gap-2 mb-2">
+              <span className="text-ink-muted text-sm font-medium uppercase tracking-wide">
+                Debit notes
+              </span>
+              {filter === 'returns' && <span className="text-accent text-xs font-medium">Showing</span>}
+            </p>
             <p className="text-ink text-3xl font-medium">₹{grandReturns.toLocaleString('en-IN')}</p>
             <p className="text-xs text-ink-soft mt-1">
               Goods returned to suppliers — ₹{grandReturnsOpen.toLocaleString('en-IN')} of it still comes off what is owed
             </p>
-          </div>
-          <div className="panel bg-surface border border-rule rounded-card p-6">
-            <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Suppliers owed</p>
-            <p className="text-ink text-3xl font-medium">
-              {vendors.filter((v) => v.unpaidCount > 0).length}
+          </button>
+          <button
+            type="button"
+            onClick={() => drill(cardFor('owed'))}
+            aria-pressed={filter === 'owed'}
+            className={cardClass('owed')}
+          >
+            <p className="flex items-baseline justify-between gap-2 mb-2">
+              <span className="text-ink-muted text-sm font-medium uppercase tracking-wide">
+                Suppliers owed
+              </span>
+              {filter === 'owed' && <span className="text-accent text-xs font-medium">Showing</span>}
             </p>
+            <p className="text-ink text-3xl font-medium">{suppliersOwed}</p>
             <p className="text-xs text-ink-soft mt-1">With an open bill</p>
-          </div>
+          </button>
         </div>
 
         {/* The totals are of the bills in the period — so when a period is
@@ -855,16 +968,23 @@ export default function BillsPage() {
 
         {message && <p className="mb-4 text-sm text-ink-soft">{message}</p>}
 
+        {/* What the list is showing.
+
+            The reader has to be able to tell, without counting rows, which
+            bills are in it — and clicking a card further up the page brings
+            this line into view. */}
+        {!isLoading && (
+          <p ref={listRef} className="text-xs text-ink-soft mb-4 scroll-mt-4">
+            {showingText}
+          </p>
+        )}
+
         {isLoading ? (
           <p className="py-12 text-center text-ink-soft">Loading the bills…</p>
         ) : (view === 'bills' ? billRows.length : visible.length) === 0 ? (
           <div className="panel bg-surface border border-rule rounded-card p-12 text-center">
             <p className="text-ink font-medium mb-2">Nothing here</p>
-            <p className="text-sm text-ink-soft">
-              {filter === 'unpaid'
-                ? 'Every bill is paid. Nothing is outstanding.'
-                : 'No bills match this filter.'}
-            </p>
+            <p className="text-sm text-ink-soft">{emptyNote(filter, view)}</p>
           </div>
         ) : view === 'bills' ? (
           <>
