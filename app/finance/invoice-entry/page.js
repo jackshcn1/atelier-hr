@@ -212,7 +212,7 @@ export default function InvoiceEntryPage() {
           </div>
         )}
 
-        <div className="panel bg-white border border-rule rounded-card shadow-sm max-w-2xl mx-auto">
+        <div className="panel bg-surface border border-rule rounded-card max-w-2xl mx-auto">
           <div className="panel-body p-8">
             <form onSubmit={handleSubmit} className="space-y-6">
               {/* ---- kind of cost ------------------------------------------ */}
@@ -413,7 +413,7 @@ export default function InvoiceEntryPage() {
                     setFile(e.target.files?.[0] || null);
                     setAttachment(null);
                   }}
-                  className="w-full text-sm text-ink-soft file:mr-3 file:px-4 file:py-2 file:rounded-control file:border file:border-rule file:bg-white file:text-sm file:text-ink"
+                  className="w-full text-sm text-ink-soft file:mr-3 file:px-4 file:py-2 file:rounded-control file:border file:border-rule file:bg-surface file:text-sm file:text-ink"
                 />
                 <p className="text-xs text-ink-soft mt-1.5">
                   {attachment

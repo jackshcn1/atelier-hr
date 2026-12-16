@@ -156,15 +156,15 @@ export default function CashflowPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Total Inflow</p>
             <p className="text-ink text-3xl font-medium">₹{totalInflow.toLocaleString('en-IN')}</p>
           </div>
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Total Outflow</p>
             <p className="text-ink text-3xl font-medium">₹{totalOutflow.toLocaleString('en-IN')}</p>
           </div>
-          <div className={`panel border border-rule rounded-card shadow-sm p-6 ${netCashflow >= 0 ? 'border-accent' : 'border-bad'}`}>
+          <div className={`panel border border-rule rounded-card p-6 ${netCashflow >= 0 ? 'border-accent' : 'border-bad'}`}>
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Net Cashflow</p>
             <p className={`text-3xl font-medium ${netCashflow >= 0 ? 'text-ink-muted' : 'text-bad'}`}>
               ₹{netCashflow.toLocaleString('en-IN')}
@@ -204,7 +204,7 @@ export default function CashflowPage() {
           {checkResult && (
             <div
               className={`mb-4 panel border rounded-card px-5 py-4 ${
-                checkResult.ok ? 'bg-white border-rule' : 'bg-bad-wash border-bad/40'
+                checkResult.ok ? 'bg-surface border-rule' : 'bg-bad-wash border-bad/40'
               }`}
             >
               {checkResult.ok ? (
@@ -229,28 +229,28 @@ export default function CashflowPage() {
           {receivables.totals?.customerCount > 0 ? (
             <>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-                <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+                <div className="panel bg-surface border border-rule rounded-card p-6">
                   <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Outstanding</p>
                   <p className="text-ink text-3xl font-medium">₹{receivables.totals.outstanding.toLocaleString('en-IN')}</p>
                   <p className="text-xs text-ink-soft mt-1">
                     {receivables.totals.invoiceCount} invoice(s) across {receivables.totals.customerCount} customer(s)
                   </p>
                 </div>
-                <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+                <div className="panel bg-surface border border-rule rounded-card p-6">
                   <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Overdue</p>
                   <p className={`text-3xl font-medium ${receivables.totals.overdue > 0 ? 'text-bad' : 'text-ink'}`}>
                     ₹{receivables.totals.overdue.toLocaleString('en-IN')}
                   </p>
                   <p className="text-xs text-ink-soft mt-1">Older than 30 days</p>
                 </div>
-                <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+                <div className="panel bg-surface border border-rule rounded-card p-6">
                   <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Customers</p>
                   <p className="text-ink text-3xl font-medium">{receivables.totals.customerCount}</p>
                   <p className="text-xs text-ink-soft mt-1">With an open invoice</p>
                 </div>
               </div>
 
-              <div className="panel bg-white border border-rule rounded-card shadow-sm overflow-hidden">
+              <div className="panel bg-surface border border-rule rounded-card overflow-hidden">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="table-head">
@@ -278,7 +278,7 @@ export default function CashflowPage() {
               </div>
             </>
           ) : (
-            <div className="panel bg-white border border-rule rounded-card shadow-sm p-8 text-center">
+            <div className="panel bg-surface border border-rule rounded-card p-8 text-center">
               <p className="text-ink-soft text-sm">
                 No money is owed by customers right now.
               </p>
@@ -304,7 +304,7 @@ export default function CashflowPage() {
           </div>
 
           {isAdding && (
-            <form onSubmit={saveTransaction} className="panel bg-white border border-rule rounded-card shadow-sm p-6 space-y-4">
+            <form onSubmit={saveTransaction} className="panel bg-surface border border-rule rounded-card p-6 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="field-label" htmlFor="cf-type">Direction</label>
@@ -359,7 +359,7 @@ export default function CashflowPage() {
               </div>
             ) : (
               transactions.map(tx => (
-                <div key={tx.id} className="panel bg-white border border-rule rounded-card shadow-sm p-4">
+                <div key={tx.id} className="panel bg-surface border border-rule rounded-card p-4">
                   <div className="flex items-center justify-between mb-2">
                     <span className="font-medium text-ink">{tx.description}</span>
                     <span className={`text-sm ${tx.type === 'inflow' ? 'text-ink-muted font-medium' : 'text-bad font-medium'}`}>

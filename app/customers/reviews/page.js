@@ -458,7 +458,7 @@ export default function CustomerReviewsPage() {
             </div>
 
             {connectNote ? (
-              <div className="mb-6 panel border rounded-card px-5 py-4 bg-white border-rule">
+              <div className="mb-6 panel border rounded-card px-5 py-4 bg-surface border-rule">
                 <p className="text-sm text-ink whitespace-pre-line">{connectNote}</p>
               </div>
             ) : null}
@@ -466,7 +466,7 @@ export default function CustomerReviewsPage() {
             {pullResult ? (
               <div
                 className={`mb-6 panel border rounded-card px-5 py-4 ${
-                  pullResult.ok ? 'bg-white border-rule' : 'bg-bad-wash border-bad/40'
+                  pullResult.ok ? 'bg-surface border-rule' : 'bg-bad-wash border-bad/40'
                 }`}
               >
                 {pullResult.ok ? (

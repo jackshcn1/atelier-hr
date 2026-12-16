@@ -505,7 +505,7 @@ export default function BillsPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Still owed</p>
             <p className="text-ink text-3xl font-medium">₹{grandUnpaid.toLocaleString('en-IN')}</p>
             <p className="text-xs text-ink-soft mt-1">
@@ -514,19 +514,19 @@ export default function BillsPage() {
                 `· ₹${grandUnpaidGross.toLocaleString('en-IN')} less ₹${grandReturnsOpen.toLocaleString('en-IN')} of goods returned`}
             </p>
           </div>
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Already paid</p>
             <p className="text-ink text-3xl font-medium">₹{grandPaid.toLocaleString('en-IN')}</p>
             <p className="text-xs text-ink-soft mt-1">Marked settled</p>
           </div>
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Debit notes</p>
             <p className="text-ink text-3xl font-medium">₹{grandReturns.toLocaleString('en-IN')}</p>
             <p className="text-xs text-ink-soft mt-1">
               Goods returned to suppliers — ₹{grandReturnsOpen.toLocaleString('en-IN')} of it still comes off what is owed
             </p>
           </div>
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Suppliers owed</p>
             <p className="text-ink text-3xl font-medium">
               {vendors.filter((v) => v.unpaidCount > 0).length}
@@ -552,7 +552,7 @@ export default function BillsPage() {
               className={`px-4 py-2 rounded-control text-sm border ${
                 filter === option.value
                   ? 'bg-ink text-white border-ink'
-                  : 'bg-white border-rule text-ink-soft'
+                  : 'bg-surface border-rule text-ink-soft'
               }`}
             >
               {option.label}
@@ -573,7 +573,7 @@ export default function BillsPage() {
                   className={`px-3 py-2 rounded-control text-xs border ${
                     view === option.value
                       ? 'bg-ink text-white border-ink'
-                      : 'bg-white border-rule text-ink-soft'
+                      : 'bg-surface border-rule text-ink-soft'
                   }`}
                 >
                   {option.label}
@@ -598,7 +598,7 @@ export default function BillsPage() {
                   className={`px-3 py-2 rounded-control text-xs border ${
                     (view === 'supplier' ? sort : entryOrder) === option.value
                       ? 'bg-ink text-white border-ink'
-                      : 'bg-white border-rule text-ink-soft'
+                      : 'bg-surface border-rule text-ink-soft'
                   }`}
                 >
                   {option.label}
@@ -650,7 +650,7 @@ export default function BillsPage() {
           <div
             className={`mb-6 panel border rounded-card px-5 py-4 ${
               checkResult.ok
-                ? 'bg-white border-rule'
+                ? 'bg-surface border-rule'
                 : 'bg-bad-wash border-bad/40'
             }`}
           >
@@ -675,7 +675,7 @@ export default function BillsPage() {
 
         {/* The bills that are picked, and what can be done with them. */}
         {selectedBills.length > 0 && (
-          <div className="sticky top-4 z-10 mb-4 panel bg-white border border-rule rounded-card shadow-sm px-5 py-4 flex items-center gap-4 flex-wrap">
+          <div className="sticky top-4 z-10 mb-4 panel bg-surface border border-rule rounded-card px-5 py-4 flex items-center gap-4 flex-wrap">
             <p className="text-sm">
               <strong>{selectedBills.length}</strong> bill(s) picked ·{' '}
               ₹{selectedTotal.toLocaleString('en-IN')}
@@ -754,7 +754,7 @@ export default function BillsPage() {
         {isLoading ? (
           <p className="py-12 text-center text-ink-soft">Loading the bills…</p>
         ) : (view === 'bills' ? billRows.length : visible.length) === 0 ? (
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-12 text-center">
+          <div className="panel bg-surface border border-rule rounded-card p-12 text-center">
             <p className="text-ink font-medium mb-2">Nothing here</p>
             <p className="text-sm text-ink-soft">
               {filter === 'unpaid'
@@ -773,7 +773,7 @@ export default function BillsPage() {
               copies of the same bill would sit one under the other here.
             </p>
 
-            <div className="panel bg-white border border-rule rounded-card shadow-sm overflow-hidden">
+            <div className="panel bg-surface border border-rule rounded-card overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-sm min-w-[58rem]">
                   <thead>
@@ -815,7 +815,7 @@ export default function BillsPage() {
             {visible.map((line) => {
               const isOpen = openVendor === line.vendor;
               return (
-                <div key={line.vendor} className="panel bg-white border border-rule rounded-card shadow-sm overflow-hidden">
+                <div key={line.vendor} className="panel bg-surface border border-rule rounded-card overflow-hidden">
                   <button
                     onClick={() => setOpenVendor(isOpen ? null : line.vendor)}
                     className="w-full flex items-center justify-between gap-4 p-5 text-left hover:bg-page"
@@ -886,7 +886,7 @@ export default function BillsPage() {
           it — written into the sheet, which is the record the books follow. */}
       {paymentBills && (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 p-4 sm:p-6 overflow-y-auto">
-          <div className="panel bg-white rounded-card shadow-lg w-full max-w-xl mt-10 sm:mt-20">
+          <div className="panel bg-surface rounded-card shadow-float w-full max-w-xl mt-10 sm:mt-20">
             <div className="panel-body p-8">
               <h2 className="font-serif text-2xl text-ink mb-2">
                 {paymentBills.length === 1

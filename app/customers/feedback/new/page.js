@@ -402,7 +402,7 @@ export default function RecordFeedbackPage() {
                             className={`px-3 py-2 rounded-control border text-sm transition-colors ${
                               active
                                 ? 'border-accent bg-accent text-white'
-                                : 'border-rule bg-white text-ink hover:border-accent'
+                                : 'border-rule bg-surface text-ink hover:border-accent'
                             }`}
                           >
                             {step.label}
@@ -430,7 +430,7 @@ export default function RecordFeedbackPage() {
                         className={`px-3 py-2 rounded-control border text-sm transition-colors ${
                           active
                             ? 'border-accent bg-accent text-white'
-                            : 'border-rule bg-white text-ink hover:border-accent'
+                            : 'border-rule bg-surface text-ink hover:border-accent'
                         }`}
                       >
                         {step.label}
@@ -461,7 +461,7 @@ export default function RecordFeedbackPage() {
                       className={`px-3 py-1.5 rounded-pill border text-sm transition-colors ${
                         active
                           ? 'border-accent bg-accent text-white'
-                          : 'border-rule bg-white text-ink hover:border-accent'
+                          : 'border-rule bg-surface text-ink hover:border-accent'
                       }`}
                     >
                       {tag}

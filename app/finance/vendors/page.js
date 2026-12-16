@@ -142,18 +142,18 @@ export default function VendorsPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Suppliers</p>
             <p className="text-ink text-3xl font-medium">{totals.vendorCount}</p>
           </div>
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Still owed</p>
             <p className="text-ink text-3xl font-medium">₹{Number(totals.unpaid || 0).toLocaleString('en-IN')}</p>
             <p className="text-xs text-ink-soft mt-1">
               Across every unpaid bill, less the goods returned — the same figure as "Money owed to suppliers"
             </p>
           </div>
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Bills owed</p>
             <Link href="/finance/bills" className="text-ink text-3xl font-medium hover:underline">See the list →</Link>
             <p className="text-xs text-ink-soft mt-1">What the restaurant owes, bill by bill</p>
@@ -185,7 +185,7 @@ export default function VendorsPage() {
           </div>
         )}
 
-        <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 mb-10">
+        <div className="panel bg-surface border border-rule rounded-card p-6 mb-10">
           <h2 className="text-lg font-medium text-ink mb-4">
             {editing ? 'Edit supplier' : 'Add a supplier'}
           </h2>
@@ -268,7 +268,7 @@ export default function VendorsPage() {
           {message && <p className="mt-4 text-sm text-ink-soft">{message}</p>}
         </div>
 
-        <div className="panel bg-white border border-rule rounded-card shadow-sm overflow-hidden">
+        <div className="panel bg-surface border border-rule rounded-card overflow-hidden">
           <div className="flex items-center justify-between gap-4 p-5 border-b border-rule-soft">
             <h2 className="text-lg font-medium text-ink">Supplier list</h2>
             <input

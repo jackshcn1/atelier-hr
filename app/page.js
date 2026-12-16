@@ -131,7 +131,7 @@ export default function Home() {
               href={mod.href}
               className="group block"
             >
-              <article className="panel bg-white border border-rule rounded-card shadow-sm hover:shadow-md transition-all duration-300 h-full flex flex-col overflow-hidden hover:-translate-y-0.5">
+              <article className="panel bg-surface border border-rule rounded-card transition-colors duration-200 h-full flex flex-col overflow-hidden hover:border-accent/40">
                 <div className="panel-body p-8 lg:p-10 flex flex-col h-full">
                   <h2 className="font-serif text-2xl lg:text-3xl text-ink mb-2 leading-snug">
                     {mod.title}

@@ -221,26 +221,26 @@ export default function CalendarPage() {
 
         {/* The figures */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
-          <div className="panel bg-white border border-rule rounded-card p-4">
+          <div className="panel bg-surface border border-rule rounded-card p-4">
             <div className="figure-label">Overdue</div>
             <div className="figure">{figures.overdue ?? 0}</div>
           </div>
-          <div className="panel bg-white border border-rule rounded-card p-4">
+          <div className="panel bg-surface border border-rule rounded-card p-4">
             <div className="figure-label">Next 30 days</div>
             <div className="figure">{figures.dueIn30 ?? 0}</div>
           </div>
-          <div className="panel bg-white border border-rule rounded-card p-4">
+          <div className="panel bg-surface border border-rule rounded-card p-4">
             <div className="figure-label">Next {windowDays} days</div>
             <div className="figure">{figures.dueIn90 ?? 0}</div>
           </div>
-          <div className="panel bg-white border border-rule rounded-card p-4">
+          <div className="panel bg-surface border border-rule rounded-card p-4">
             <div className="figure-label">Service schedules</div>
             <div className="figure">{figures.routines ?? 0}</div>
           </div>
         </div>
 
         {/* The month */}
-        <section className="panel bg-white border border-rule rounded-card p-5 mb-8">
+        <section className="panel bg-surface border border-rule rounded-card p-5 mb-8">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-serif text-xl">
               {monthName(month.month)} {month.year}
@@ -273,10 +273,10 @@ export default function CalendarPage() {
 
           <div className="grid grid-cols-7 gap-px bg-rule border border-rule rounded overflow-hidden">
             {WEEKDAYS.map(day => (
-              <div key={day} className="bg-white px-2 py-1.5 text-[11px] font-medium text-ink-soft text-center">{day}</div>
+              <div key={day} className="bg-surface px-2 py-1.5 text-[11px] font-medium text-ink-soft text-center">{day}</div>
             ))}
             {cells.map((day, index) => (
-              <div key={index} className={`bg-white min-h-[84px] p-1.5 ${day ? '' : 'bg-page'}`}>
+              <div key={index} className={`bg-surface min-h-[84px] p-1.5 ${day ? '' : 'bg-page'}`}>
                 {day && (
                   <>
                     <div className="text-[11px] text-ink-soft mb-1">{Number(day.slice(8, 10))}</div>
@@ -299,7 +299,7 @@ export default function CalendarPage() {
           <div className="flex items-center gap-4 mt-3 text-[11px] text-ink-soft">
             {Object.entries(KIND_LABEL).map(([kind, label]) => (
               <span key={kind} className="flex items-center gap-1.5">
-                <span className={`w-3 h-3 rounded-sm ${KIND_TONE[kind]}`} /> {label}
+                <span className={`w-3 h-3 rounded-full ${KIND_TONE[kind]}`} /> {label}
               </span>
             ))}
           </div>
@@ -307,7 +307,7 @@ export default function CalendarPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Coming up */}
-          <section className="panel bg-white border border-rule rounded-card p-5">
+          <section className="panel bg-surface border border-rule rounded-card p-5">
             <h2 className="font-serif text-xl mb-1">Coming up</h2>
             <p className="text-xs text-ink-soft mb-4">
               What is overdue, and what falls inside the next {windowDays} days.
@@ -384,7 +384,7 @@ export default function CalendarPage() {
           </section>
 
           {/* The service schedules */}
-          <section className="panel bg-white border border-rule rounded-card p-5">
+          <section className="panel bg-surface border border-rule rounded-card p-5">
             <h2 className="font-serif text-xl mb-1">Service schedules</h2>
             <p className="text-xs text-ink-soft mb-4">
               The equipment that has a service cadence. Set one on an asset, and it comes round here.

@@ -195,7 +195,7 @@ export default function PettyCashPage() {
           </p>
         </div>
 
-        <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 mb-8">
+        <div className="panel bg-surface border border-rule rounded-card p-6 mb-8">
           <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Balance in the float</p>
           <p className={`font-serif text-4xl ${balance < 0 ? 'text-warn' : 'text-ink'}`}>
             ₹{balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -209,7 +209,7 @@ export default function PettyCashPage() {
           )}
         </div>
 
-        <div className="panel bg-white border border-rule rounded-card shadow-sm p-6 lg:p-8 mb-8 max-w-2xl">
+        <div className="panel bg-surface border border-rule rounded-card p-6 lg:p-8 mb-8 max-w-2xl">
           <div className="panel-body">
             <div className="flex gap-2 mb-8">
               <button
@@ -349,7 +349,7 @@ export default function PettyCashPage() {
                   type="file"
                   accept="application/pdf,image/jpeg,image/png"
                   onChange={(e) => setFile(e.target.files?.[0] || null)}
-                  className="w-full text-sm text-ink-soft file:mr-3 file:px-4 file:py-2 file:rounded-control file:border file:border-rule file:bg-white file:text-sm file:text-ink"
+                  className="w-full text-sm text-ink-soft file:mr-3 file:px-4 file:py-2 file:rounded-control file:border file:border-rule file:bg-surface file:text-sm file:text-ink"
                 />
                 <p className="text-xs text-ink-soft mt-1.5">
                   {file
@@ -377,7 +377,7 @@ export default function PettyCashPage() {
             the picked vouchers are printed the size of a cheque and packed
             onto one sheet — ten to a sheet. */}
         {picked.length > 0 && (
-          <div className="sticky top-4 z-10 mb-4 panel bg-white border border-rule rounded-card shadow-sm px-5 py-4 flex items-center gap-4 flex-wrap">
+          <div className="sticky top-4 z-10 mb-4 panel bg-surface border border-rule rounded-card px-5 py-4 flex items-center gap-4 flex-wrap">
             <p className="text-sm">
               <strong>{picked.length}</strong> voucher(s) picked · ₹{pickedTotal.toLocaleString('en-IN')}
             </p>
@@ -399,7 +399,7 @@ export default function PettyCashPage() {
           </div>
         )}
 
-        <div className="panel bg-white border border-rule rounded-card shadow-sm overflow-hidden">
+        <div className="panel bg-surface border border-rule rounded-card overflow-hidden">
           <h2 className="text-lg font-medium text-ink p-6 pb-4">The ledger</h2>
           <p className="text-xs text-ink-soft px-6 pb-4 -mt-2">
             Tick the vouchers to print them together — ten to a sheet, each the size of a cheque.

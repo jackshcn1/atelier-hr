@@ -1764,7 +1764,7 @@ export default function EmployeesPage() {
                 <button
                   type="button"
                   onClick={() => setPreviewModalOpen(false)}
-                  className="btn text-xs text-white/80 hover:text-white hover:bg-white/10"
+                  className="btn text-xs text-white/80 hover:text-white hover:bg-surface/10"
                 >
                   Close
                 </button>

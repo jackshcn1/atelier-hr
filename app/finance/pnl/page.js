@@ -123,38 +123,38 @@ export default function PnLPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Revenue</p>
             <p className="text-ink text-3xl font-medium">₹{revenue.toLocaleString('en-IN')}</p>
             <p className="text-xs text-ink-muted mt-2">
               {revenue_synced ? `Petpooja sales to ${revenue_as_of}` : 'Not synced yet for this month'}
             </p>
           </div>
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Total Expenses</p>
             <p className="text-ink text-3xl font-medium">₹{total_expenses.toLocaleString('en-IN')}</p>
             <p className="text-xs text-ink-muted mt-2">
               Cost of revenue ₹{cost_of_revenue.toLocaleString('en-IN')} + operating ₹{operating_costs.toLocaleString('en-IN')}
             </p>
           </div>
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Gross Profit</p>
             <p className="text-ink text-3xl font-medium">₹{gross_profit.toLocaleString('en-IN')}</p>
             <p className="text-xs text-ink-muted mt-2">Revenue minus the variable costs of the month</p>
           </div>
-          <div className="panel bg-white border border-accent rounded-card shadow-sm p-6">
+          <div className="panel bg-surface border border-accent rounded-card p-6">
             <p className="text-ink text-sm font-medium mb-2 uppercase tracking-wide">Operating Profit</p>
             <p className="text-ink text-3xl font-medium">₹{operating_profit.toLocaleString('en-IN')}</p>
             <p className="text-xs text-ink-muted mt-2">After the month's standing costs</p>
           </div>
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Operating Costs</p>
             <p className="text-ink text-3xl font-medium">₹{operating_costs.toLocaleString('en-IN')}</p>
             <p className="text-xs text-ink-muted mt-2">
               Staff salary ₹{(salary?.amount || 0).toLocaleString('en-IN')} · fixed costs and petty cash
             </p>
           </div>
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-muted text-sm font-medium mb-2 uppercase tracking-wide">Staff Salary</p>
             <p className="text-ink text-3xl font-medium">₹{(salary?.amount || 0).toLocaleString('en-IN')}</p>
             <p className="text-xs text-ink-muted mt-2">
@@ -163,14 +163,14 @@ export default function PnLPage() {
                 : `Forecast — every active employee a full month, for ${salary?.cycle?.start} → ${salary?.cycle?.end}`}
             </p>
           </div>
-          <div className={`panel bg-white border ${netLine.border} rounded-card shadow-sm p-6`}>
+          <div className={`panel bg-surface border ${netLine.border} rounded-card p-6`}>
             <p className={`${netLine.text} text-sm font-medium mb-2 uppercase tracking-wide`}>{netLine.label}</p>
             <p className={`${netLine.text} text-3xl font-medium`}>₹{Math.abs(net_profit).toLocaleString('en-IN')}</p>
             <p className="text-xs text-ink-muted mt-2">
               {isProfit ? 'Operating profit' : 'Operating loss'} — no interest, depreciation or tax is on the books yet
             </p>
           </div>
-          <div className="panel bg-white border border-rule rounded-card shadow-sm p-6">
+          <div className="panel bg-surface border border-rule rounded-card p-6">
             <p className="text-ink-soft text-sm font-medium mb-2 uppercase tracking-wide">Profit Margin</p>
             <p className="text-ink-soft text-2xl font-medium">{profit_margin.toFixed(1)}%</p>
             <p className="text-xs text-ink-muted mt-2">Net profit as a share of the month's revenue</p>
@@ -194,7 +194,7 @@ export default function PnLPage() {
             the missing parts are named here rather than left for the owner
             to work out. */}
         {missing?.length > 0 && (
-          <div className="mt-8 px-5 py-4 rounded-xl bg-warn-wash border border-warn/40">
+          <div className="mt-8 px-5 py-4 rounded-card bg-warn-wash border border-warn/40">
             <p className="text-warn text-sm font-medium mb-2">
               This month is not fully on the books yet
             </p>

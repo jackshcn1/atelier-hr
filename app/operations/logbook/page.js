@@ -86,7 +86,7 @@ function Figures({ figures }) {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       {items.map(item => (
-        <div key={item.label} className="panel bg-white border border-rule-soft rounded-card px-4 py-3">
+        <div key={item.label} className="panel bg-surface border border-rule-soft rounded-card px-4 py-3">
           <div className="text-[10px] uppercase tracking-wide text-ink-muted">{item.label}</div>
           <div className="font-serif text-xl text-ink mt-0.5">{item.value}</div>
         </div>
@@ -258,7 +258,7 @@ function KindField({ value, onChange, kinds }) {
  */
 function Filters({ draft, setDraft, counts, onApply, onClear, onQuick }) {
   return (
-    <div className="panel bg-white border border-rule-soft rounded-card p-6 mt-6">
+    <div className="panel bg-surface border border-rule-soft rounded-card p-6 mt-6">
       <h2 className="panel-title text-sm uppercase tracking-wide text-ink-muted mb-4">
         Filters
       </h2>
@@ -576,12 +576,12 @@ export default function LogbookPage() {
         </div>
 
         {error && (
-          <div className="panel bg-white border border-bad rounded-card p-4 mb-6 text-sm text-bad">
+          <div className="panel bg-surface border border-bad rounded-card p-4 mb-6 text-sm text-bad">
             {error}
           </div>
         )}
         {notice && !error && (
-          <div className="panel bg-white border border-good rounded-card p-4 mb-6 text-sm text-good">
+          <div className="panel bg-surface border border-good rounded-card p-4 mb-6 text-sm text-good">
             {notice}
           </div>
         )}
@@ -597,7 +597,7 @@ export default function LogbookPage() {
             <Figures figures={figures} />
 
             {data?.involved?.length > 0 && (
-              <div className="panel bg-white border border-rule-soft rounded-card p-6 mt-6">
+              <div className="panel bg-surface border border-rule-soft rounded-card p-6 mt-6">
                 <h2 className="panel-title text-sm uppercase tracking-wide text-ink-muted mb-3">
                   Who was involved
                 </h2>
@@ -617,7 +617,7 @@ export default function LogbookPage() {
             )}
 
             {mayWrite && (
-              <form onSubmit={submit} className="panel bg-white border border-rule-soft rounded-card p-6 lg:p-8 mt-6">
+              <form onSubmit={submit} className="panel bg-surface border border-rule-soft rounded-card p-6 lg:p-8 mt-6">
                 <h2 className="panel-title text-sm uppercase tracking-wide text-ink-muted mb-4">
                   Write down an activity
                 </h2>
@@ -703,7 +703,7 @@ export default function LogbookPage() {
               </form>
             )}
 
-            <div className="panel bg-white border border-rule-soft rounded-card p-6 lg:p-8 mt-6">
+            <div className="panel bg-surface border border-rule-soft rounded-card p-6 lg:p-8 mt-6">
               <div className="flex flex-wrap items-baseline justify-between gap-3 mb-2">
                 <h2 className="panel-title text-sm uppercase tracking-wide text-ink-muted">
                   The log

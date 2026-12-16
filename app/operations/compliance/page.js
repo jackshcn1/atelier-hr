@@ -424,28 +424,28 @@ export default function CompliancePage() {
         </div>
 
         {loadError && (
-          <div className="panel bg-white border border-bad/40 rounded-card mb-6">
+          <div className="panel bg-surface border border-bad/40 rounded-card mb-6">
             <div className="panel-body p-5 text-sm text-bad">The register could not be loaded: {loadError}</div>
           </div>
         )}
 
         {/* ---- the three figures ---- */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6 mb-8">
-          <div className="panel bg-white border border-rule-soft rounded-card">
+          <div className="panel bg-surface border border-rule-soft rounded-card">
             <div className="panel-body p-6">
               <p className="figure-label">Due in 30 days</p>
               <p className="figure">{stats.dueIn30}</p>
               <p className="note mt-1">A licence or a certificate about to expire</p>
             </div>
           </div>
-          <div className="panel bg-white border border-rule-soft rounded-card">
+          <div className="panel bg-surface border border-rule-soft rounded-card">
             <div className="panel-body p-6">
               <p className="figure-label">Overdue</p>
               <p className="figure">{stats.overdue}</p>
               <p className="note mt-1">Already past its date</p>
             </div>
           </div>
-          <div className="panel bg-white border border-rule-soft rounded-card">
+          <div className="panel bg-surface border border-rule-soft rounded-card">
             <div className="panel-body p-6">
               <p className="figure-label">Daily checks late</p>
               <p className="figure">{checksLate}</p>
@@ -456,7 +456,7 @@ export default function CompliancePage() {
 
         {/* ---- due next ---- */}
         {dueList.length > 0 && (
-          <div className="panel bg-white border border-rule-soft rounded-card mb-8">
+          <div className="panel bg-surface border border-rule-soft rounded-card mb-8">
             <div className="panel-body p-6 lg:p-8">
               <h2 className="font-serif text-xl mb-1">Due next</h2>
               <p className="text-ink-muted text-sm mb-5">What wants attention, soonest first.</p>
@@ -486,7 +486,7 @@ export default function CompliancePage() {
 
         {/* ---- the form ---- */}
         {showForm && (
-          <form onSubmit={save} className="panel bg-white border border-rule rounded-card shadow-sm mb-8">
+          <form onSubmit={save} className="panel bg-surface border border-rule rounded-card mb-8">
             <div className="panel-body p-6 lg:p-8">
               <div className="flex items-center justify-between mb-5">
                 <h2 className="font-serif text-xl">{editing ? 'Edit this' : 'Add to the register'}</h2>
@@ -522,7 +522,7 @@ export default function CompliancePage() {
 
                 <div>
                   <label className="field-label">Group</label>
-                  <select className="field text-sm bg-white" value={form.category} onChange={e => setField('category', e.target.value)}>
+                  <select className="field text-sm bg-surface" value={form.category} onChange={e => setField('category', e.target.value)}>
                     {CATEGORIES.map(c => <option key={c}>{c}</option>)}
                   </select>
                 </div>
@@ -572,7 +572,7 @@ export default function CompliancePage() {
                   <>
                     <div>
                       <label className="field-label">How often</label>
-                      <select className="field text-sm bg-white" value={form.cadence} onChange={e => setField('cadence', e.target.value)}>
+                      <select className="field text-sm bg-surface" value={form.cadence} onChange={e => setField('cadence', e.target.value)}>
                         <option value="">Choose</option>
                         {CADENCES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
                       </select>
@@ -602,7 +602,7 @@ export default function CompliancePage() {
 
                 <div>
                   <label className="field-label">Who is answerable for it</label>
-                  <select className="field text-sm bg-white" value={form.owner_employee_id} onChange={e => setField('owner_employee_id', e.target.value)}>
+                  <select className="field text-sm bg-surface" value={form.owner_employee_id} onChange={e => setField('owner_employee_id', e.target.value)}>
                     <option value="">Nobody yet</option>
                     {employees.map(emp => (
                       <option key={emp.employee_id} value={emp.employee_id}>
@@ -620,7 +620,7 @@ export default function CompliancePage() {
 
                 <div>
                   <label className="field-label">Has it been paid</label>
-                  <select className="field text-sm bg-white" value={form.payment_status} onChange={e => setField('payment_status', e.target.value)}>
+                  <select className="field text-sm bg-surface" value={form.payment_status} onChange={e => setField('payment_status', e.target.value)}>
                     <option value="">Not known</option>
                     <option value="paid">Paid</option>
                     <option value="pending">Pending</option>
@@ -658,7 +658,7 @@ export default function CompliancePage() {
         )}
 
         {/* ---- the register ---- */}
-        <div className="panel bg-white border border-rule-soft rounded-card shadow-sm mb-8">
+        <div className="panel bg-surface border border-rule-soft rounded-card mb-8">
           <div className="panel-body p-0">
             <div className="flex flex-wrap items-center justify-between gap-4 p-6 lg:p-8 pb-4">
               <div>
@@ -811,7 +811,7 @@ export default function CompliancePage() {
         </div>
 
         {/* ---- the daily checks ---- */}
-        <div className="panel bg-white border border-rule-soft rounded-card shadow-sm">
+        <div className="panel bg-surface border border-rule-soft rounded-card">
           <div className="panel-body p-6 lg:p-8">
             <h2 className="font-serif text-xl mb-1">Daily checks</h2>
             <p className="text-ink-muted text-sm mb-5">

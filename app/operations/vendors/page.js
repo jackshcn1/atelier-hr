@@ -21,7 +21,7 @@ export default function VendorsPage() {
           <p className="page-purpose text-ink-soft text-base lg:text-lg mt-3">List of vendors, contact details, and purchase history.</p>
         </div>
 
-        <div className="panel bg-white border border-rule rounded-card shadow-sm">
+        <div className="panel bg-surface border border-rule rounded-card">
           <div className="panel-body p-0 overflow-x-auto">
             <table className="w-full text-sm">
               <thead>

@@ -69,7 +69,7 @@ export default function CustomersModulePage() {
             <Link
               key={item.title}
               href={item.href}
-              className="panel bg-white border border-rule-soft rounded-card shadow-sm hover:shadow-md transition-all duration-300 block hover:-translate-y-0.5"
+              className="panel bg-surface border border-rule-soft rounded-card transition-colors duration-200 block hover:border-accent/40"
             >
               <div className="panel-body p-8 lg:p-10 flex flex-col h-full">
                 <h2 className="font-serif text-2xl text-ink mb-2">{item.title}</h2>

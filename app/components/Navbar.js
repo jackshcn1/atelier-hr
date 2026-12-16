@@ -483,7 +483,7 @@ export default function Navbar() {
                     </button>
 
                     {isOpen && (
-                      <div className="absolute top-full left-0 mt-1.5 w-56 rounded-card border border-rule bg-surface shadow-lg z-50 py-1.5 animate-settle">
+                      <div className="absolute top-full left-0 mt-1.5 w-56 rounded-card border border-rule bg-surface shadow-float z-50 py-1.5 animate-settle">
                         {group.links.map(link => (
                           <a
                             key={link.href}
@@ -580,7 +580,7 @@ export default function Navbar() {
                                 onClick={() => setMenuOpen(false)}
                                 className={`block px-3 py-2 rounded-control text-sm transition-colors ${
                                   isLinkActive(pathname, link.href)
-                                    ? 'text-ink font-medium bg-surface shadow-xs'
+                                    ? 'text-ink font-medium bg-surface '
                                     : 'text-ink-muted hover:text-ink hover:bg-surface/50'
                                 }`}
                               >
