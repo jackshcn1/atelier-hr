@@ -67,9 +67,15 @@
 # ## Moving it to another computer (the office one)
 #
 #   1. Copy the project folder to that computer.
-#   2. Copy `scripts/petpooja-config.json`, `scripts/google-service-account.json`
-#      and `~/.atelier-smtp-pass` across.
-#   3. Run `bash scripts/setup-nightly-sync.sh` there.
+#   2. Copy `scripts/google-service-account.json` — **the key file for the
+#      account in use**, not one left over from another computer — and
+#      `~/.atelier-smtp-pass` across.
+#   3. Run `node scripts/setup-petpooja.mjs` there, then
+#      `bash scripts/setup-nightly-sync.sh`.
+#
+# The settings file is **not** copied across: it is written fresh, and the
+# service account is written into it by the setup, so a computer can never
+# come up pointed at an account that has been deleted.
 #
 # That is the whole move. The job knows where it is.
 #
@@ -141,6 +147,23 @@ node -e '
 ' "$PROJECT_DIR/scripts/petpooja-config.json" "$INVOICE_SHEET_SPREADSHEET_ID" "$INVOICE_SHEET_NAME"
 
 chmod 600 "$PROJECT_DIR/scripts/petpooja-config.json"
+
+# --- The service account ----------------------------------------------------
+#
+# The accountant's sheet and the customer feedback sheet are read as a Google
+# service account. The account this project uses is written into the local
+# settings here — so nobody has to type the address, and a settings file left
+# over from another computer cannot point at an account that has been deleted
+# — and the key file is checked while the owner is watching.
+#
+# It fails when there is no key file, because the pull would fail every night
+# without saying why.
+if ! node "$PROJECT_DIR/scripts/setup-google-service-account.mjs"; then
+  echo ""
+  echo "❌ The Google service account is not ready, so the job is not installed."
+  echo "   The fix is printed above. Once it is done, run this script again."
+  exit 1
+fi
 
 # --- Write the job ----------------------------------------------------------
 

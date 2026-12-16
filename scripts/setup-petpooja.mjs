@@ -2,6 +2,7 @@
 // Prompts for credentials and writes scripts/petpooja-config.json (git-ignored).
 
 import { writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stdin, stdout } from 'node:process';
@@ -97,5 +98,29 @@ process.stdin.pause();
 
 console.log('\n✅ Configuration saved to scripts/petpooja-config.json');
 console.log('   Hidden browser window:', headless === 'true' ? 'yes' : 'no (you will see Chrome open briefly)');
-console.log('\nNext step — test the sync by double-clicking:');
+
+// --- The Google service account --------------------------------------------
+//
+// The accountant's sheet and the customer feedback sheet are read as a Google
+// service account. The account this project uses is written into the settings
+// by the next step — so nobody has to type the address, and nobody can type
+// the wrong one — and the key file is checked while the owner is watching.
+//
+// A computer that has no key yet says so here, rather than at three in the
+// morning when the pull runs.
+console.log('');
+const accountSetup = spawnSync(
+  process.execPath,
+  [join(__dirname, 'setup-google-service-account.mjs')],
+  { stdio: 'inherit' },
+);
+if (accountSetup.status !== 0) {
+  console.log('');
+  console.log('⚠️  The Google service account is not ready yet.');
+  console.log('   The Petpooja reports will still be pulled, but the accountant\'s');
+  console.log('   sheet and the feedback sheet will not be read until it is.');
+  console.log('');
+}
+
+console.log('Next step — test the sync by double-clicking:');
 console.log('   scripts\\RUN-SYNC-NOW.bat\n');
