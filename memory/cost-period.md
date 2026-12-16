@@ -1,0 +1,91 @@
+# The month a cost belongs to
+
+**A bill is dated when it is raised, and a cost is incurred when it happens.** They are not the
+same day, and for a restaurant they are often a month apart.
+
+The owner on 16 December 2026: *"with some invoices, the date that it's effective for matters. For
+example, an invoice from KSEB that we receive in the first few days of September would be for usage
+from August. Same with something like Pest control, where they generate the invoice in the first
+half for the previous month."*
+
+**Before this, every bill was counted in the month it was dated in.** So August's power sat in
+September, September's power in October, and the bills that arrived on the first of the month —
+KSEB's ₹1.15 to ₹1.4 lakh of electricity — were all one month out. The month a cost was counted in
+was not the month it was incurred.
+
+## The rule
+
+**Every bill carries a period: the dates the cost covers.** A bill for August's power carries 1
+August to 31 August, whatever day the invoice was raised. The cost pages then ask a bill for its
+share of a month, not for its date.
+
+There are three ways a period is decided, and they are tried in this order:
+
+1. **By hand** — a period set on the bill itself. It is **never** moved by a rule; the owner's own
+   figure stays where he put it.
+2. **By the supplier's rule** — a supplier who always bills for the month before has that said
+   once, on the supplier's own page, and every bill from them follows it. The three rules are
+   *the month it is dated in*, *the month before* and *the month after*.
+3. **By the date on the bill** — when there is no rule, the bill belongs to the month it is dated
+   in.
+
+The owner chose this on 16 December 2026: **both** — the rule fills it in, and any single bill can
+be changed by hand — and he asked for the bills already in the books to be re-tagged.
+
+**The two rules he named** are on **KSEB** and **Sequire Pest Control**, both *the month before*.
+The rule lives on the supplier, so it is changed on the supplier's own page and can be changed back
+just as easily. The other suppliers keep the default, and each one bills on its own day — rent on
+the first, broadband on the 24th, marketing on the 5th — so **there is no single rule that fits
+them all**.
+
+## A period that covers more than one month
+
+A bill may cover part of several months — a quarterly contract, a service from 15 August to 15
+September. Its amount is then **spread evenly over the months it touches**, so each month carries
+its share and the whole bill is still counted once. A bill that covers one month carries all of it.
+
+## Where it lives
+
+`lib/costPeriod.js` — the rules, in one place, so the page, the route and the checks cannot
+disagree about what month a bill is in:
+
+- `periodForInvoice(invoiceDate, rule)` — the month a bill is for, under a supplier's rule;
+- `resolvePeriod(bill, rule)` — the period of a bill, and **where it came from** (`manual`, `rule`
+  or `invoice`);
+- `monthShares(period)` — the months a period touches, and the share each one carries;
+- `vendorRuleMap(vendors)` — every supplier's rule, keyed the way a supplier is compared.
+
+**The columns**
+
+- `expenses.period_start`, `expenses.period_end` — the period the cost covers;
+- `expenses.period_source` — `manual`, `rule` or `invoice`, so a rule can be changed and the bills
+  that follow it moved **without** touching the ones set by hand;
+- `vendors.bill_period_rule` — `same`, `previous` or `next`.
+
+**The sheet** carries the period too, in two columns of its own — **Cost From** and **Cost To**.
+The sheet is the record, so a period written there is what the books follow. The pull reads the
+columns by their heading, like every other column.
+
+**Where the cost pages read it**
+
+- `lib/financeCosts.js` — `expensesInWindow()` reads the rows whose **period** touches the window,
+  not the rows whose date on the bill falls in it, and gives each row the share of it that falls in
+  the month being looked at;
+- `lib/financeForecast.js` — the same, month by month.
+
+## The bills page
+
+The **Bills** page still filters by the date on the bill — it answers *what do we owe, and when
+did it arrive* — and it now shows a **For** column: the month the cost belongs to. Clicking it
+changes the period, which is written into the sheet and pulled into the books, the same way a
+payment is recorded.
+
+## A standing cost and its invoice
+
+A standing cost is the **checklist** — what the month is expected to cost — and the month's
+invoice replaces the expected amount rather than adding to it. With the period in place, the
+invoice that replaces it is the one that **covers** the month: KSEB's bill dated 1 September is
+August's power, so it replaces August's expected electricity and September's is still outstanding.
+
+**Electricity is not on the standing-cost list** — it is counted as a running cost, so a month
+shows no electricity at all until the bill lands. That is a gap in the list, not in the rule.

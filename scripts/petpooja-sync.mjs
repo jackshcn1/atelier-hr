@@ -24,6 +24,7 @@ import { fetchGoogleSheetsData } from '../lib/googleSheetsService.js';
 import { sendFailureEmail } from '../lib/notificationService.js';
 import { parsePurchaseInvoices, parsePurchaseReturns } from '../lib/expenseParsers.js';
 import { cleanVendorName, mergePetpoojaBill } from '../lib/expenseHelpers.js';
+import { resolvePeriod, ruleFor, vendorRuleMap } from '../lib/costPeriod.js';
 import { applyRefreshMisses, describeRefresh } from '../lib/purchaseRefresh.js';
 import { readAllRows } from '../lib/supabaseServer.js';
 import { monthKeyOf, previousMonthKey, petpoojaMonthWindow, repeatsAnotherMonth, todayInIST, monthEndInstant } from '../lib/financePeriod.js';
@@ -1557,6 +1558,13 @@ export async function runPetpoojaSync(options = {}) {
   async function syncExpenseRows(rows, label) {
     if (!rows || rows.length === 0) return { inserted: 0, updated: 0 };
 
+    // The rules of every supplier — which month their bills are for. A bill
+    // is written with the period it covers, so the month it is counted in is
+    // the month the cost was incurred and not the month the invoice was
+    // raised.
+    const { data: vendorRows } = await supabase.from('vendors').select('name, bill_period_rule');
+    const rules = vendorRuleMap(vendorRows || []);
+
     // A bill is identified by its supplier and its invoice number.
     //
     // The supplier name is compared without regard to capitalisation: the
@@ -1657,7 +1665,17 @@ export async function runPetpoojaSync(options = {}) {
     let unchanged = 0;
 
     if (toInsert.size > 0) {
-      const batch = [...toInsert.values()];
+      // Each bill is written with the period it covers: the month it is dated
+      // in, unless the supplier bills for another month.
+      const batch = [...toInsert.values()].map((row) => {
+        const period = resolvePeriod(row, ruleFor(row.vendor_name, rules));
+        return {
+          ...row,
+          period_start: period.start,
+          period_end: period.end,
+          period_source: period.source,
+        };
+      });
       const { error } = await supabase.from('expenses').insert(batch);
       if (error) {
         console.error(`  ❌ Failed to insert ${batch.length} ${label}:`, error.message);

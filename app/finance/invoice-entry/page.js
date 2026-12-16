@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import SupplierPicker from '../../components/SupplierPicker';
+import { monthLabelOf, monthKeyFromDate } from '../../../lib/costPeriod.js';
+import { nextMonthKey, previousMonthKey } from '../../../lib/financePeriod.js';
 
 // Enter a bill — the one page a biller needs.
 //
@@ -46,6 +48,8 @@ const BLANK = {
   paymentMode: '',
   bankReference: '',
   description: '',
+  costFrom: '',
+  costTo: '',
 };
 
 const inputClass =
@@ -72,6 +76,9 @@ export default function InvoiceEntryPage() {
   const [connectUrl, setConnectUrl] = useState(null);
   // The rows of the accountant's sheet that could not be read.
   const [unreadable, setUnreadable] = useState([]);
+  // The suppliers and the month their bills are for — so the form can say
+  // where this bill will land before it is saved.
+  const [vendorRules, setVendorRules] = useState({});
 
   useEffect(() => {
     fetch('/api/finance/expenses/sheet')
@@ -79,6 +86,22 @@ export default function InvoiceEntryPage() {
       .then((d) => {
         if (d.success && d.data?.costTypes) setUsedVariable(d.data.costTypes.variable || []);
         if (d.success && Array.isArray(d.data?.unreadable)) setUnreadable(d.data.unreadable);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetch('/api/finance/vendors')
+      .then((r) => r.json())
+      .then((d) => {
+        if (!d.success || !Array.isArray(d.data)) return;
+        const map = {};
+        for (const vendor of d.data) {
+          if (vendor?.name && vendor?.bill_period_rule && vendor.bill_period_rule !== 'same') {
+            map[vendor.name.toLowerCase()] = vendor.bill_period_rule;
+          }
+        }
+        setVendorRules(map);
       })
       .catch(() => {});
   }, []);
@@ -109,6 +132,20 @@ export default function InvoiceEntryPage() {
   };
 
   const variableOptions = [...new Set([...usedVariable, ...VARIABLE_CATEGORIES])];
+
+  // Where this bill will land, when the supplier has a rule of their own.
+  //
+  // KSEB bills on the first for the month before, so a bill dated 1 September
+  // is August's power. The form says so, so the person entering the bill can
+  // see where it is going before they save it.
+  const ruleHint = useMemo(() => {
+    const rule = vendorRules[String(form.vendor || '').trim().toLowerCase()];
+    if (!rule || !form.invoiceDate) return '';
+    const month = monthKeyFromDate(form.invoiceDate);
+    if (!month) return '';
+    const landed = rule === 'previous' ? previousMonthKey(month) : nextMonthKey(month);
+    return `${form.vendor} bills for ${monthLabelOf(landed)}, so this bill will count there.`;
+  }, [vendorRules, form.vendor, form.invoiceDate]);
 
   // ---- saving ------------------------------------------------------------
   const handleSubmit = async (event) => {
@@ -324,6 +361,35 @@ export default function InvoiceEntryPage() {
                   <p className="text-xs text-ink-soft mt-1.5">
                     The date on the invoice itself. It is needed: a bill with no date belongs to
                     no month, so it would not be counted against one.
+                  </p>
+                </div>
+
+                {/* ---- the month the cost belongs to ------------------------ */}
+                <div className="field">
+                  <label className="field-label block text-sm font-medium mb-2">
+                    Which month is this bill for?
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      type="date"
+                      name="costFrom"
+                      value={form.costFrom}
+                      onChange={(e) => set('costFrom', e.target.value)}
+                      aria-label="The cost is from"
+                      className={inputClass}
+                    />
+                    <input
+                      type="date"
+                      name="costTo"
+                      value={form.costTo}
+                      onChange={(e) => set('costTo', e.target.value)}
+                      aria-label="The cost is to"
+                      className={inputClass}
+                    />
+                  </div>
+                  <p className="text-xs text-ink-soft mt-1.5">
+                    Leave both empty and the bill counts in the month it is dated. Fill them in
+                    when the bill is for another month. {ruleHint}
                   </p>
                 </div>
               </div>

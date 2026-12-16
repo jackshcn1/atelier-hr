@@ -20,6 +20,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { sourceText } from '../../../../lib/expenseHelpers.js';
+import {
+  BILL_PERIOD_RULE_OPTIONS,
+  periodLabel,
+  resolvePeriod,
+} from '../../../../lib/costPeriod.js';
 
 const money = (value) => `₹${Number(value || 0).toLocaleString('en-IN')}`;
 
@@ -42,12 +47,20 @@ export default function SupplierDetailPage({ params }) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
 
+  // Which month this supplier's bills are for. It is a fact about the
+  // supplier, so it is changed here — and every bill that follows the rule
+  // moves with it.
+  const [rule, setRule] = useState('same');
+  const [ruleBusy, setRuleBusy] = useState(false);
+  const [ruleNote, setRuleNote] = useState('');
+
   const load = useCallback(async () => {
     try {
       const res = await fetch(`/api/finance/vendors/${id}`);
       const json = await res.json();
       if (json.success) {
         setData(json);
+        setRule(json.vendor?.bill_period_rule || 'same');
         setError('');
       } else {
         setError(json.error || 'Could not load this supplier.');
@@ -62,6 +75,34 @@ export default function SupplierDetailPage({ params }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Save the rule.
+  const saveRule = async () => {
+    setRuleBusy(true);
+    setRuleNote('');
+    try {
+      const res = await fetch('/api/finance/vendors', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, bill_period_rule: rule }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setRuleNote(
+          json.retagged
+            ? `Saved. ${json.retagged} bill${json.retagged === 1 ? '' : 's'} moved with it.`
+            : 'Saved.',
+        );
+        await load();
+      } else {
+        setRuleNote(json.error || 'That could not be saved.');
+      }
+    } catch {
+      setRuleNote('That could not be saved.');
+    } finally {
+      setRuleBusy(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -395,6 +436,40 @@ export default function SupplierDetailPage({ params }) {
           </div>
         )}
 
+        {/* ---- which month their bills are for ---------------------------- */}
+        <div className="panel mb-6">
+          <div className="px-6 pt-6">
+            <h2 className="panel-title">Which month are their bills for?</h2>
+            <p className="text-sm text-ink-muted mt-1">
+              A bill is dated when it is raised, and a cost is incurred when it happens.
+              KSEB raises its power bill on the first for the month before — so this says
+              which month this supplier&apos;s bills belong to. A bill you have set by hand is
+              never moved by this.
+            </p>
+          </div>
+          <div className="px-6 pb-6 pt-4 flex flex-wrap items-end gap-4">
+            <div className="field">
+              <label className="field-label block text-sm font-medium mb-2" htmlFor="supplier-rule">
+                Their bills are for
+              </label>
+              <select
+                id="supplier-rule"
+                className="field"
+                value={rule}
+                onChange={(e) => setRule(e.target.value)}
+              >
+                {BILL_PERIOD_RULE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
+            </div>
+            <button onClick={saveRule} disabled={ruleBusy} className="btn-primary text-sm px-4 py-2">
+              {ruleBusy ? 'Saving…' : 'Save'}
+            </button>
+            {ruleNote && <p className="text-sm text-ink-muted">{ruleNote}</p>}
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
           <div className="panel lg:col-span-1">
             <div className="px-6 pt-6">
@@ -433,6 +508,7 @@ export default function SupplierDetailPage({ params }) {
                   <thead>
                     <tr>
                       <th className="table-head text-left">Date</th>
+                      <th className="table-head text-left">For</th>
                       <th className="table-head text-left">Invoice</th>
                       <th className="table-head text-right">Amount</th>
                       <th className="table-head text-left">State</th>
@@ -444,6 +520,9 @@ export default function SupplierDetailPage({ params }) {
                     {bills.map((bill) => (
                       <tr key={bill.id}>
                         <td className="table-cell">{dateText(bill.invoice_date)}</td>
+                        <td className="table-cell text-ink-muted">
+                          {periodLabel(resolvePeriod(bill, rule))}
+                        </td>
                         <td className="table-cell">{bill.invoice_number || '—'}</td>
                         <td className="table-cell text-right">{money(bill.amount)}</td>
                         <td className="table-cell">
