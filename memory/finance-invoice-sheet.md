@@ -267,6 +267,33 @@ That path is **gitignored**. A Google Cloud key file is JSON, not PEM — the
 `private_key` inside it has to be read out and its `\n` put back, which is
 what `scripts/google-sheet.mjs` does.
 
+### Pointing a computer at the account
+
+`scripts/setup-google-service-account.mjs` does it, and it is called by
+`scripts/setup-petpooja.mjs` and `scripts/setup-nightly-sync.sh` — so a
+computer set up from scratch comes up on the right account **without anyone
+typing the address**, and a settings file left over from another computer
+cannot quietly point at an account that has been deleted.
+
+It writes the account into `scripts/petpooja-config.json`, points the key
+path at the key file, and **checks the key file's own account** — a key file
+carries the account it belongs to, so the file is the truth about which
+account a computer will use.
+
+A computer that still holds the deleted account's key fails with Google's
+"invalid authentication credentials", which reads like a Google outage. So
+`lib/googleAuth.js` refuses a deleted account outright and says what to do
+instead:
+
+```
+This computer is set up with variable-pay-feedback-sync@my-project-27246-510206.iam.gserviceaccount.com,
+and that service account has been deleted. Point it at … — `node scripts/setup-google-service-account.mjs` does that…
+```
+
+A settings file that names the deleted account but whose **key file is the
+right one** still works: the key file wins, because the key file is the
+account that will authenticate.
+
 ### The key on Vercel
 
 `scripts/setup-google-sheets.sh` puts it there the same way the SMTP password
