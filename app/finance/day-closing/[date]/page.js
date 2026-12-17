@@ -169,6 +169,40 @@ function Closing({ closing, powers, onRead, onChange, busy, notice }) {
   const [message, setMessage] = useState('');
   const [verifyNote, setVerifyNote] = useState(closing.verified_note || '');
   const [verifying, setVerifying] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [edcMessage, setEdcMessage] = useState('');
+
+  /**
+   * Read the two card machines for this day, now.
+   *
+   * **The card total they took becomes the day's actual card, and their UPI
+   * total becomes the day's actual UPI** — the figure the system could not
+   * give. The cashier's own card figure is kept and compared, and a difference
+   * is written into the day's notes.
+   */
+  async function checkMachines() {
+    setEdcMessage('');
+    setChecking(true);
+    try {
+      const res = await fetch('/api/finance/day-closing/edc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ closing_id: closing.id }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || body.success === false) {
+        setEdcMessage(body.error || 'The card machines could not be read.');
+        return;
+      }
+      const lines = body.data?.lines || [];
+      setEdcMessage(lines.length ? lines.join(' · ') : 'The card machines were read.');
+      onChange();
+    } catch (err) {
+      setEdcMessage(err.message);
+    } finally {
+      setChecking(false);
+    }
+  }
 
   /** Save the administrator's own figures. */
   async function saveAdjustments() {
@@ -304,6 +338,15 @@ function Closing({ closing, powers, onRead, onChange, busy, notice }) {
           </table>
         </div>
       </div>
+
+      {/* The two card machines, and what they took. */}
+      <EdcPanel
+        closing={closing}
+        mayCheck={powers.check}
+        onCheck={checkMachines}
+        busy={checking}
+        message={edcMessage}
+      />
 
       {/* The drawer money, and the owner's bills that come off it. */}
       <div className="panel bg-surface border border-rule rounded-card p-6 lg:p-8 mb-8">
@@ -499,6 +542,104 @@ function Closing({ closing, powers, onRead, onChange, busy, notice }) {
         </Link>
       </div>
     </>
+  );
+}
+
+/**
+ * The two card machines, and what they took on this day.
+ *
+ * **The card total is the money that came in on card, and the UPI total is the
+ * money that came in by UPI** — the figure the system could not give. The
+ * cashier's own card figure is kept and compared, and a difference is shown.
+ *
+ * **Money taken some other way is shown on its own** — a prepaid wallet is
+ * money too, and it is never folded into the card or the UPI.
+ */
+function EdcPanel({ closing, mayCheck, onCheck, busy, message }) {
+  const check = closing.edcCheck;
+  const machines = Array.isArray(check?.machines) ? check.machines : [];
+  const others = Array.isArray(check?.others) ? check.others : [];
+  const difference = check?.card_difference;
+  const apart = difference !== null && difference !== undefined && Math.abs(Number(difference)) >= 1;
+
+  return (
+    <div className="panel bg-surface border border-rule rounded-card p-6 lg:p-8 mb-8">
+      <h2 className="text-lg font-medium text-ink mb-2">The card machines</h2>
+      <p className="text-xs text-ink-soft mb-4">
+        The two machines at the counter, and what they took on this day. Only the payments that went
+        through are counted — a declined one never happened.
+      </p>
+
+      {!check ? (
+        <p className="text-sm text-ink-soft">
+          The card machines have not been read for this day. Until they are, the card and the UPI here
+          are the ones Petpooja and the cashier gave.
+        </p>
+      ) : (
+        <>
+          <dl className="space-y-2 text-sm">
+            <Line label="Card, from both machines" value={rupees(check.card_total)} strong />
+            <Line label="UPI, from both machines" value={rupees(check.upi_total)} strong />
+            {Number(check.other_total) > 0 && (
+              <Line label="Taken some other way" value={rupees(check.other_total)} />
+            )}
+          </dl>
+
+          {machines.length > 0 && (
+            <ul className="text-xs text-ink-muted mt-3 space-y-1">
+              {machines.map((machine) => (
+                <li key={machine.name}>
+                  {machine.name} — card {rupees(machine.card)}, UPI {rupees(machine.upi)}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {others.length > 0 && (
+            <ul className="text-xs text-ink-soft mt-2 space-y-1">
+              {others.map((row, index) => (
+                <li key={`${row.at}-${index}`}>
+                  {rupees(row.amount)} on {row.method} at {row.at} — neither card nor UPI, so it is
+                  counted on its own.
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {apart ? (
+            <p className="text-sm text-warn mt-3">
+              <strong>The cashier entered {rupees(check.cashier_card)}</strong> at day end, and the
+              machines took {rupees(check.card_total)} — {rupees(Math.abs(Number(difference)))} apart.
+            </p>
+          ) : (
+            check?.cashier_card !== null &&
+            check?.cashier_card !== undefined && (
+              <p className="text-sm text-ink-soft mt-3">
+                The cashier entered {rupees(check.cashier_card)} at day end — the same as the machines.
+              </p>
+            )
+          )}
+
+          <p className="text-xs text-ink-muted mt-2">
+            Checked {whenWritten(check.checked_at)}
+            {check.created_by_name ? ` by ${check.created_by_name}` : ''}.
+          </p>
+        </>
+      )}
+
+      {mayCheck && (
+        <button
+          type="button"
+          onClick={onCheck}
+          disabled={busy}
+          className="btn-primary text-sm px-5 py-2.5 mt-4 disabled:opacity-50"
+        >
+          {busy ? 'Reading the card machines…' : 'Check the card machines'}
+        </button>
+      )}
+
+      {message && <p className="text-sm text-ink-soft mt-3">{message}</p>}
+    </div>
   );
 }
 
