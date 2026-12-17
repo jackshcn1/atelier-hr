@@ -214,6 +214,48 @@ with a missing period, no bill spanning two months, no bill filed more than
 come off. **The machinery is sound; the entries were wrong** — which is
 why the fix was to the entries, not to the rules.
 
+## What the owner decided, and what is still owed
+
+The owner was given the findings and chose, on 17 Dec 2026:
+
+1. **May 2026's electricity is closed at the real figure — ₹1,27,711.** It
+   was written into the accountant's sheet (as a variable cost, *Outlet
+   Electricity*, dated 1 June, Cost From 1 May, Cost To 31 May, marked paid)
+   and pulled into the books. **Its month was stated, not derived** — the
+   paper bill could not be found, so only the owner could settle which month
+   the power is for — and a stated period is never moved by a rule.
+2. **GREEN MALABAR TRADING (₹5,650.02, 274 days) is written off.** It is
+   recorded honestly as `payment_mode: 'Written off'`,
+   `bank_reference: 'Written off after 274 days'`, settled 17 Dec 2026 —
+   **not as a payment**. It is a Petpooja bill and the purchase refresh reads
+   only the last 90 days, so the write-off stays put. **Money owed fell from
+   ₹21,20,679.02 to ₹21,15,029.00** (265 unpaid bills).
+3. **The Petpooja Annual Bill stays on the standing-cost list** (₹40,000 a
+   year → ₹3,333.33 a month) until the owner uploads the invoice. **When it
+   arrives it is recorded with a 12-month period**, so the ₹40,000 spreads
+   evenly over twelve months and each month carries its share — the period
+   machinery already does this for a bill that covers several months.
+4. **Staff Accommodation Rent stays at ₹17,000 a month** on the standing-cost
+   list, with no bill — the owner records the payment each month. The books
+   already carry ₹17,000 a month for it.
+5. **A J AGENCIES is left pending** — 72 bills, ₹33,750, the oldest from
+   1 Oct 2026, to be chased. Touched by nothing.
+
+**Still owed, by the owner:**
+
+- **July 2026 and September 2026 pest control (₹4,248 each)** — to be chased
+  from Sequire; no bill exists for them anywhere.
+- **May 2026's power bill** — its **invoice number, the attachment and the
+  date it was paid**; the books carry the invoice date as the payment date,
+  which is the app's fallback for a paid bill with no date.
+- **The Petpooja Annual Bill invoice** — to be uploaded and recorded with a
+  12-month period.
+
+**Electricity was deliberately NOT added to the standing-cost list.** It would
+have moved power out of *cost of revenue* and into operating costs, changing
+the gross margin on **every** month — and the owner chose the real figure
+over an estimate.
+
 ## The times of day, in the data
 
 The nightly pull brings a batch in, so bills from Petpooja share one
