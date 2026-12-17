@@ -200,13 +200,28 @@ Everything else that was missing is already carried: the standing-cost list
 holds broadband, marketing, pest control, rent and the rest, so a month
 with no bill still carries the expected amount and says so.
 
+**Which standing costs have no invoice, month by month** (17 Dec 2026):
+
+| standing cost | months with no bill |
+|---|---|
+| **Petpooja Annual Bill** | **every month** — never invoiced |
+| **Staff Accommodation Rent** | **every month** — no bill; the owner records the payment each month |
+| Internal Signage Rental | April, May (invoiced from June on) |
+| Digital Marketing Retainer | April, May, July, December |
+| Sequire Pest Control | **July and September** (the two bills never received), December |
+| Airtel Broadband | July, November, December |
+| Outlet Rent | December (not yet billed), March (before the records) |
+
 **Only the electricity is a real hole** — it is the one cost that is *not*
 on the standing-cost list, so a month with no power bill carries nothing.
 **And a bill pending over 90 days is not a thing here**: on 17 Dec 2026
 there was exactly **one**, GREEN MALABAR TRADING, ₹5,650.02, dated 18 Mar
-2026 — 274 days. The next oldest batch was 44 small bills from A J
-AGENCIES (₹20,625, the oldest from 1 October), which will cross 90 days on
-30 December.
+2026 — 274 days — and it was written off the same day. **With that done, no
+bill is over 90 days any more.** The next oldest batch is **A J AGENCIES**:
+72 bills, ₹33,750, the oldest from 1 October (77 days on 17 Dec) — **it
+crosses 90 days on 30 December**, so it is the one to chase. After that comes
+**Wholegrains** (95 unpaid, ₹10,81,892, the oldest from 6 November) and
+**Ambrosia** (85 unpaid, ₹6,47,405, the oldest from 21 November).
 
 **What the audit did not find:** no bill written twice by Petpooja, no bill
 with a missing period, no bill spanning two months, no bill filed more than
