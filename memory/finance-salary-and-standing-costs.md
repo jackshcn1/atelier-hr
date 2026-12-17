@@ -63,6 +63,25 @@ margin that no restaurant owner would recognise.
   salary. The adhoc runs have a fixed pay of zero.
 - `employees` primary key column is **`employee_id`**, not `id`.
 
+## The salary read was returning ₹0 (found 17 Dec 2026)
+
+`salaryActual()` read the payroll line items **without `payroll_run_id`**, while
+`actualFromRuns()` matches on `item.payroll_run_id === regular.id`. A column
+that was not asked for is not there to match on, so **every month came back as
+a salary of zero**.
+
+This was a **read**, not a formula — the payroll formula was never touched. It
+reached the **P&L**, the **Costs & Expenses dashboard** and the **range
+dashboard**, so the profit the owner saw was overstated by the salary for every
+month: roughly ₹1.97L for September 2026, ₹2.23L for October and ₹2.23L for
+November.
+
+**The lesson: a column that is filtered on has to be selected too.** The filter
+was right; the read was not, and the query returned rows that were then thrown
+away by hand.
+
+Related: [[finance-month-on-month]]
+
 ## Standing costs — a checklist, not a number
 
 The standing-cost list is **what the month is expected to cost**. When the

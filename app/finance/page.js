@@ -23,6 +23,12 @@ export default function FinanceOverviewPage() {
       href: '/finance/costs',
     },
     {
+      title: 'Month on Month',
+      subtitle: 'Costs vs Last Month',
+      description: 'What the month cost against the month before, and which supplier moved the money.',
+      href: '/finance/month-on-month',
+    },
+    {
       title: 'Cashflow',
       subtitle: 'Liquidity & Inflows',
       description: 'Track daily cash inflows, outflows, working capital, and projections.',
