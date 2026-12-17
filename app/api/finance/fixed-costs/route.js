@@ -10,6 +10,12 @@ import { monthCosts } from '../../../../lib/financeCosts.js';
 // invoice for that month arrives it replaces the expected amount rather
 // than adding to it, so the same rent is never counted twice.
 //
+// **A cost can be marked as not expected in a particular month** — a supplier
+// that did not do the work, or did not bill for it, and no bill is coming.
+// That month then carries nothing for the cost, instead of the expected
+// amount, which would be a cost that was never incurred. A bill that arrives
+// for that month still counts.
+//
 // GET with a month answers "which of these have their invoice in yet".
 //
 // **Reading the list is not the same power as changing it.** Somebody who may
@@ -17,6 +23,23 @@ import { monthCosts } from '../../../../lib/financeCosts.js';
 // ticked off against one of them — so reading the list carries with the
 // power to enter a bill. Changing what the restaurant expects to pay is still
 // the administrator's alone.
+
+/**
+ * The months a cost is not expected in.
+ *
+ * Only months written as 'YYYY-MM' are kept, and none twice.
+ *
+ * @param {unknown} value
+ * @returns {string[]}
+ */
+function skipMonthsOf(value) {
+  const list = Array.isArray(value) ? value : [];
+  const months = list
+    .map((month) => String(month || '').trim())
+    .filter((month) => /^\d{4}-\d{2}$/.test(month));
+  return [...new Set(months)].sort();
+}
+
 export async function GET(request) {
   const { denied } = await requirePermission(request, 'view_standing_costs');
   if (denied) return denied;
@@ -37,9 +60,11 @@ export async function GET(request) {
         // came in at the expected amount.
         recognised: Math.round(costs.fixed * 100) / 100,
         expected: Math.round(
-          costs.standing.reduce((sum, row) => sum + row.monthlyExpected, 0) * 100
+          costs.standing
+            .filter((row) => !row.skipped)
+            .reduce((sum, row) => sum + row.monthlyExpected, 0) * 100
         ) / 100,
-        standingCount: costs.standing.length,
+        standingCount: costs.standing.filter((row) => !row.skipped).length,
         awaitingInvoice: costs.standingOutstanding.length,
       },
     });
@@ -94,6 +119,8 @@ export async function PATCH(request) {
     if ('category' in body) updates.category = String(body.category || '').trim();
     if ('amount' in body) updates.amount = Number(body.amount || 0);
     if ('billing_cycle' in body) updates.billing_cycle = body.billing_cycle === 'annual' ? 'annual' : 'monthly';
+    // The months this cost is **not** expected in.
+    if ('skip_months' in body) updates.skip_months = skipMonthsOf(body.skip_months);
 
     const { data, error } = await supabase
       .from('fixed_costs')
