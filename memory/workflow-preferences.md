@@ -10,6 +10,7 @@ metadata:
 
 - One feature/fix per request — don't bundle multiple changes
 - Work on a Git branch per feature (Vercel gives preview links for branches)
+- **A worktree does not carry the gitignored files.** `scripts/petpooja-config.json`, `scripts/google-service-account.json`, `scripts/google-oauth-client.json` and `scripts/atelier-hr-drive-*.json` are gitignored, so a fresh worktree has none of them, and `test:finance-routes` then dies inside `lib/googleSheetsService.js` with a credentials error that looks nothing like the real cause. Copy them in before running a suite that touches Google. The `.env` files need copying too.
 - Ask for a plan before writing code for anything non-trivial
 - **NEVER** expose Supabase `service_role` key in chat or commits — keep in env settings only
 - Re-check RLS policies after any schema change involving employee/sensitive data
