@@ -358,6 +358,7 @@ export default function Navbar() {
           { href: '/finance/invoice-entry', label: 'Invoice Entry', perm: 'enter_bills' },
           { href: '/finance/invoice-entry/petty', label: 'Petty Cash', perm: 'enter_bills' },
           { href: '/finance/costs', label: 'Costs & Expenses', perm: 'view_finance' },
+          { href: '/finance/month-on-month', label: 'Month on Month', perm: 'view_finance' },
           { href: '/finance/bills', label: 'Bills', perm: 'view_bills' },
           { href: '/finance/vendors', label: 'Suppliers', perm: 'view_suppliers' },
           { href: '/finance/cashflow', label: 'Cashflow', perm: 'view_cashflow' },
