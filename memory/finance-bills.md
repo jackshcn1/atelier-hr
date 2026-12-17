@@ -29,9 +29,12 @@ every bill and they are often far apart:
 | **Dated** (`invoice_date`) | the date on the bill | the supplier's own date |
 
 A bill dated **ahead of today** is possible — a supplier can issue an
-invoice for goods that have not been billed yet — and there is one on the
-books right now: Koluthara Towers, invoice 931, ₹2,62,663, dated
-**30 Dec 2026** and entered **10 Dec 2026**.
+invoice for goods that have not been billed yet. There was one on the
+books until **17 Dec 2026**: Koluthara Towers, invoice 931, ₹2,62,663,
+dated **30 Dec 2026** and entered **10 Dec 2026**. It was a **typing slip**
+— the invoice itself is dated **30/11/2026** — and the date has been
+corrected. A bill dated ahead of today is still possible in principle, so
+the case is not closed, but there is none on the books now.
 
 **Why the order matters.** Two copies of the same bill were entered one
 after the other, so in this order they sit **one under the other** — a
@@ -132,15 +135,84 @@ any timezone. The same shift is `nowInIST()` in `lib/financePeriod.js`.
 
 ## Checking for duplicates
 
-The books are clean as of 10 Dec 2026 — measured, not assumed:
+The books are clean as of 17 Dec 2026 — measured, not assumed:
 
 - **no bill is entered twice** by supplier and invoice number;
 - **no bill is entered twice** by supplier, amount and date, for the bills
-  that carry no invoice number (23 of them).
+  that carry no invoice number (20 of them).
 
 The entry form refuses a duplicate that is already on the sheet, naming the
 bill it found. The bill-by-bill list is the check for the ones that came in
 another way.
+
+## The audit of 17 Dec 2026 — what the old data was hiding
+
+The owner asked for a sweep of the Bills section, because the data carried
+in from before the Petpooja pull had had no such look. The sweep read
+**every** bill (2,474) and every standing cost, and then **read the actual
+invoice photographs** off the Drive for the bills that looked wrong.
+
+**The rent was counting July twice.** Koluthara Towers bills ₹2,62,663 a
+month, and the landlord writes the month the rent is for **on the invoice**:
+
+| invoice | the bill says | the books said | |
+|---|---|---|---|
+| 864 | dated 01/05/2026, **April 2026** | May | ✗ |
+| 873 | dated 01/06/2026, **May 2026** | June | ✗ |
+| 882 | dated 01/07/2026, **June 2026** | July | ✗ |
+| 891 | dated 31/07/2026, July 2026 | July | ✓ |
+| 900 | dated 31/08/2026, August 2026 | August | ✓ |
+| 909 | dated 30/09/2026, September 2026 | September | ✓ |
+| 919 | dated 31/10/2026, October 2026 | October | ✓ |
+| 931 | dated **30/11/2026**, **November 2026** | December | ✗ |
+
+Four bills were filed a month late, so **July carried two months of rent
+(₹5,25,326)** and the books had rent in April, May, June, July ×2, August,
+September, October and December — with **December's bill dated 30 December,
+thirteen days in the future**. The truth is **one bill for each month from
+April to November**, and December not yet billed.
+
+**The correction was made in the accountant's sheet** — Cost From and Cost
+To on the four rows, the date on invoice 931, and the two invoice numbers
+(864 and 873) that were never captured — and the sheet was pulled into the
+books. **The sheet is the record, so the sheet is where a correction goes.**
+
+**July's costs were overstated by ₹2,62,663** and are now right. Every other
+month carried the same money as before, under the right bill instead of the
+wrong one.
+
+**The pest control had two bills a month early.** Sequire's invoices say
+"For the month of Oct 2026" and "For the month of Nov 2026" in as many
+words; the books filed them a month early, because the supplier's rule
+("the month before") was applied to bills that are dated at the end of the
+month they cover. Both are corrected.
+
+**Three bills were never received at all**, and no bill exists for them
+anywhere — not on the sheet, not in Drive:
+
+| | |
+|---|---|
+| **May 2026 electricity** | the bill dated 1 June never came. About **₹1.2 lakh** |
+| **July 2026 pest control** | ₹4,248 |
+| **September 2026 pest control** | ₹4,248 |
+
+Everything else that was missing is already carried: the standing-cost list
+holds broadband, marketing, pest control, rent and the rest, so a month
+with no bill still carries the expected amount and says so.
+
+**Only the electricity is a real hole** — it is the one cost that is *not*
+on the standing-cost list, so a month with no power bill carries nothing.
+**And a bill pending over 90 days is not a thing here**: on 17 Dec 2026
+there was exactly **one**, GREEN MALABAR TRADING, ₹5,650.02, dated 18 Mar
+2026 — 274 days. The next oldest batch was 44 small bills from A J
+AGENCIES (₹20,625, the oldest from 1 October), which will cross 90 days on
+30 December.
+
+**What the audit did not find:** no bill written twice by Petpooja, no bill
+with a missing period, no bill spanning two months, no bill filed more than
+62 days away from its own date, and no debit note without a bill it could
+come off. **The machinery is sound; the entries were wrong** — which is
+why the fix was to the entries, not to the rules.
 
 ## The times of day, in the data
 
