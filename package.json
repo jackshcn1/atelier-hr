@@ -23,6 +23,7 @@
     "verify:invoice": "node scripts/verify-invoice-upload.mjs",
     "test:forecast": "node tests/finance-forecast-verify.mjs",
     "test:cost-period": "node tests/cost-period-verify.mjs",
+    "test:standing-costs": "node tests/standing-costs-verify.mjs",
     "test:bills": "node tests/finance-bills-verify.mjs",
     "test:bills-page": "node tests/bills-page-verify.mjs",
     "test:month-on-month": "node tests/month-on-month-verify.mjs",

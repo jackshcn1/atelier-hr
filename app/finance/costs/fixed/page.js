@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import MonthPicker, { monthFromLocation, setMonthInLocation } from '../../../components/MonthPicker';
+import { monthLabel } from '../../../../lib/financePeriod.js';
 
 // The standing costs — the checklist of what the restaurant expects to pay
 // every month.
@@ -93,6 +94,32 @@ export default function FixedCostsPage() {
     const res = await fetch(`/api/finance/fixed-costs?id=${id}`, { method: 'DELETE' });
     const json = await res.json();
     if (json.success) load(period?.key);
+  }
+
+  /**
+   * Mark a cost as **not expected** in the month being looked at — or put it
+   * back. A supplier that did not do the work, or did not bill for it, and no
+   * bill is coming: that month carries nothing for the cost, instead of the
+   * expected amount, which would be a cost that was never incurred.
+   */
+  async function handleSkip(row, month) {
+    const current = Array.isArray(row.skipMonths) ? row.skipMonths : [];
+    const next = current.includes(month)
+      ? current.filter((one) => one !== month)
+      : [...current, month];
+
+    const res = await fetch('/api/finance/fixed-costs', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: row.id, skip_months: next }),
+    });
+    const json = await res.json();
+    if (json.success) {
+      setMessage('');
+      load(period?.key);
+    } else {
+      setMessage(`Could not save: ${json.error}`);
+    }
   }
 
   // Clicking a suggestion drops its name into the form, so only the amount
@@ -216,7 +243,7 @@ export default function FixedCostsPage() {
                   <th className="table-cell">Expected (₹)</th>
                   <th className="table-cell">Cycle</th>
                   <th className="table-cell">Counted for the month</th>
-                  <th className="table-cell">Invoice</th>
+                  <th className="table-cell">This month</th>
                   <th className="table-cell text-right">Action</th>
                 </tr>
               </thead>
@@ -232,8 +259,30 @@ export default function FixedCostsPage() {
                     <td className="table-cell">
                       {row.received ? (
                         <span className="pill pill-good">Received</span>
+                      ) : row.skipped ? (
+                        <span className="pill">Not expected this month</span>
                       ) : (
                         <span className="pill pill-warn">Expected amount used</span>
+                      )}
+                      <div className="mt-1">
+                        <button
+                          onClick={() => handleSkip(row, period?.key)}
+                          className="text-xs text-accent hover:underline"
+                          disabled={!period?.key}
+                        >
+                          {row.skipped
+                            ? `Expected in ${period?.label || 'this month'}`
+                            : `Not expected in ${period?.label || 'this month'}`}
+                        </button>
+                      </div>
+                      {(row.skipMonths || []).filter((one) => one !== period?.key).length > 0 && (
+                        <p className="mt-1 text-xs text-ink-muted">
+                          Also not expected in{' '}
+                          {(row.skipMonths || [])
+                            .filter((one) => one !== period?.key)
+                            .map(monthLabel)
+                            .join(', ')}
+                        </p>
                       )}
                     </td>
                     <td className="table-cell text-right">

@@ -104,8 +104,41 @@ The page (`/finance/costs/fixed`) shows each line as **Received** or
 assumption rather than a bill.
 
 The expected amount of an **annual** cost is spread over twelve months
-(`monthlyAmount()`); `Petpooja Annual Bill` at ₹40,000 counts as ₹3,333.33 a
+(`monthlyAmount()`); `Petpooja Annual Bill` at ₹47,200 counts as ₹3,933.33 a
 month.
+
+## A cost that is not expected in a month
+
+**Sometimes a cost is not expected at all in a month** — the supplier did not do
+the work, or did not bill for it, and no bill is coming. Carrying the expected
+amount then is a guess the owner never made, and it shows in the month's costs
+as a cost that was never incurred.
+
+The owner said so on 17 December 2026, about the pest control: *"They didn't
+invoice us in September. Let's skip their expense value from the September
+books."*
+
+So a standing cost carries **`skip_months`** — the months, as `YYYY-MM`, it is
+**not expected** in (migration `20261217120000_standing_cost_skip_months.sql`).
+In such a month the cost carries **nothing**, and it is not counted among the
+standing costs waiting for their invoice.
+
+```
+standing cost with an invoice            →  the invoice's amount is what the month counts
+standing cost without an invoice         →  its expected amount is what the month counts
+standing cost not expected in the month  →  nothing, and not waiting for an invoice
+```
+
+**A bill that arrives for a month marked this way still counts.** The mark is
+about the *expectation*, not about the invoice — if the supplier bills after
+all, the books take the bill.
+
+The rule lives in `lib/financeCosts.js` (`notExpectedIn()`), so the page, the
+forecast and the checks cannot disagree about it. The page
+(`/finance/costs/fixed`) marks a month with **Not expected in <month>** — for
+the month being looked at — and says which other months are marked.
+
+`npm run test:standing-costs` — **6 checks**.
 
 ## Why this matters for the sheet that is coming
 
