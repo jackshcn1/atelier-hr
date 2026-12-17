@@ -59,6 +59,25 @@ cannot be right for both** — so those bills were set **by hand** in the sheet'
 and *Cost To* columns, where a period set by hand is never moved by a rule again. The bill's own
 invoice is the only thing that can settle which month it is for, and **the invoice says it**.
 
+## A bill outside its supplier's rule can only have been set by hand
+
+**A rule puts a bill in one place and one place only.** So a bill that sits in any other month
+can only have got there by hand — the owner's own figure. That is worth saying out loud, because
+**changing a supplier's rule moves the bills that follow it and leaves the ones set by hand
+alone**: a bill filed in a month the rule did not give, but marked as the rule's own work, would be
+moved the moment the rule changed and the owner's figure lost.
+
+So the books must say, for every bill, **where the period came from** — and the check
+`npm run test:cost-period` holds them to it: a bill whose month is not the one its supplier's
+rule would give **must** be marked `manual`. A bill whose month *is* the rule's answer may be
+marked any of the three (`manual`, `rule` or `invoice`), because the owner may have stated it by
+hand and happened to agree with the rule.
+
+**A rule-derived bill and a hand-set bill are not the same thing, and the check does not confuse
+them.** The May 2026 power bill (₹1,27,711) is the clearest example: its month was **stated**,
+because only the invoice could settle it, so it is `manual` — and it is never moved by a rule, even
+though a rule would have reached the same month.
+
 ## A period that covers more than one month
 
 A bill may cover part of several months — a quarterly contract, a service from 15 August to 15

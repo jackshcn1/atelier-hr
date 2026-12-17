@@ -16,7 +16,8 @@
  *     share of its amount in each of them;
  *   - the accountant's sheet — the period is found by its heading, and what is
  *     written on it is what the books follow;
- *   - the books themselves — every bill carries the period it was given.
+ *   - the books themselves — every bill carries the period it was given, and
+ *     a bill filed outside its supplier's rule can only have been set by hand.
  *
  * Run: npm run test:cost-period
  */
@@ -330,7 +331,68 @@ await check('a supplier who bills for the month before is in the month before', 
       invoiceMonth,
       `KSEB's bill dated ${row.invoice_date} is in ${periodMonth}, not the month before`,
     );
-    assert.equal(row.period_source, 'rule');
+
+    if (row.period_source === 'rule') {
+      // The rule put it there, so it must be exactly the month the rule gives.
+      const ruled = periodForInvoice(row.invoice_date, 'previous');
+      assert.equal(
+        periodMonth,
+        String(ruled.start).slice(0, 7),
+        `KSEB's bill dated ${row.invoice_date} is in ${periodMonth}, not the month the rule gives it`,
+      );
+    } else {
+      // It was set **by hand** — the owner's own figure, because only the
+      // invoice can say which month the power is for. A hand-set period is
+      // never moved by a rule, so it says so.
+      assert.equal(
+        row.period_source,
+        'manual',
+        `KSEB's bill dated ${row.invoice_date} says its period came from ${row.period_source}`,
+      );
+    }
+  }
+});
+
+await check('a bill in a month its supplier’s rule would not give was set by hand', async () => {
+  // **A rule can only put a bill in one place**, so a bill that sits in any
+  // other month can only have got there by hand — the owner's own figure. This
+  // matters because changing a supplier's rule moves the bills that follow it
+  // and **leaves the ones set by hand alone**: a bill filed in a month the
+  // rule did not give, but marked as the rule's own work, would be moved the
+  // moment the rule changed, and the owner's figure lost.
+  const { data: vendors, error: vendorError } = await sb
+    .from('vendors')
+    .select('name, bill_period_rule');
+  if (vendorError) throw vendorError;
+  const rules = vendorRuleMap(vendors || []);
+
+  let rows = [];
+  for (let from = 0; from < 5000; from += 1000) {
+    const { data, error } = await sb
+      .from('expenses')
+      .select('invoice_date, period_start, period_source, vendor_name')
+      .order('id')
+      .range(from, from + 999);
+    if (error) throw error;
+    if (!data || !data.length) break;
+    rows = rows.concat(data);
+  }
+  assert.ok(rows.length > 0, 'there are no bills in the books');
+
+  for (const row of rows) {
+    const rule = ruleFor(row.vendor_name, rules);
+    const ruled = resolvePeriod({ invoice_date: row.invoice_date }, rule);
+    if (String(row.period_start || '').slice(0, 10) === String(ruled.start || '').slice(0, 10)) {
+      // The rule's own answer — however it came to be, it agrees.
+      continue;
+    }
+    assert.equal(
+      row.period_source,
+      'manual',
+      `${row.vendor_name}'s bill dated ${row.invoice_date} is in ${String(row.period_start).slice(0, 7)}, ` +
+        `which is not the month its rule gives (${String(ruled.start).slice(0, 7)}), ` +
+        'but it does not say it was set by hand',
+    );
   }
 });
 
