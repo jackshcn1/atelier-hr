@@ -271,6 +271,74 @@ have moved power out of *cost of revenue* and into operating costs, changing
 the gross margin on **every** month — and the owner chose the real figure
 over an estimate.
 
+## The bills of 17 December 2026 — what came in
+
+Three bills came in from the owner that day, and **one of them was already in
+the books** — filed against the wrong month.
+
+### The Petpooja annual bill — ₹47,200, over twelve months
+
+Petpooja's annual bill is split by Petpooja into **two invoices**: an advance
+and a balance. Both are on the sheet now, and both are paid.
+
+| invoice | what it is | the year |
+|---|---|---|
+| **CT523075** | POS subscription for a year — Atelier Pattom | ₹10,000 + 18% GST = **₹11,800** |
+| **CT525157** | Petpooja Scale Plan, service plan for one year — Atelier Gitanjali | ₹30,000 + 18% GST = **₹35,400** |
+
+**₹40,000 + 18% GST = ₹47,200**, which is **₹3,933.33 a month**. Each bill
+carries a **twelve-month period**, so the money is spread evenly over the
+twelve months of service it covers — March 2026 to February 2027. The service
+runs to 1 March 2027, but that last day is February's service, so the cost
+falls in **twelve** months and not thirteen.
+
+**The standing cost now says ₹47,200 a year**, because that is what the year
+costs. The standing-cost list carries the amount **with** the GST in it — the
+pest control's does too (₹4,248 is a bill with GST already in it).
+
+### The July pest control bill was already in the books — filed against June
+
+TVM/0333/26-27, dated 27 July 2026, ₹4,012 — *"For the month of Jul 2026"*.
+**The books already had that bill, against June**: the audit had left it
+there, because the supplier's rule ("the month before") was applied to it.
+
+Reading **every** Sequire invoice off the Drive copy showed that rule was wrong
+for four of the seven:
+
+| invoice | dated | says it is for | the books had it in |
+|---|---|---|---|
+| TVM/0098 | 30 Apr 2026 | **April 2026** | March ✗ |
+| TVM/0164 | 31 May 2026 | **May 2026** | April ✗ |
+| TVM/0274 | 30 Jun 2026 | **June 2026** | May ✗ |
+| TVM/0333 | 27 Jul 2026 | **July 2026** | June ✗ |
+| TVM/0462 | 01 Sep 2026 | August 2026 | August ✓ |
+| TVM/0549 | 31 Oct 2026 | October 2026 | October ✓ |
+| TVM/0633 | 28 Nov 2026 | November 2026 | November ✓ |
+
+**Sequire's invoices come in two shapes.** Four of them are dated **inside the
+month they cover** (April, May, June, July), one is dated on the **first of
+the next month** (August), and the last two are dated inside their month again
+(October, November). So no rule fits them all — which is why the four were set
+**by hand**, in the sheet's own *Cost From* and *Cost To* columns.
+
+Each of the four was moved to the month its own invoice says, and the two
+invoice numbers that were never captured (TVM/0098 and TVM/0164) were written
+in. The rates went up as the contract went on: ₹2,360 in April, ₹4,012 for
+May, June and July, and ₹4,248 from August — which is what the standing cost
+says.
+
+### The months with no pest control bill carry nothing
+
+**September** — the owner: *"They didn't invoice us in September. Let's skip
+their expense value from the September books."* **March** has no invoice
+either: the first invoice of the year is dated 30 April, for April's service,
+so March had no pest control to carry. Both months are marked on the standing
+cost, so they carry nothing for it. **December is not marked** — its bill has
+not come yet, but it is coming.
+
+The standing-cost page is where a month is marked: **Not expected in
+September 2026**, for the month being looked at.
+
 ## The times of day, in the data
 
 The nightly pull brings a batch in, so bills from Petpooja share one

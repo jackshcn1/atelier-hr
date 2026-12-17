@@ -396,6 +396,18 @@ Paid on"* column, plus Payment Mode and Bank Reference. The block matters — a
 fixed bill's paid-on cell is in the fixed block, a variable bill's in the
 variable block.
 
+**Three things are written into a bill's row**, each by its own cell-writer in
+`lib/invoiceSheet.js`, and each found by heading like every other column:
+
+- `paymentCellTargets()` — the paid-on cell, with the payment mode and the
+  bank's reference;
+- `periodCellTargets()` — the **Cost From** and **Cost To** cells, the period
+  the cost covers (the Bills page's **For** control);
+- `invoiceNumberCellTargets()` — the **Invoice Number** cell. **The number is
+  part of the bill's identity** — it is what tells two bills from the same
+  supplier apart, and what the books use to refuse a bill entered twice — so a
+  bill whose number was never captured has to be able to have it written in.
+
 **The sheet's columns count from 1; its row arrays count from 0.** A 0-based
 column number wrote the paid date into the **attachment** column and swapped
 the mode and the UTR — the books then showed the bill still unpaid. The cells
