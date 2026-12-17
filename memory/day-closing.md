@@ -78,13 +78,62 @@ with a negative)"*.
 | Tender | The system says | Counted | Where the counted figure comes from |
 | --- | --- | --- | --- |
 | Cash | `Expected Cash` | `Actual Cash` | Petpooja's closing screen |
-| Card | `Expected Card` | `Actual Card` | Petpooja's closing screen |
-| UPI | `Final Upi Total` | **the owner's own figure** | nobody — only he knows it |
+| Card | `Expected Card` | `Actual Card` | the cashier at day end — or the card machines, if they have been checked |
+| UPI | `Final Upi Total` | **the owner's own figure** | nobody — only he knows it — or the card machines, if they have been checked |
 
 **The actual UPI is the one figure the system cannot give.** It is entered on the day's own page
 (`/finance/day-closing/<date>/upi`) **and from the summary view itself** — the dash in the UPI
 variance column is a button. Until it is in, the day's UPI variance is unknown and the day **waits**
 rather than showing a wrong number. Once it is entered, **only an administrator may change it**.
+
+## The two card machines
+
+The counter has **two EDC machines**, and each of them takes card (debit and credit) and UPI and keeps
+its own list of the payments it took. **That list is the only place the money that really came in by
+card or UPI is written down** — Petpooja has no UPI column at all, and the card total in Petpooja is
+what the cashier *typed* at day end.
+
+The owner's instruction (17 December 2026): *"The total of Card from machine 1 and 2 will attribute to
+actual card and total of UPI from machine 1 and 2 to UPI. Card will already be populated by the cashier
+at day end so just verify and flag if there is a mismatch."*
+
+So a **check** — the button **"Check the card machines"** on the day's own page — does this:
+
+| | What it is | Where it comes from |
+| --- | --- | --- |
+| the actual card | the money that came in on card | both machines, added up |
+| the actual UPI | the money that came in by UPI | both machines, added up |
+| the cashier's figure | what was typed at day end | kept beside them, and compared |
+
+**A difference is a difference.** The cashier's figure is **kept** — the first check holds it, so
+pressing the button twice does not lose it — and when the two do not agree the difference is **written
+into the day's thread** and shown on the page. The machines' figure is the one that becomes the day's
+actual card, because that is the money that came in.
+
+**Only the payments that went through are counted.** A declined or a failed payment never happened, a
+voided one was taken back, and a refunded one came out again. **Money taken some other way — a prepaid
+wallet — is counted on its own and reported**, never folded into the card or the UPI, so a figure is
+never quietly short of the money.
+
+**A day is its trading day**, and the trading runs to four in the morning — the books' own rule, so the
+machines and Petpooja are talking about the same day. A payment at half past two in the morning on the
+16th is the tail of the night of the 15th.
+
+**The rules live in `lib/edcMachines.js`** (what counts as card, what counts as UPI, what counts as
+money, which day a payment belongs to, and the comparison), and the reading lives in `lib/edcClient.js`
+(the machines' own API — the same report the portal exports). The route is
+`app/api/finance/day-closing/edc/route.js`, the check rows are in **`day_closing_edc_checks`**, and the
+power is **`check_edc_machines`**. `npm run test:edc` — 11 checks.
+
+**What the first read of the machines said (17 December 2026):**
+
+- **14 December** — card ₹13,525, which is what the cashier entered; UPI ₹21,089, which is the figure
+  the owner had already written down by hand. The two agree.
+- **15 December** — the machines took **₹13,705** on card and the cashier entered **₹12,225**: **₹1,480
+  apart**, and the ₹1,480 is a debit card payment at 22:13 that evening. The day said the card was
+  ₹1,240 short; the money says it was ₹240 over. **The cashier's number was the wrong one.**
+- **16 December** — card ₹24,920, which is what the cashier entered; UPI **₹44,298** against Petpooja's
+  **₹41,398**, so **₹2,900 came in by UPI that Petpooja did not record.**
 
 ## The summary view
 
@@ -190,6 +239,10 @@ label on a day cannot differ between the page, the route and the pull.
 group 15 and nothing else, with `finance=1` and **no** `refresh=` (a refresh names a window of
 purchases, and the sync route refuses one beside any report that is not a purchase report).
 
+`lib/edcMachines.js` and `lib/edcClient.js` — **the card machines**: what counts as card, what counts
+as UPI, what counts as money, which trading day a payment belongs to, and the reading of the machines'
+own API.
+
 ## The permissions
 
 - `view_day_closing` / `record_day_closing` — the days, and the power to write on them.
@@ -199,6 +252,9 @@ purchases, and the sync route refuses one beside any report that is not a purcha
   lifting the flag says the day has been looked at and accepted.
 - `adjust_day_closing` — **an administrator's power**: reducing a variance by hand, and changing the
   actual UPI once it has been written down.
+- `check_edc_machines` — **reading the card machines and writing the day's card and UPI from them.** It
+  carries `view_day_closing`, and the owner may hand it to the person who closes the days; it is off for
+  everybody else until they are told otherwise.
 
 The two new powers are in the access matrix as administrator powers, and **the books are locked down
 as well as the routes**: a signed-in employee may write on a closed day in one place only, the actual

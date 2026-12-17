@@ -134,6 +134,33 @@ async function readAdjustments(supabase, ids) {
 }
 
 /**
+ * The last check made on each day, keyed by closing id.
+ *
+ * **Only the latest check of each day is carried** — the history is in the
+ * checks themselves, and the day only needs to say what the machines said the
+ * last time they were read.
+ *
+ * @param {object} supabase
+ * @param {Array<string>} ids
+ * @returns {Promise<object>}
+ */
+async function readChecks(supabase, ids) {
+  if (!ids.length) return {};
+  const { data, error } = await supabase
+    .from('day_closing_edc_checks')
+    .select('*')
+    .in('closing_id', ids)
+    .order('checked_at', { ascending: false });
+  if (error) throw error;
+  const byClosing = {};
+  for (const row of data || []) {
+    if (byClosing[row.closing_id]) continue;
+    byClosing[row.closing_id] = row;
+  }
+  return byClosing;
+}
+
+/**
  * A closing, with everything the pages need to say about it.
  *
  * @param {object} closing
@@ -142,9 +169,10 @@ async function readAdjustments(supabase, ids) {
  * @param {Array<object>} bills the owner's complimentary bills for the day
  * @param {Array<object>} adjustments what an administrator wrote by hand
  * @param {boolean} canEditUpi may this person change the actual UPI
+ * @param {object|null} check the last check of the card machines
  * @returns {object}
  */
-function withFigures(closing, figures, notes, bills, adjustments, canEditUpi) {
+function withFigures(closing, figures, notes, bills, adjustments, canEditUpi, check) {
   return {
     ...closing,
     figures,
@@ -152,6 +180,7 @@ function withFigures(closing, figures, notes, bills, adjustments, canEditUpi) {
     ownerBills: bills || [],
     adjustments: adjustments || [],
     canEditUpi: Boolean(canEditUpi),
+    edcCheck: check || null,
     status: figures.status,
     statusLine: closingStatusLine(closing, figures),
   };
@@ -176,10 +205,11 @@ export async function GET(request) {
     const all = await readClosings(supabase, filters);
     const dates = [...new Set(all.map((row) => row.closing_date))];
     const ids = all.map((row) => row.id);
-    const [notesByClosing, billsByDate, adjustmentsByClosing] = await Promise.all([
+    const [notesByClosing, billsByDate, adjustmentsByClosing, checksByClosing] = await Promise.all([
       readNotes(supabase, ids),
       readComplimentary(supabase, dates),
       readAdjustments(supabase, ids),
+      readChecks(supabase, ids),
     ]);
 
     // **What this person may do with a day.** The pages ask once and draw the
@@ -187,6 +217,9 @@ export async function GET(request) {
     const mayRecord = can(profile, 'record_day_closing');
     const mayAdjust = canAdminOnly(profile, 'adjust_day_closing');
     const mayVerify = isSuperAdmin(profile);
+    // **The card machines are read on the spot** — a check that runs only for
+    // the person allowed to write the day's figures.
+    const mayCheck = can(profile, 'check_edc_machines');
 
     const rows = all.map((row) => {
       // **The actual UPI may be entered once; after that only an
@@ -203,6 +236,7 @@ export async function GET(request) {
         billsByDate[row.closing_date] || [],
         adjustmentsByClosing[row.id] || [],
         upiIsThere ? mayAdjust : mayRecord,
+        checksByClosing[row.id] || null,
       );
     });
 
@@ -219,7 +253,7 @@ export async function GET(request) {
       size,
       pages: Math.max(1, Math.ceil(rows.length / size)),
       statuses: DAY_CLOSING_STATUS,
-      powers: { record: mayRecord, adjust: mayAdjust, verify: mayVerify },
+      powers: { record: mayRecord, adjust: mayAdjust, verify: mayVerify, check: mayCheck },
     });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 500 });
