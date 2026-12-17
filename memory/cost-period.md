@@ -38,6 +38,27 @@ just as easily. The other suppliers keep the default, and each one bills on its 
 the first, broadband on the 24th, marketing on the 5th — so **there is no single rule that fits
 them all**.
 
+## But those two suppliers changed how they bill, and a rule cannot say both
+
+**A rule is one rule, and a supplier is not obliged to keep to it.** The audit of
+17 December 2026 read the actual invoice photographs and found that **KSEB and Sequire
+both changed**:
+
+- a bill **dated on the first of the month** is for **the month before** — the rule holds;
+- a bill **dated at the end of the month** is for **that same month** — the rule does not.
+
+Sequire's bills say it in as many words: TVM/0462 dated 01-Sep-2026 says *"For the month of
+Aug 2026"* (the rule holds), and TVM/0549 dated 31-Oct-2026 says *"For the month of Oct 2026"*
+(the rule does not). Koluthara Towers' rent behaves the same way — the first three bills are
+dated on the first for the month before, and from July onwards they are dated at the end of the
+month they cover.
+
+**So a bill whose date sits at the end of its month is not "the month before".** The rule was
+right for the bills it was written for and wrong for the ones that came later, and **the rule
+cannot be right for both** — so those bills were set **by hand** in the sheet's own *Cost From*
+and *Cost To* columns, where a period set by hand is never moved by a rule again. The bill's own
+invoice is the only thing that can settle which month it is for, and **the invoice says it**.
+
 ## A period that covers more than one month
 
 A bill may cover part of several months — a quarterly contract, a service from 15 August to 15
