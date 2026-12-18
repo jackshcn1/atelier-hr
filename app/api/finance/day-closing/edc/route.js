@@ -1,5 +1,5 @@
 /**
- * app/api/finance/day-closing/edc/route.js — the card machines, read now.
+ * app/api/finance/day-closing/edc/route.js — the card machines, asked for.
  *
  * The two EDC machines at the counter keep their own list of the payments they
  * took. That list is the only place the money that really came in by card or
@@ -12,47 +12,34 @@
  * total of UPI from machine 1 and 2 to UPI. Card will already be populated by
  * the cashier at day end so just verify and flag if there is a mismatch."*
  *
- * So this route:
+ * ## Where the reading happens
  *
- *   reads both machines   for the trading day of the closing it is given
- *   writes the card      the machines' card total is the day's **actual card**
- *                         — the money that came in
- *   writes the UPI       the machines' UPI total is the day's **actual UPI** —
- *                         the one figure the system could not give
- *   flags a mismatch     the cashier's own card figure is kept and compared
- *                         with the machines', and a difference is written into
- *                         the day's thread
+ * **The machines are only reachable from India**, and the hosted site runs in
+ * the United States — a check asked for there times out before it begins. So:
  *
- * **The day is named by its trading, and the trading runs to four in the
- * morning** — the books' own rule, so the machines and Petpooja are talking
- * about the same day.
+ *   where the site can reach them   the site reads them and writes the books
+ *   where it cannot                 the request is left for the **office
+ *                                   machine**, which reads them and writes the
+ *                                   books the same way (`lib/edcCheck.js`)
+ *
+ * The owner is told which happened: the page says whether the check has been
+ * done or is waiting for the office machine.
  *
  * **Only the successful payments are counted**, and money taken some other way
  * (a prepaid wallet) is counted on its own and reported, never folded into the
  * card or the UPI.
  *
  * **Nothing is changed quietly.** If the figure the machines give is not the
- * figure that was on the day, a note is written saying so — because a day that
- * looks tidy only because a number was quietly replaced is not a tidy day.
+ * figure that was on the day, a note is written saying so.
  */
 import { requirePermission } from '../../../../../lib/access.js';
 import { getSupabase } from '../../../../../lib/supabaseServer.js';
-import { edcCardCheck } from '../../../../../lib/edcMachines.js';
+import { readLastEdcCheck, writeEdcCheck } from '../../../../../lib/edcCheck.js';
 import { edcCredentials, edcPullDay } from '../../../../../lib/edcClient.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
-
-/**
- * **The machines are in India, and the function has to be near them.**
- *
- * The machines' own API does not answer from the region the hosted site runs
- * in — the connection simply times out, because the host is only reachable
- * from here. So the function is asked to run in Mumbai, and it reads the
- * machines from next door.
- */
-export const preferredRegion = 'bom1';
 
 /**
  * The day a closing belongs to, and the figures it already carries.
@@ -72,69 +59,20 @@ async function readClosing(supabase, closingId) {
 }
 
 /**
- * The last check made on a day, if there was one.
- *
- * **The cashier's figure is kept in the first check** — it is the number that
- * was typed at day end, and it must not be replaced by the machines' own
- * number the second time the button is pressed.
+ * Who is asking — the name is written down, so the check reads the same way in
+ * a year as it does today.
  *
  * @param {object} supabase
- * @param {string} closingId
- * @returns {Promise<object|null>}
+ * @param {object} profile
+ * @returns {Promise<string|null>}
  */
-async function readLastCheck(supabase, closingId) {
-  const { data, error } = await supabase
-    .from('day_closing_edc_checks')
-    .select('*')
-    .eq('closing_id', closingId)
-    .order('checked_at', { ascending: false })
-    .limit(1)
+async function authorName(supabase, profile) {
+  const { data: person } = await supabase
+    .from('profiles')
+    .select('display_name')
+    .eq('id', profile.id)
     .maybeSingle();
-  if (error) throw error;
-  return data || null;
-}
-
-/**
- * The words a note is written in.
- *
- * @param {object} check what the machines said
- * @param {object} closing the day as it was
- * @returns {Array<string>} the notes to write
- */
-function notesFor(check, closing) {
-  const notes = [];
-  const rupees = (value) => `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
-
-  if (
-    check.cardDifference !== null &&
-    check.cardDifference !== undefined &&
-    Math.abs(Number(check.cardDifference)) >= 1
-  ) {
-    notes.push(
-      `The card machines took ${rupees(check.cardTotal)}; the cashier entered ${rupees(check.cashierCard)} at day end — ${rupees(Math.abs(check.cardDifference))} apart.`,
-    );
-  }
-
-  if (
-    closing.actual_upi !== null &&
-    closing.actual_upi !== undefined &&
-    Number(closing.actual_upi) !== Number(check.upiTotal)
-  ) {
-    notes.push(
-      `The actual UPI was written down as ${rupees(closing.actual_upi)}; the card machines took ${rupees(check.upiTotal)} by UPI.`,
-    );
-  }
-
-  if (check.otherTotal > 0) {
-    const what = check.others
-      .map((row) => `${rupees(row.amount)} on ${row.method}`)
-      .join(', ');
-    notes.push(
-      `${rupees(check.otherTotal)} was taken some other way — ${what}. It is neither card nor UPI, so it is counted on its own.`,
-    );
-  }
-
-  return notes;
+  return person?.display_name || profile.display_name || null;
 }
 
 export async function POST(request) {
@@ -157,125 +95,98 @@ export async function POST(request) {
     }
 
     const date = closing.closing_date;
+    const name = await authorName(supabase, profile);
 
-    // **The machines are read for the trading day of this closing.**
+    // **Is there already a request waiting for this day?** Then the owner is
+    // not asking twice — the answer is the same one.
+    const { data: waiting } = await supabase
+      .from('day_closing_edc_requests')
+      .select('id, requested_at')
+      .eq('closing_id', closingId)
+      .is('done_at', null)
+      .order('requested_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
     const machines = edcCredentials();
     const missing = machines.filter((machine) => !machine.username || !machine.password);
-    if (missing.length) {
-      return Response.json(
-        {
-          success: false,
-          error: `The credentials for ${missing.map((machine) => machine.name).join(' and ')} are not set on this server.`,
-        },
-        { status: 500 },
-      );
+
+    // **The machines are read from wherever this is.** On the office machine
+    // — and on a developer's computer — the reading is done here and now.
+    if (!missing.length) {
+      try {
+        const pulled = await edcPullDay(date, machines);
+        const previous = await readLastEdcCheck(supabase, closingId);
+        const written = await writeEdcCheck(supabase, closing, pulled, previous, {
+          id: profile.id,
+          name,
+        });
+
+        if (waiting?.id) {
+          await supabase
+            .from('day_closing_edc_requests')
+            .update({ done_at: new Date().toISOString() })
+            .eq('id', waiting.id);
+        }
+
+        const machineLines = pulled.machines.map(
+          (machine) =>
+            `${machine.name}: card ${Number(machine.card).toLocaleString('en-IN')}, UPI ${Number(machine.upi).toLocaleString('en-IN')}`,
+        );
+        const apart = written.check.card_difference;
+
+        return Response.json({
+          success: true,
+          data: {
+            closing: written.closing,
+            check: written.check,
+            asked: false,
+            lines: [
+              `Card ${Number(pulled.card).toLocaleString('en-IN', { minimumFractionDigits: 2 })} · UPI ${Number(pulled.upi).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+              ...machineLines,
+              ...(apart !== null && apart !== undefined && Math.abs(Number(apart)) >= 1
+                ? [
+                    `The cashier entered ${Number(written.check.cashier_card).toLocaleString('en-IN')}, which is ${Number(
+                      Math.abs(apart),
+                    ).toLocaleString('en-IN')} apart.`,
+                  ]
+                : []),
+            ],
+          },
+        });
+      } catch (error) {
+        // **The machines could not be reached from here.** That is not a
+        // failure of the check — it is the check being asked for.
+        if (error?.code !== 'EDC_UNREACHABLE') throw error;
+      }
     }
 
-    const pulled = await edcPullDay(date, machines);
+    // **The request is left for the office machine**, which reads the machines
+    // and writes the books the same way.
+    if (waiting?.id) {
+      return Response.json({
+        success: true,
+        data: { asked: true, request: waiting, closing },
+        message: 'The check has already been asked for — the office machine will do it.',
+      });
+    }
 
-    // **The cashier's figure is the one that was on the day** — and the first
-    // check keeps it, so pressing the button twice does not lose it.
-    const previous = await readLastCheck(supabase, closingId);
-    const cashierCard =
-      previous && previous.cashier_card !== null && previous.cashier_card !== undefined
-        ? Number(previous.cashier_card)
-        : closing.actual_card !== null && closing.actual_card !== undefined
-          ? Number(closing.actual_card)
-          : null;
-
-    const cardCheck = edcCardCheck(pulled.card, cashierCard);
-    const others = pulled.machines.flatMap((machine) =>
-      (machine.others || []).map((row) => ({ ...row, machine: machine.name })),
-    );
-
-    const check = {
-      cardTotal: pulled.card,
-      upiTotal: pulled.upi,
-      otherTotal: pulled.other,
-      cashierCard,
-      cardDifference: cardCheck.difference,
-      matches: cardCheck.matches,
-      others,
-      machines: pulled.machines,
-    };
-
-    const stamp = new Date().toISOString();
-
-    const { data: person } = await supabase
-      .from('profiles')
-      .select('display_name')
-      .eq('id', profile.id)
-      .maybeSingle();
-    const authorName = person?.display_name || profile.display_name || null;
-
-    // **The check is written first**, so a day that is being changed has the
-    // record of the change on it even if the day itself cannot be written.
-    const { data: saved, error: checkError } = await supabase
-      .from('day_closing_edc_checks')
+    const { data: asked, error: requestError } = await supabase
+      .from('day_closing_edc_requests')
       .insert({
         closing_id: closingId,
-        checked_at: stamp,
-        card_total: pulled.card,
-        upi_total: pulled.upi,
-        other_total: pulled.other,
-        cashier_card: cashierCard,
-        card_difference: cardCheck.difference,
-        machines: pulled.machines,
-        others,
-        created_by: profile.id,
-        created_by_name: authorName,
+        asked_by: profile.id,
+        asked_by_name: name,
       })
       .select()
       .single();
-    if (checkError) throw checkError;
-
-    // **The day's own figures.** The card is what the machines took and the UPI
-    // is what they took by UPI — the money that came in.
-    const { data: updated, error: updateError } = await supabase
-      .from('day_closings')
-      .update({
-        actual_card: pulled.card,
-        actual_upi: pulled.upi,
-        updated_at: stamp,
-      })
-      .eq('id', closingId)
-      .select()
-      .single();
-    if (updateError) throw updateError;
-
-    // **Nothing is changed quietly.** The notes say what the machines said and
-    // what was on the day before.
-    const notes = notesFor(check, closing);
-    if (notes.length) {
-      await supabase.from('day_closing_notes').insert(
-        notes.map((body_) => ({
-          closing_id: closingId,
-          kind: 'note',
-          body: body_,
-          author_id: profile.id,
-          author_name: authorName,
-        })),
-      );
-    }
-
-    const machineLines = pulled.machines.map(
-      (machine) =>
-        `${machine.name}: card ${Number(machine.card).toLocaleString('en-IN')}, UPI ${Number(machine.upi).toLocaleString('en-IN')}`,
-    );
+    if (requestError) throw requestError;
 
     return Response.json({
       success: true,
-      data: {
-        closing: updated,
-        check: saved,
-        lines: [
-          `Card ${Number(pulled.card).toLocaleString('en-IN', { minimumFractionDigits: 2 })} · UPI ${Number(pulled.upi).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
-          ...machineLines,
-          ...(cardCheck.matches === false
-            ? [`The cashier entered ${Number(cashierCard).toLocaleString('en-IN')}, which is ${Number(Math.abs(cardCheck.difference)).toLocaleString('en-IN')} apart.`]
-            : []),
-        ],
-      },
+      data: { asked: true, request: asked, closing },
+      message:
+        'The card machines can only be read from the office machine. The check has been asked for, and it will be done there.',
     });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 500 });

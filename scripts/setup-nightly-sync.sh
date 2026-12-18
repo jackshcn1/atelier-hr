@@ -226,6 +226,70 @@ cat > "$PLIST" <<PLIST_EOF
 </plist>
 PLIST_EOF
 
+# --- The card machines ------------------------------------------------------
+#
+# **The card machines are only reachable from here.** Their own API does not
+# answer from the region the hosted site runs in — the connection times out —
+# so the reading of the two EDC machines happens on this computer, like the
+# pull.
+#
+# This job runs every minute. It answers whatever was asked for on the site —
+# somebody pressed "Check the card machines" and the site could not reach the
+# machines itself — and it reads the days that have been closed and have no
+# check yet, so the figures arrive by themselves.
+#
+# The job is cheap when there is nothing to do: it reads the database, finds
+# nothing, and stops.
+EDC_LABEL="com.atelier.edc-check"
+EDC_SCRIPT="$PROJECT_DIR/scripts/edc-check.mjs"
+EDC_PLIST="$PLIST_DIR/$EDC_LABEL.plist"
+EDC_LOG="$LOG_DIR/edc-check.log"
+
+cat > "$EDC_PLIST" <<PLIST_EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>$EDC_LABEL</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>$NODE</string>
+        <string>$EDC_SCRIPT</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>$PROJECT_DIR</string>
+
+    <!-- When the computer is switched on. -->
+    <key>RunAtLoad</key>
+    <true/>
+
+    <!-- And every minute after that, so a check asked for on the site is
+         answered within the minute. -->
+    <key>StartInterval</key>
+    <integer>60</integer>
+
+    <key>StandardOutPath</key>
+    <string>$EDC_LOG</string>
+    <key>StandardErrorPath</key>
+    <string>$LOG_DIR/edc-check.err.log</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>$(dirname "$NODE"):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+        <key>HOME</key>
+        <string>$HOME</string>
+    </dict>
+</dict>
+</plist>
+PLIST_EOF
+
+launchctl bootout "gui/$(id -u)/$EDC_LABEL" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$EDC_PLIST"
+
 # --- Load it ----------------------------------------------------------------
 
 # bootout first, so that running this a second time replaces the old job
@@ -254,6 +318,18 @@ echo ""
 echo "  Take it off again:"
 echo "    launchctl bootout gui/\$(id -u)/$LABEL"
 echo "    rm $PLIST"
+echo ""
+
+echo "✓ The card machines will be read on this computer from now on."
+echo ""
+echo "  Job       $EDC_LABEL"
+echo "  Log       $EDC_LOG"
+echo ""
+echo "  It runs every minute: it answers what was asked for on the site, and"
+echo "  it reads the days that have been closed and have no check yet."
+echo ""
+echo "  Run it once now, without waiting:"
+echo "    node scripts/edc-check.mjs"
 echo ""
 
 # --- The mail ---------------------------------------------------------------

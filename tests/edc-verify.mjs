@@ -52,6 +52,7 @@ async function check(name, fn) {
 
 const { classifyEdcMethod, edcCardCheck, edcRowsForTradingDay, edcTotals, edcWindow } =
   await import('../lib/edcMachines.js');
+const { edcCheckFor, edcNotesFor } = await import('../lib/edcCheck.js');
 const { POST: edcPOST } = await import('../app/api/finance/day-closing/edc/route.js');
 const { createClient } = await import('@supabase/supabase-js');
 
@@ -130,6 +131,58 @@ await check('the cashier and the machines are compared, not assumed', () => {
   assert.deepEqual(edcCardCheck(24920, 24920), { matches: true, difference: 0 });
   assert.deepEqual(edcCardCheck(13705, 12225), { matches: false, difference: 1480 });
   assert.deepEqual(edcCardCheck(13705, null), { matches: null, difference: null });
+});
+
+// ── The writing ─────────────────────────────────────────────────────────────
+
+await check("the cashier's figure is the one that was on the day, not the machines' last one", () => {
+  const pulled = { card: 13705, upi: 38130, other: 0, machines: [] };
+
+  const first = edcCheckFor(pulled, { id: 'a', actual_card: 12225, actual_upi: null }, null);
+  assert.equal(first.cashierCard, 12225, 'the figure that was on the day');
+  assert.equal(first.cardDifference, 1480, 'and the difference');
+
+  // **The second time round, the figure that was on the day is still the one
+  // from the first check** — not the machines' own number, which by then is
+  // what the day carries.
+  const second = edcCheckFor(pulled, { id: 'a', actual_card: 13705, actual_upi: 38130 }, first);
+  assert.equal(second.cashierCard, 12225, 'the first check keeps it');
+  assert.equal(second.cardDifference, 1480);
+});
+
+await check('a difference is written down, and an agreement is not', () => {
+  const apart = edcCheckFor(
+    { card: 13705, upi: 38130, other: 0, machines: [] },
+    { id: 'a', actual_card: 12225, actual_upi: null },
+    null,
+  );
+  const notes = edcNotesFor(apart, { actual_card: 12225, actual_upi: null });
+  assert.equal(notes.length, 1, 'the difference is written into the day');
+  assert.match(notes[0], /card machines/);
+
+  const same = edcCheckFor(
+    { card: 24920, upi: 44298, other: 0, machines: [] },
+    { id: 'a', actual_card: 24920, actual_upi: 44298 },
+    null,
+  );
+  assert.equal(edcNotesFor(same, { actual_card: 24920, actual_upi: 44298 }).length, 0, 'nothing to write');
+});
+
+await check('money taken some other way is counted, and said so', () => {
+  const check = edcCheckFor(
+    {
+      card: 100,
+      upi: 200,
+      other: 480,
+      machines: [{ name: 'Machine 1', card: 100, upi: 200, other: 480, others: [{ method: 'PPI WALLET', amount: 480, at: '2026-12-16 13:44' }] }],
+    },
+    { id: 'a', actual_card: null, actual_upi: null },
+    null,
+  );
+  assert.equal(check.otherTotal, 480);
+  const notes = edcNotesFor(check, { actual_card: null, actual_upi: null });
+  assert.equal(notes.length, 1, 'the wallet payment is said so');
+  assert.match(notes[0], /PPI WALLET/);
 });
 
 // ── The books ───────────────────────────────────────────────────────────────

@@ -21,7 +21,7 @@
  * and all three are shown — because a day that looks tidy only because the
  * money was quietly written off is not a tidy day, it is an unexplained one.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { closingDateLabel, denominationTotal, signedRupees } from '../../../../lib/dayClosing.js';
 
@@ -171,6 +171,25 @@ function Closing({ closing, powers, onRead, onChange, busy, notice }) {
   const [verifying, setVerifying] = useState(false);
   const [checking, setChecking] = useState(false);
   const [edcMessage, setEdcMessage] = useState('');
+  const [waiting, setWaiting] = useState(false);
+  const askedAt = useRef(null);
+  const pollTimer = useRef(null);
+
+  useEffect(() => () => {
+    if (pollTimer.current) clearTimeout(pollTimer.current);
+  }, []);
+
+  /**
+   * The check has been done — the office machine has answered.
+   */
+  useEffect(() => {
+    if (!waiting) return;
+    const checked = closing.edcCheck?.checked_at || null;
+    if (!askedAt.current || !checked || checked === askedAt.current) return;
+    if (pollTimer.current) clearTimeout(pollTimer.current);
+    setWaiting(false);
+    setEdcMessage('The card machines were read.');
+  }, [waiting, closing.edcCheck]);
 
   /**
    * Read the two card machines for this day, now.
@@ -179,6 +198,10 @@ function Closing({ closing, powers, onRead, onChange, busy, notice }) {
    * total becomes the day's actual UPI** — the figure the system could not
    * give. The cashier's own card figure is kept and compared, and a difference
    * is written into the day's notes.
+   *
+   * **The machines are only reachable from India**, so from the hosted site
+   * the check is *asked for* and the office machine does it. The page waits
+   * for the answer and says so.
    */
   async function checkMachines() {
     setEdcMessage('');
@@ -194,6 +217,19 @@ function Closing({ closing, powers, onRead, onChange, busy, notice }) {
         setEdcMessage(body.error || 'The card machines could not be read.');
         return;
       }
+
+      if (body.data?.asked) {
+        // **The office machine is asked to do it.**
+        askedAt.current = closing.edcCheck?.checked_at || null;
+        setWaiting(true);
+        setEdcMessage(
+          body.message ||
+            'The card machines can only be read from the office machine. The check has been asked for.',
+        );
+        pollForTheCheck(0);
+        return;
+      }
+
       const lines = body.data?.lines || [];
       setEdcMessage(lines.length ? lines.join(' · ') : 'The card machines were read.');
       onChange();
@@ -202,6 +238,24 @@ function Closing({ closing, powers, onRead, onChange, busy, notice }) {
     } finally {
       setChecking(false);
     }
+  }
+
+  /**
+   * Wait for the office machine's answer.
+   *
+   * The office machine looks every minute, so the page looks every fifteen
+   * seconds for a couple of minutes and then stops.
+   */
+  function pollForTheCheck(attempt) {
+    if (attempt > 8) {
+      setWaiting(false);
+      setEdcMessage('The check is waiting for the office machine. It will be done there.');
+      return;
+    }
+    pollTimer.current = setTimeout(async () => {
+      await load();
+      pollForTheCheck(attempt + 1);
+    }, 15000);
   }
 
   /** Save the administrator's own figures. */
@@ -345,6 +399,7 @@ function Closing({ closing, powers, onRead, onChange, busy, notice }) {
         mayCheck={powers.check}
         onCheck={checkMachines}
         busy={checking}
+        waiting={waiting}
         message={edcMessage}
       />
 
@@ -555,7 +610,7 @@ function Closing({ closing, powers, onRead, onChange, busy, notice }) {
  * **Money taken some other way is shown on its own** — a prepaid wallet is
  * money too, and it is never folded into the card or the UPI.
  */
-function EdcPanel({ closing, mayCheck, onCheck, busy, message }) {
+function EdcPanel({ closing, mayCheck, onCheck, busy, waiting, message }) {
   const check = closing.edcCheck;
   const machines = Array.isArray(check?.machines) ? check.machines : [];
   const others = Array.isArray(check?.others) ? check.others : [];
@@ -572,8 +627,15 @@ function EdcPanel({ closing, mayCheck, onCheck, busy, message }) {
 
       {!check ? (
         <p className="text-sm text-ink-soft">
-          The card machines have not been read for this day. Until they are, the card and the UPI here
-          are the ones Petpooja and the cashier gave.
+          {closing.edcWaiting ? (
+            <>A check has been asked for — the office machine reads the card machines, and it will be
+              done there.</>
+          ) : (
+            <>
+              The card machines have not been read for this day. Until they are, the card and the UPI
+              here are the ones Petpooja and the cashier gave.
+            </>
+          )}
         </p>
       ) : (
         <>
@@ -631,10 +693,14 @@ function EdcPanel({ closing, mayCheck, onCheck, busy, message }) {
         <button
           type="button"
           onClick={onCheck}
-          disabled={busy}
+          disabled={busy || waiting}
           className="btn-primary text-sm px-5 py-2.5 mt-4 disabled:opacity-50"
         >
-          {busy ? 'Reading the card machines…' : 'Check the card machines'}
+          {busy
+            ? 'Reading the card machines…'
+            : waiting
+              ? 'Waiting for the office machine…'
+              : 'Check the card machines'}
         </button>
       )}
 

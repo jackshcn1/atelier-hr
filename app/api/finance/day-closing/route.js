@@ -161,6 +161,28 @@ async function readChecks(supabase, ids) {
 }
 
 /**
+ * The days whose check is still waiting for the office machine.
+ *
+ * **The machines are only reachable from India**, so a check asked for on the
+ * hosted site is left for the office machine — and the day says so, rather
+ * than looking like nothing happened.
+ *
+ * @param {object} supabase
+ * @param {Array<string>} ids
+ * @returns {Promise<Set<string>>}
+ */
+async function readWaitingChecks(supabase, ids) {
+  if (!ids.length) return new Set();
+  const { data, error } = await supabase
+    .from('day_closing_edc_requests')
+    .select('closing_id')
+    .in('closing_id', ids)
+    .is('done_at', null);
+  if (error) throw error;
+  return new Set((data || []).map((row) => row.closing_id));
+}
+
+/**
  * A closing, with everything the pages need to say about it.
  *
  * @param {object} closing
@@ -170,9 +192,10 @@ async function readChecks(supabase, ids) {
  * @param {Array<object>} adjustments what an administrator wrote by hand
  * @param {boolean} canEditUpi may this person change the actual UPI
  * @param {object|null} check the last check of the card machines
+ * @param {boolean} edcWaiting is a check waiting for the office machine
  * @returns {object}
  */
-function withFigures(closing, figures, notes, bills, adjustments, canEditUpi, check) {
+function withFigures(closing, figures, notes, bills, adjustments, canEditUpi, check, edcWaiting) {
   return {
     ...closing,
     figures,
@@ -181,6 +204,7 @@ function withFigures(closing, figures, notes, bills, adjustments, canEditUpi, ch
     adjustments: adjustments || [],
     canEditUpi: Boolean(canEditUpi),
     edcCheck: check || null,
+    edcWaiting: Boolean(edcWaiting),
     status: figures.status,
     statusLine: closingStatusLine(closing, figures),
   };
@@ -205,12 +229,14 @@ export async function GET(request) {
     const all = await readClosings(supabase, filters);
     const dates = [...new Set(all.map((row) => row.closing_date))];
     const ids = all.map((row) => row.id);
-    const [notesByClosing, billsByDate, adjustmentsByClosing, checksByClosing] = await Promise.all([
-      readNotes(supabase, ids),
-      readComplimentary(supabase, dates),
-      readAdjustments(supabase, ids),
-      readChecks(supabase, ids),
-    ]);
+    const [notesByClosing, billsByDate, adjustmentsByClosing, checksByClosing, waitingChecks] =
+      await Promise.all([
+        readNotes(supabase, ids),
+        readComplimentary(supabase, dates),
+        readAdjustments(supabase, ids),
+        readChecks(supabase, ids),
+        readWaitingChecks(supabase, ids),
+      ]);
 
     // **What this person may do with a day.** The pages ask once and draw the
     // controls they are allowed to draw.
@@ -237,6 +263,7 @@ export async function GET(request) {
         adjustmentsByClosing[row.id] || [],
         upiIsThere ? mayAdjust : mayRecord,
         checksByClosing[row.id] || null,
+        waitingChecks.has(row.id),
       );
     });
 
