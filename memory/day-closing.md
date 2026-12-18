@@ -121,9 +121,34 @@ machines and Petpooja are talking about the same day. A payment at half past two
 
 **The rules live in `lib/edcMachines.js`** (what counts as card, what counts as UPI, what counts as
 money, which day a payment belongs to, and the comparison), and the reading lives in `lib/edcClient.js`
-(the machines' own API — the same report the portal exports). The route is
+(the machines' own API — the same report the portal exports). The writing lives in `lib/edcCheck.js`, so
+the site and the office machine write the books in exactly the same way. The route is
 `app/api/finance/day-closing/edc/route.js`, the check rows are in **`day_closing_edc_checks`**, and the
-power is **`check_edc_machines`**. `npm run test:edc` — 11 checks.
+power is **`check_edc_machines`**. `npm run test:edc` — 14 checks.
+
+### Where the reading happens — and why
+
+**The machines are only reachable from India.** Their API does not answer from the region the hosted site
+runs in: the connection times out before it begins (`UND_ERR_CONNECT_TIMEOUT`). The same thing happens
+in the other direction with Petpooja, which is why the nightly pull runs on a computer and not in the
+cloud.
+
+So the reading happens on **the office machine** — the one that already runs the nightly pull:
+
+- **`scripts/edc-check.mjs`** — reads the machines and writes the books. Run it by hand
+  (`node scripts/edc-check.mjs --date 2026-12-16`), or let the job below do it.
+- **`com.atelier.edc-check`** — a **launchd job that runs every minute** (installed by
+  `bash scripts/setup-nightly-sync.sh`, the same script that installs the nightly pull). It answers
+  whatever was asked for on the site, and it reads the days that have been closed and have no check yet,
+  so the figures arrive by themselves.
+- **On the site**, the button **"Check the card machines"** asks for the check when the site cannot reach
+  the machines, and the request is left in **`day_closing_edc_requests`** for the office machine to
+  answer. The page says that it is waiting, and refreshes when the answer lands. **Where the machines
+  can be reached — on the office machine itself, or on a developer's computer — the check is done there
+  and then.**
+
+**A day is left alone until it is asked for.** The daily job reads the last three days; a day closed
+long ago keeps the figures it had, until somebody asks for it again.
 
 **What the first read of the machines said (17 December 2026):**
 
