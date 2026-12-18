@@ -45,6 +45,16 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 /**
+ * **The machines are in India, and the function has to be near them.**
+ *
+ * The machines' own API does not answer from the region the hosted site runs
+ * in — the connection simply times out, because the host is only reachable
+ * from here. So the function is asked to run in Mumbai, and it reads the
+ * machines from next door.
+ */
+export const preferredRegion = 'bom1';
+
+/**
  * The day a closing belongs to, and the figures it already carries.
  *
  * @param {object} supabase
