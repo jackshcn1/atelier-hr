@@ -385,3 +385,13 @@ await check('a role can still be put on a person, and the layer stays small', as
 });
 
 console.log(`\n${passed} check(s) passed`);
+
+/**
+ * The run ends here, on purpose.
+ *
+ * **This suite talks to the app over `fetch`, and Node keeps that connection
+ * open** — so the process would sit there for ever after the last check, and
+ * a run that has passed would look like a run that hung. Every other suite
+ * that talks to the app ends the same way.
+ */
+process.exit(process.exitCode || 0);
