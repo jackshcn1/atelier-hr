@@ -632,6 +632,374 @@ await check('a receipt is served back from Drive, and only for the entry it belo
   if ((rows || []).length) throw new Error('the test entries are still in the ledger');
 });
 
+// ---- The administrator's correction ---------------------------------------
+//
+// A mistake in the float is put right by an administrator: the entry is
+// changed, and what was changed is written down beside it.
+//
+// Three things hold, and they are checked here:
+//
+//   **the kind of an entry is fixed** — a cash entry and an expense are two
+//   separate books, and the voucher number says which one this is in;
+//   **the voucher number is not changed** — it is the entry's identity, and a
+//   number is not reissued;
+//   **an entry may be taken out of the float** — and then it is written down
+//   too, because it has no row left to carry the note.
+//
+// The rules are in `lib/pettyCash.js`, so the page, the routes and these
+// checks cannot disagree about what an administrator may change.
+
+const { PATCH: pettyPATCH, DELETE: pettyDELETE } = await import(
+  '../app/api/finance/petty-cash/[id]/route.js'
+);
+const {
+  describePettyCorrection,
+  pettyCorrections,
+  PETTY_CORRECTABLE,
+} = await import('../lib/pettyCash.js');
+
+const patch = (id, body, headers = AUTH) =>
+  new Request(`https://atelier.test/api/finance/petty-cash/${id}`, {
+    method: 'PATCH',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+const takeOut = (id, body, headers = AUTH) =>
+  new Request(`https://atelier.test/api/finance/petty-cash/${id}`, {
+    method: 'DELETE',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+/** The correction, asked for the way the page asks for it. */
+const correct = (id, body, headers = AUTH) => pettyPATCH(patch(id, body, headers), { params: { id } });
+/** The removal, asked for the way the page asks for it. */
+const removeEntry = (id, body, headers = AUTH) => pettyDELETE(takeOut(id, body, headers), { params: { id } });
+
+await check('the kind of an entry is not one of the things that may be changed', () => {
+  assert.ok(!PETTY_CORRECTABLE.includes('type'), 'the kind is in the list of what may be changed');
+  assert.ok(!PETTY_CORRECTABLE.includes('voucher_no'), 'the voucher number is in the list');
+  assert.ok(PETTY_CORRECTABLE.includes('amount'), 'the amount is not in the list');
+  assert.ok(PETTY_CORRECTABLE.includes('vendor_name'), 'who it was paid to is not in the list');
+});
+
+await check('only what was changed is recorded, and only what was named', () => {
+  const before = { amount: 100, date: '2026-12-11', vendor_name: 'The Ice House' };
+  const changes = pettyCorrections(before, { amount: 150 });
+  assert.equal(changes.length, 1, 'one thing changed');
+  assert.equal(changes[0].field, 'amount');
+  assert.equal(changes[0].old_value, '100');
+  assert.equal(changes[0].new_value, '150');
+});
+
+await check('a field that did not change is not a change', () => {
+  const before = { amount: 100, description: 'Two bags of ice' };
+  const changes = pettyCorrections(before, { amount: 100, description: 'Two bags of ice' });
+  assert.equal(changes.length, 0, 'nothing was different, so nothing was recorded');
+});
+
+await check('the same money is the same money, however it is written', () => {
+  const changes = pettyCorrections({ amount: 450 }, { amount: 450.0 });
+  assert.equal(changes.length, 0, '₹450 and ₹450.00 are the same money');
+});
+
+await check('a correction reads as a sentence', () => {
+  assert.match(
+    describePettyCorrection('amount', '450', '500'),
+    /the amount was .*450.*, now .*500/,
+  );
+  assert.match(describePettyCorrection('date', '2026-12-11', '2026-12-12'), /December 11, 2026/);
+});
+
+/** An expense of our own, to be put right. */
+async function makeExpense(reference, amount = 100) {
+  const res = await json(
+    await pettyPOST(
+      post({
+        type: 'expense',
+        amount,
+        date: '2026-12-11',
+        vendor_name: FIXTURE_VENDOR,
+        category: 'Other',
+        payment_method: 'Cash',
+        reference,
+      }),
+    ),
+  );
+  if (res.status !== 200) throw new Error(`status ${res.status}: ${res.body?.error}`);
+  remember(res.body.data, 'expense');
+  return res.body.data;
+}
+
+await check('an administrator may put a mistake right, and it is written down', async () => {
+  const entry = await makeExpense('PETTY-CHECK-CORRECT', 100);
+
+  const res = await json(await correct(entry.id, { amount: 175, reason: 'the amount was wrong' }));
+  if (res.status !== 200) throw new Error(`status ${res.status}: ${res.body?.error}`);
+
+  // The entry carries the new figure.
+  const { data: after } = await sb.from('petty_cash_ledger').select('amount').eq('id', entry.id).single();
+  assert.equal(Number(after?.amount), 175);
+
+  // **And what was changed is written down** — what it was, what it is now,
+  // who did it and why.
+  const { data: records } = await sb
+    .from('petty_cash_corrections')
+    .select('*')
+    .eq('entry_id', entry.id);
+  if ((records || []).length !== 1) {
+    throw new Error(`the correction wrote ${(records || []).length} rows, expected 1`);
+  }
+  const record = records[0];
+  assert.equal(record.action, 'corrected');
+  assert.equal(record.field, 'amount');
+  assert.equal(Number(record.old_value), 100);
+  assert.equal(Number(record.new_value), 175);
+  assert.equal(record.reason, 'the amount was wrong');
+  assert.equal(record.voucher_no, entry.voucher_no);
+  if (!record.created_by) throw new Error('the correction does not say who made it');
+  if (!record.created_at) throw new Error('the correction does not say when');
+});
+
+await check('the float follows the correction', async () => {
+  const before = await floatNow();
+  const entry = await makeExpense('PETTY-CHECK-FLOAT', 100);
+  const withEntry = await floatNow();
+  if (Math.abs(before - withEntry - 100) > 0.001) {
+    throw new Error(`the float moved from ${before} to ${withEntry}, expected it to be 100 less`);
+  }
+
+  // Put it right — it was 100, it is 20.
+  const res = await json(await correct(entry.id, { amount: 20 }));
+  if (res.status !== 200) throw new Error(`status ${res.status}: ${res.body?.error}`);
+
+  const after = await floatNow();
+  if (Math.abs(after - withEntry - 80) > 0.001) {
+    throw new Error(`the float moved from ${withEntry} to ${after}, expected it to be 80 more`);
+  }
+});
+
+await check('the kind of an entry is fixed', async () => {
+  const entry = await makeExpense('PETTY-CHECK-KIND');
+
+  const res = await json(await correct(entry.id, { type: 'deposit' }));
+  assert.equal(res.status, 400, `status ${res.status}, expected 400`);
+  if (!/kind/i.test(res.body?.error || '')) {
+    throw new Error(`the refusal says "${res.body?.error}"`);
+  }
+
+  // And the entry is untouched.
+  const { data: after } = await sb.from('petty_cash_ledger').select('type, voucher_no').eq('id', entry.id).single();
+  assert.equal(after?.type, 'expense', 'the kind was changed anyway');
+  assert.equal(after?.voucher_no, entry.voucher_no);
+});
+
+await check('the voucher number is not changed — it is the entry’s identity', async () => {
+  const entry = await makeExpense('PETTY-CHECK-VOUCHER');
+
+  const res = await json(await correct(entry.id, { voucher_no: 'EXP9999' }));
+  assert.equal(res.status, 400, `status ${res.status}, expected 400`);
+
+  const { data: after } = await sb.from('petty_cash_ledger').select('voucher_no').eq('id', entry.id).single();
+  assert.equal(after?.voucher_no, entry.voucher_no, 'the voucher number was changed anyway');
+});
+
+await check('a field that did not change is not recorded', async () => {
+  const entry = await makeExpense('PETTY-CHECK-SAME', 60);
+
+  const res = await json(await correct(entry.id, { amount: 60 }));
+  assert.equal(res.status, 200, `status ${res.status}, expected 200`);
+  assert.equal((res.body?.changes || []).length, 0, 'a change was reported that was not one');
+
+  const { data: records } = await sb
+    .from('petty_cash_corrections')
+    .select('id')
+    .eq('entry_id', entry.id);
+  assert.equal((records || []).length, 0, 'the correction was written down anyway');
+});
+
+await check('a mistyped date is refused in words, not left to the database', async () => {
+  const entry = await makeExpense('PETTY-CHECK-DATE', 60);
+
+  const res = await json(await correct(entry.id, { date: 'the twelfth' }));
+  assert.equal(res.status, 400, `status ${res.status}, expected 400`);
+
+  // And the entry is untouched.
+  const { data: after } = await sb.from('petty_cash_ledger').select('date').eq('id', entry.id).single();
+  assert.equal(after?.date, entry.date, 'the date was changed anyway');
+});
+
+await check('an entry from the accountant’s sheet is corrected in the sheet', async () => {
+  const { data: row, error: insertError } = await sb
+    .from('petty_cash_ledger')
+    .insert({
+      type: 'expense',
+      amount: 60,
+      date: '2026-12-11',
+      vendor_name: FIXTURE_VENDOR,
+      category: 'Other',
+      payment_method: 'Cash',
+      reference: 'PETTY-CHECK-SHEET',
+      source: 'sheet',
+    })
+    .select()
+    .single();
+  if (insertError) throw new Error(insertError.message);
+  rowsMade.push(row.id);
+
+  const res = await json(await correct(row.id, { amount: 90 }));
+  assert.equal(res.status, 409, `status ${res.status}, expected 409`);
+
+  // And it is not touched.
+  const { data: after } = await sb.from('petty_cash_ledger').select('amount').eq('id', row.id).single();
+  assert.equal(Number(after?.amount), 60, 'the sheet’s own entry was changed anyway');
+});
+
+await check('an entry may be taken out of the float, and it is written down', async () => {
+  const before = await floatNow();
+  const entry = await makeExpense('PETTY-CHECK-REMOVE', 100);
+  const withEntry = await floatNow();
+
+  const res = await json(await removeEntry(entry.id, { reason: 'it was entered twice' }));
+  if (res.status !== 200) throw new Error(`status ${res.status}: ${res.body?.error}`);
+
+  // It is gone from the ledger — that is what taking it out means.
+  const { data: left } = await sb.from('petty_cash_ledger').select('id').eq('id', entry.id);
+  assert.equal((left || []).length, 0, 'the entry is still in the float');
+
+  // And the float is back where it was.
+  const after = await floatNow();
+  if (Math.abs(after - before) > 0.001) {
+    throw new Error(`the float moved from ${before} to ${after}`);
+  }
+
+  // **And it is written down**, because it has no row left to carry the note.
+  const { data: records } = await sb
+    .from('petty_cash_corrections')
+    .select('*')
+    .eq('entry_id', entry.id);
+  if ((records || []).length !== 1) {
+    throw new Error(`the removal wrote ${(records || []).length} rows, expected 1`);
+  }
+  const record = records[0];
+  assert.equal(record.action, 'removed');
+  assert.equal(record.reason, 'it was entered twice');
+  assert.equal(Number(record.removed_amount), 100);
+  assert.equal(record.voucher_no, entry.voucher_no);
+  if (!record.created_by) throw new Error('the removal does not say who made it');
+});
+
+await check('a removal says why', async () => {
+  const entry = await makeExpense('PETTY-CHECK-NOREASON', 100);
+
+  const res = await json(await removeEntry(entry.id, {}));
+  assert.equal(res.status, 400, `status ${res.status}, expected 400`);
+
+  // And the entry is still in the float.
+  const { data: left } = await sb.from('petty_cash_ledger').select('id').eq('id', entry.id);
+  assert.equal((left || []).length, 1, 'the entry was taken out without a reason');
+});
+
+await check('the voucher number of an entry taken out is not given back', async () => {
+  const entry = await makeExpense('PETTY-CHECK-SPENT', 100);
+  const voucher = entry.voucher_no;
+
+  const res = await json(await removeEntry(entry.id, { reason: 'it was a mistake' }));
+  if (res.status !== 200) throw new Error(`status ${res.status}: ${res.body?.error}`);
+
+  // The next entry does not take that number — the book keeps the gap.
+  const next = await makeExpense('PETTY-CHECK-AFTER', 100);
+  if (next.voucher_no === voucher) {
+    throw new Error(`the number ${voucher} was given out again`);
+  }
+  assert.ok(
+    Number(next.voucher_no.slice(3)) > Number(voucher.slice(3)),
+    `the next entry took ${next.voucher_no}, after ${voucher}`,
+  );
+});
+
+await check('the ledger tells the page what the person may do', async () => {
+  const res = await json(await pettyGET(get()));
+  if (res.status !== 200) throw new Error(`status ${res.status}`);
+  assert.equal(res.body?.canEdit, true, 'the administrator was not told they may correct an entry');
+  assert.ok(Array.isArray(res.body?.corrections), 'the corrections did not come with the ledger');
+});
+
+// ---- A second person, for the rules about who may do what ------------------
+//
+// **Only an administrator may put a mistake right, or take an entry out of
+// the float.** So a session is minted for an employee, that employee's own
+// access is lent for the length of these checks and put back straight
+// afterwards, and the two are asked the same question.
+//
+// The employee is lent the power itself, written into their own row — so the
+// refusal is the rule and not a missing tick.
+
+const { data: staffRows } = await sb.from('profiles').select('*');
+const employee = (staffRows || []).find(
+  (row) =>
+    !row.is_super_admin &&
+    row.role !== 'admin' &&
+    row.role !== 'super_admin' &&
+    (!row.access_status || row.access_status === 'active'),
+);
+const employeeUser = (userPage?.users || []).find((u) => u.id === employee?.id);
+
+if (!employee || !employeeUser) {
+  console.error('There is no employee account to check the rules with.');
+  process.exit(2);
+}
+
+const { data: employeeLink } = await admin.auth.admin.generateLink({ type: 'magiclink', email: employeeUser.email });
+const { data: employeeMinted, error: employeeMintError } = await signer.auth.verifyOtp({
+  token_hash: employeeLink.properties.hashed_token,
+  type: 'magiclink',
+});
+if (employeeMintError || !employeeMinted?.session) {
+  console.error(`Could not sign in as ${employeeUser.email}: ${employeeMintError?.message}`);
+  process.exit(2);
+}
+const STAFF_AUTH = { Authorization: `Bearer ${employeeMinted.session.access_token}` };
+
+// The employee's own access, lent for these checks and taken back after.
+const employeePermissionsBefore = employee.permissions ?? null;
+await sb.from('profiles').update({
+  permissions: { ...(employee.permissions || {}), enter_bills: true, edit_petty_cash: true },
+}).eq('id', employee.id);
+
+try {
+  await check('an employee may not put a mistake right', async () => {
+    const entry = await makeExpense('PETTY-CHECK-STAFF', 100);
+
+    const res = await json(await correct(entry.id, { amount: 999 }, STAFF_AUTH));
+    assert.equal(res.status, 403, `status ${res.status}, expected 403`);
+
+    // And the entry is untouched.
+    const { data: after } = await sb.from('petty_cash_ledger').select('amount').eq('id', entry.id).single();
+    assert.equal(Number(after?.amount), 100, 'the employee’s correction went through anyway');
+  });
+
+  await check('an employee may not take an entry out of the float', async () => {
+    const entry = await makeExpense('PETTY-CHECK-STAFF-OUT', 100);
+
+    const res = await json(await removeEntry(entry.id, { reason: 'not allowed' }, STAFF_AUTH));
+    assert.equal(res.status, 403, `status ${res.status}, expected 403`);
+
+    const { data: left } = await sb.from('petty_cash_ledger').select('id').eq('id', entry.id);
+    assert.equal((left || []).length, 1, 'the employee took the entry out anyway');
+  });
+
+  await check('the employee is told they may not correct an entry', async () => {
+    const res = await json(
+      await pettyGET(new Request('https://atelier.test/api/finance/petty-cash', { headers: STAFF_AUTH })),
+    );
+    if (res.status !== 200) throw new Error(`status ${res.status}`);
+    assert.equal(res.body?.canEdit, false, 'the employee was told they may correct an entry');
+  });
+} finally {
+  await sb.from('profiles').update({ permissions: employeePermissionsBefore }).eq('id', employee.id);
+}
+
 // ---- The clean-up --------------------------------------------------------
 //
 // The rows this run wrote are taken away, and the voucher numbers they used
@@ -642,8 +1010,13 @@ await check('a receipt is served back from Drive, and only for the entry it belo
 // The rows are taken away **by their marks as well as by their ids** — a row
 // whose id was never read back would otherwise be left in the owner's books,
 // holding a voucher number that the next real entry would then collide with.
+//
+// **The record of what was done is taken away with them.** A correction and a
+// removal are written down about rows of this run, so they are this run's
+// rows too — and a record left behind would name an entry that is not there.
 
 if (rowsMade.length) {
+  await sb.from('petty_cash_corrections').delete().in('entry_id', rowsMade.filter(Boolean));
   await sb.from('petty_cash_ledger').delete().in('id', rowsMade.filter(Boolean));
 }
 for (const [column, value] of FIXTURE_MARKERS) {

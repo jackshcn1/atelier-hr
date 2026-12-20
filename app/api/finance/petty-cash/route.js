@@ -1,5 +1,6 @@
 import { requirePermission } from '../../../../lib/access.js';
 import { getSupabase } from '../../../../lib/supabaseServer.js';
+import { canAdminOnly } from '../../../../lib/permissions.js';
 import { pettyBalance, pettyVoucherNumber } from '../../../../lib/pettyCash.js';
 import { cleanAttachment } from '../../../../lib/expenseHelpers.js';
 import { fileFrom, safeFileName } from '../../../../lib/attachments.js';
@@ -67,7 +68,7 @@ async function releaseVoucher(supabase, kind, serial) {
 }
 
 export async function GET(req) {
-  const { denied } = await requirePermission(req, 'enter_bills');
+  const { profile, denied } = await requirePermission(req, 'enter_bills');
   if (denied) return denied;
 
   try {
@@ -83,7 +84,28 @@ export async function GET(req) {
     // `lib/pettyCash.js`, so this and the page say the same figure.
     const balance = pettyBalance(rows);
 
-    return Response.json({ success: true, data: rows, balance });
+    // **The record of what was done to the float.** Every correction and every
+    // entry taken out of it is written down, and the drawer is counted against
+    // that record — so the two agree.
+    const { data: corrections, error: correctionsError } = await supabase
+      .from('petty_cash_corrections')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (correctionsError) throw correctionsError;
+
+    // **What this person may do.** The page is told, so the controls it draws
+    // are the controls that are allowed. The correction is an administrator's
+    // own hand — the float is the cash in the drawer, and a change to it is a
+    // management act, not a biller's.
+    const canEdit = canAdminOnly(profile, 'edit_petty_cash');
+
+    return Response.json({
+      success: true,
+      data: rows,
+      balance,
+      canEdit,
+      corrections: corrections || [],
+    });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 500 });
   }
