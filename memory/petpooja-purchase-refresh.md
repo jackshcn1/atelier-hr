@@ -350,3 +350,23 @@ date to give.
 in Petpooja, **read the month the bill belongs to before touching the
 books** — the paid state is Petpooja's to say, and a wider refresh says it.
 Do not mark a Petpooja bill paid by hand.
+
+## A report that was read and holds nothing is a success (20 Dec 2026)
+
+**The run counts the reports it *read*, not the reports that had rows in
+them.** A window with no bills in it is an answer — nothing was bought that
+day — and the run has to say so rather than fail.
+
+It did not, and the nightly pull failed on **20 Dec 2026**: the purchase
+report for the day came back with no bill in it, the run counted nothing as
+read, the route answered **HTTP 500**, and the whole pull was reported as
+failed on a day when it had done everything it could. The bills it was there
+to fetch then had to be fetched another way — and a bill that fell between
+two pulls was one the owner had to ask for by hand (More Retail 207411,
+dated 19 Sep 2026).
+
+The rule lives in `lib/purchaseRefresh.js` (`purchaseReportOutcome`), and the
+engine asks it before it counts: a report that could not be **read** is a
+failure, and a report that was read is a success whatever it holds. The
+debit-note group already behaved this way — the purchase-bill group did not,
+and the difference is what failed.
