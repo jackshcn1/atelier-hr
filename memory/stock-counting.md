@@ -104,15 +104,51 @@ of its row**.
 of them carrying a short code. This is a clean first-party API, not a page
 that is scraped.
 
-**The write** is the screen's own form, filled the way a person fills it: the
-count goes into the "New stock" box of the row, and the form is saved. Nothing
-is hand-crafted, so every hidden field Petpooja keeps in step is the one
-Petpooja itself put there. **The write is read back** from Petpooja afterwards,
-because a write that cannot be seen did not happen.
+**The write is not a form — it is Petpooja's own save, called.** The screen
+carries the scripts for a save button (`#submit`, and the review panel's
+`#save-review-btn` and `#save-closing-stock-btn`) but **renders none of them**, so
+there is no button on the screen for a person to press either. What the page does
+have is the function those buttons would have called, `manual_stock_form()`,
+which
 
-**Only the counted rows are touched.** Every other row's box is left empty,
-which is what "not counted" means to Petpooja: not a zero, and not a new
-number.
+1. serialises the grid through its own `ListserializeObject()` — this is what
+   validates each number and decides which rows have changed;
+2. refuses the save when bills are still queued for consumption, when the day has
+   been closed off, or when the day on the form is not the day the raw materials
+   were loaded for;
+3. posts the payload — built by its own `build_modified_payload()` — to
+   `inventories/add_manual_stock/<outlet>`, and answers with a status.
+
+So the write calls that function with the payload the page's own builder makes.
+Nothing is hand-crafted, and **every gate Petpooja applies to a person applies to
+us too**. The answer is read, and **the write is read back** from Petpooja
+afterwards, because a write that cannot be seen did not happen.
+
+### Three things Petpooja will not do
+
+**It will not close a day that has not ended.** The screen opens on **yesterday**
+— the closing stock is entered for the day that has just ended — and a write for
+today is answered with *"please select date within a 30 days."* So the day a
+count is taken for is yesterday's, unless the person says otherwise. To write for
+a chosen day the grid is **asked for that day first** — the same call the page's
+own date picker makes — and the day's fields are put right afterwards, because the
+visible date box is left behind by the reload.
+
+**It will not accept a number that is the number it already holds** — *"Both
+stock should not be same."* So a counted row whose number matches the stock
+Petpooja holds **has nothing to write**, and that is not a failure: the count and
+Petpooja already agree about it. Only the rows whose number differs are written.
+
+**It counts 193 of the 810 rows in a second unit.** For those rows Petpooja hides
+the primary box and shows the **customer-unit** box, because the ingredient is
+counted in litres rather than in bottles. The number belongs in **the box that is
+on the screen**, and the figure it is compared against is **the one in that box**
+— not the other unit's figure.
+
+### Only the counted rows are touched
+
+Every other row's box is left empty, which is what "not counted" means to
+Petpooja: not a zero, and not a new number.
 
 ## The three states
 
@@ -174,10 +210,11 @@ on file — **never a zero**, which would read as "nothing was lost".
 | `app/stock/page.js` | The counts, and the way to take another one. |
 | `app/stock/[id]/page.js` | One count: the scan, the table, the submit, the sign-off, the variance. |
 | `app/api/stock/…` | The routes. **`counts/[id]/write/route.js` is the only one that writes to Petpooja.** |
-| `tests/stock-count-verify.mjs` | **25 checks.** `npm run test:stock`. |
+| `tests/stock-count-verify.mjs` | **28 checks.** `npm run test:stock`. |
 
-**The suite never writes to Petpooja.** That step is proved by the owner, on a
-real count, with his own eyes.
+**The suite never writes to Petpooja.** A test may not change the outlet's real
+stock, so that step is proved separately — on one ingredient, by one unit, and
+put back.
 
 ## Why the browser session is its own file
 
@@ -197,12 +234,18 @@ live in, and the context is the one Petpooja accepts (a Chrome user agent,
 
 ## What is still open
 
-- **The write has never been exercised.** No one has yet written a closing
-  stock into Petpooja. The first real write must happen under the owner's
-  sign-off; **a zero-variance test write on one item** — writing back the exact
-  quantity Petpooja already holds — is the safe way to prove it first.
+- **The write has been exercised, on one ingredient.** Petpooja will not accept a
+  number that is the number it already holds, so a no-change write cannot be
+  made at all. The proof was made in two steps on one ingredient the outlet
+  holds none of: **one unit was written and read back, and the figure it held
+  before was written back and read back again** — and the grid was then read for
+  three days to confirm it holds what it held before. The whole chain works: the
+  count, the sign-off, the day Petpooja can close, the write, the read-back.
 - **The variance has never existed.** Atelier's own Petpooja dashboard says
   *"0% Update Accuracy… Closing stock has been updated on 0 days this month."*
   So the first report will be the first variance, and **109 of the 810 rows
-  already carry a negative system stock** — the system's own figure is wrong
-  for a seventh of the list.
+  already carry a negative system stock** — the system's own figure is wrong for
+  a seventh of the list.
+- **583 of the 879 codes are not yet bound** to an ingredient. They are proposed
+  at the scan and learned on one click — the team does this once per code as they
+  count.

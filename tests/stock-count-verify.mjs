@@ -36,6 +36,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 
+import { todayInIST, yesterdayInIST } from '../lib/financePeriod.js';
+
 import {
   COUNT_STATUS,
   buildVarianceReport,
@@ -311,6 +313,21 @@ await check('two places in rupees are two places in rupees', () => {
   assert.equal(round2(-0.1 - 0.2), -0.3);
 });
 
+await check('a closing stock is entered for the day that has ended', () => {
+  // **Petpooja will not close a day that has not ended.** Its own screen opens
+  // on yesterday, and it answers a write for today with "please select date
+  // within a 30 days".
+  const now = new Date();
+  const yesterday = yesterdayInIST(now);
+  assert.match(yesterday, /^\d{4}-\d{2}-\d{2}$/, 'a day, as YYYY-MM-DD');
+  assert.notEqual(yesterday, todayInIST(now), 'the day that has ended is not today');
+  assert.equal(
+    yesterdayInIST(new Date(now.getTime() + 24 * 60 * 60 * 1000)),
+    todayInIST(now),
+    'it is the day before today',
+  );
+});
+
 // ===========================================================================
 // 2. The real books.
 // ===========================================================================
@@ -415,6 +432,26 @@ await check('a code that is not known is offered what it could be', async () => 
   const answer = await json(await barcodeRoute.GET(get('/api/stock/barcode?code=NOT-A-REAL-CODE-999')));
   assert.equal(answer.status, 200);
   assert.equal(answer.body.known, false);
+});
+
+await check('a count with no day is for the day that has ended', async () => {
+  const raised = await json(await countsRoute.POST(post('/api/stock/counts', {})));
+  assert.equal(raised.status, 200);
+  try {
+    assert.equal(
+      raised.body.count.count_date,
+      yesterdayInIST(),
+      'a count with no day is for the day Petpooja can close',
+    );
+  } finally {
+    await sb.from('stock_counts').delete().eq('id', raised.body.count.id);
+  }
+});
+
+await check('the counts say which day a count with no day would be for', async () => {
+  const listed = await json(await countsRoute.GET(get('/api/stock/counts')));
+  assert.equal(listed.status, 200);
+  assert.equal(listed.body.default_count_date, yesterdayInIST());
 });
 
 await check('a count can be raised, counted, and taken away again', async () => {
