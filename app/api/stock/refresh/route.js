@@ -25,6 +25,7 @@
 import { requirePermission } from '../../../../lib/access.js';
 import { getSupabase } from '../../../../lib/supabaseServer.js';
 import { openPetpoojaSession } from '../../../../lib/petpoojaBrowser.js';
+import { loadPetpoojaSession, savePetpoojaSession } from '../../../../lib/petpoojaSession.js';
 import { openClosingStock, readClosingStockRows, readMenuItems } from '../../../../lib/stockPetpooja.js';
 import { buildBarcodeBook } from '../../../../lib/stockItems.js';
 import { writeBarcodeBook, writeItems } from '../../../../lib/stockStore.js';
@@ -40,7 +41,18 @@ export async function POST(request) {
   let session = null;
   try {
     const supabase = getSupabase();
-    session = await openPetpoojaSession({ log: (line) => console.log(line) });
+
+    // **The session is restored, not made.** On the serverless host the login
+    // is the whole cost of the job — the browser takes about 84 seconds to
+    // come up — and Petpooja turns away a login from an address it does not
+    // recognise as the one holding the live session. A saved session that is
+    // still alive costs a second.
+    const saved = await loadPetpoojaSession(supabase, { log: (line) => console.log(line) });
+    session = await openPetpoojaSession({
+      log: (line) => console.log(line),
+      sessionCookies: saved,
+    });
+    await savePetpoojaSession(supabase, session.cookies, { log: (line) => console.log(line) });
 
     await openClosingStock(session.context, session.page);
     const items = await readClosingStockRows(session.page);

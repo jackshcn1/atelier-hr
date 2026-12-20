@@ -27,6 +27,11 @@ import { cleanVendorName, mergePetpoojaBill } from '../lib/expenseHelpers.js';
 import { resolvePeriod, ruleFor, vendorRuleMap } from '../lib/costPeriod.js';
 import { applyRefreshMisses, describeRefresh, purchaseReportOutcome } from '../lib/purchaseRefresh.js';
 import { readAllRows } from '../lib/supabaseServer.js';
+import {
+  loadPetpoojaSession,
+  savePetpoojaSession,
+  clearPetpoojaSession,
+} from '../lib/petpoojaSession.js';
 import { monthKeyOf, previousMonthKey, petpoojaMonthWindow, repeatsAnotherMonth, todayInIST, monthEndInstant } from '../lib/financePeriod.js';
 import {
   fetchOrdersWindow,
@@ -163,8 +168,9 @@ const TRACKING_HOSTS = /google-analytics\.com|googletagmanager\.com|doubleclick\
 
 // The live session is kept in a one-row table, so any report group can pick
 // it up and a run that is killed half way does not leave the account holding
-// a session that turns away the next run.
-const SESSION_TABLE = 'petpooja_sync_session';
+// a session that turns away the next run. The table and the three functions
+// that read and write it live in `lib/petpoojaSession.js` — the stock count's
+// write needs the same session, and one account holds one session.
 
 // Every report the engine knows about, used to reject a bad group or report
 // name instead of quietly running nothing.
@@ -1949,43 +1955,14 @@ export async function runPetpoojaSync(options = {}) {
   }
 
   // The live session, kept in the database so any group can pick it up.
-  async function loadStoredSession() {
-    try {
-      const { data } = await supabase
-        .from(SESSION_TABLE)
-        .select('cookies')
-        .eq('id', 1)
-        .maybeSingle();
-      const cookies = data?.cookies;
-      if (!Array.isArray(cookies) || cookies.length === 0) return null;
-      return cookies;
-    } catch (err) {
-      console.log(`  ℹ️ Could not read the saved session (${err.message}).`);
-      return null;
-    }
-  }
-
-  async function saveStoredSession(cookies) {
-    if (!Array.isArray(cookies) || cookies.length === 0) return;
-    try {
-      const { error } = await supabase
-        .from(SESSION_TABLE)
-        .upsert({ id: 1, cookies, updated_at: new Date().toISOString() }, { onConflict: 'id' });
-      if (error) throw error;
-    } catch (err) {
-      // The run itself is fine; the session just will not survive to the next
-      // group, and that group will log in for itself.
-      console.log(`  ⚠️ Could not save the session for the next group: ${err.message}`);
-    }
-  }
-
-  async function clearStoredSession() {
-    try {
-      await supabase.from(SESSION_TABLE).delete().eq('id', 1);
-    } catch (err) {
-      console.log(`  ⚠️ Could not clear the saved session: ${err.message}`);
-    }
-  }
+  //
+  // **The row is one thing, and it is read and written in one place** —
+  // `lib/petpoojaSession.js`. The stock count's write needs the same session,
+  // and two features keeping two sessions for one account would be two live
+  // sessions, and Petpooja turns away the second login.
+  const loadStoredSession = () => loadPetpoojaSession(supabase, { log: console.log });
+  const saveStoredSession = (cookies) => savePetpoojaSession(supabase, cookies, { log: console.log });
+  const clearStoredSession = () => clearPetpoojaSession(supabase, { log: console.log });
 
   async function loginToPetpooja() {
     const EMAIL = '#UserEmail, input[name="data[User][email]"], input[placeholder*="Email"]';

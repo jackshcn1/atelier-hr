@@ -232,6 +232,43 @@ live in, and the context is the one Petpooja accepts (a Chrome user agent,
 `en-US`, and no images, fonts or media — without that, Petpooja answers
 `{"status":0,"message":"Automated browser requests are not allowed."}`).
 
+## The login is the whole cost, so the login is budgeted
+
+**Measured, 20 December 2026.** On the serverless host the browser takes about
+**84 seconds** to come up (it is unpacked first, and the unpack is the cost),
+the closing-stock write itself takes about **11 seconds**, and the login is
+everything in between. On this machine the write takes the same 11 seconds and
+the login takes 49.
+
+The first version of the write ran the login with **no limit at all** — three
+attempts, each of which could wait a minute for a page — and on the serverless
+host it was **still logging in when the function was killed at the 300-second
+mark**. The count was saved, Petpooja was left exactly as it was, and the write
+did not happen. The serverless host's own log said it all:
+
+```
+19:49:23  🌐 Opening Petpooja (headless=true)...
+19:54:17  Vercel Runtime Timeout Error: Task timed out after 300 seconds
+```
+
+**One login, one time budget.** Every attempt shares a single budget
+(`PETPOOJA_LOGIN_BUDGET_MS`, 120 seconds) and every wait is clamped to what is
+left of it, so the login can never eat the whole request. A dead browser is
+**replaced**, not reloaded — a browser that has died will not come back by being
+asked again. And **a saved session is restored first**, so most of the time
+there is no login at all.
+
+**The session is one thing, in one row.** `lib/petpoojaSession.js` keeps it,
+and the nightly pull, the item refresh and this write all use it. That is not
+tidiness: Petpooja **turns away a login that comes from an address it does not
+recognise as the one holding the live session**, so two features keeping two
+sessions for one account would be two live sessions — and the second login
+would be refused.
+
+**A count that could not be written is not lost.** The write route keeps the
+count signed off, writes down what went wrong, and the page says so. It can be
+written again.
+
 ## What is still open
 
 - **The write has been exercised, on one ingredient.** Petpooja will not accept a
