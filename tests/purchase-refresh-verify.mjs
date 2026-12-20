@@ -23,6 +23,7 @@ import {
   MIN_DAYS_BEFORE_REMOVAL,
   MISSES_BEFORE_REMOVAL,
   parseRefreshRequest,
+  purchaseReportOutcome,
   reconcilePurchases,
   valueOf,
 } from '../lib/purchaseRefresh.js';
@@ -107,6 +108,22 @@ await check('a bill is identified by its supplier, its number and its day', () =
   if (a === billKey('Ambrosia - The Classic Bakehouse', 'CBC-1042/26-27', '2026-05-29')) {
     throw new Error('the day did not change the bill');
   }
+});
+
+await check('a report that was read and holds nothing is a success', () => {
+  // The report came back and there was no bill in it — nothing was bought in
+  // that window. That is an answer, and the run has to say so rather than
+  // fail: on 20 December 2026 this is what made the whole nightly pull answer
+  // HTTP 500 on a day when it had done everything it could.
+  const empty = purchaseReportOutcome({ ok: true, invoices: [], cancelled: 0, cancelledDocs: [] });
+  if (empty !== 'read') throw new Error(`a report holding nothing was called ${empty}`);
+  const nothing = purchaseReportOutcome(null);
+  if (nothing !== 'read') throw new Error(`a report that was not parsed was called ${nothing}`);
+});
+
+await check('a report that could not be read is a failure', () => {
+  const failed = purchaseReportOutcome({ ok: false, error: 'Could not find the invoice header row' });
+  if (failed !== 'failed') throw new Error(`a report that could not be read was called ${failed}`);
 });
 
 await check('the report and the books are compared bill for bill', () => {

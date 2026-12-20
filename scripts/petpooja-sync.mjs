@@ -25,7 +25,7 @@ import { sendFailureEmail } from '../lib/notificationService.js';
 import { parsePurchaseInvoices, parsePurchaseReturns } from '../lib/expenseParsers.js';
 import { cleanVendorName, mergePetpoojaBill } from '../lib/expenseHelpers.js';
 import { resolvePeriod, ruleFor, vendorRuleMap } from '../lib/costPeriod.js';
-import { applyRefreshMisses, describeRefresh } from '../lib/purchaseRefresh.js';
+import { applyRefreshMisses, describeRefresh, purchaseReportOutcome } from '../lib/purchaseRefresh.js';
 import { readAllRows } from '../lib/supabaseServer.js';
 import { monthKeyOf, previousMonthKey, petpoojaMonthWindow, repeatsAnotherMonth, todayInIST, monthEndInstant } from '../lib/financePeriod.js';
 import {
@@ -3647,7 +3647,12 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
 
         if (purchaseRows && purchaseRows.length > 0) {
           const purchaseResult = parsePurchaseInvoices(purchaseRows, cycle);
-          if (purchaseResult.ok && purchaseResult.invoices.length > 0) {
+          if (purchaseReportOutcome(purchaseResult) === 'failed') {
+            // The report could not be read — the rows are there but they are
+            // not the report we asked for. That is a failure, and it says so.
+            failedReports++;
+            console.error('  ⚠️ The Purchase Invoices report could not be read:', purchaseResult.error);
+          } else if (purchaseResult.invoices.length > 0) {
             console.log(`  📊 Found ${purchaseResult.invoices.length} purchase invoices`);
             if (purchaseResult.cancelled) {
               // A cancelled document never happened, so it is not money owed.
@@ -3695,9 +3700,16 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
 
             successfulReports++;
           } else {
+            // The report was read and it holds no bill for this window. That
+            // is an answer, not a failure — nothing was bought in it.
             console.log('  ℹ️ No purchase invoices found for this period');
             dumpReportRows('purchase-invoices', purchaseRows);
+            successfulReports++;
           }
+        } else {
+          // Nothing was recorded for this period — the honest value is zero.
+          console.log('  📊 No bills recorded for this period.');
+          successfulReports++;
         }
       } catch (pe) {
         failedReports++;
@@ -3721,7 +3733,11 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
 
         if (returnRows && returnRows.length > 0) {
           const returnsResult = parsePurchaseReturns(returnRows, cycle);
-          if (returnsResult.ok && returnsResult.returns.length > 0) {
+          if (purchaseReportOutcome(returnsResult) === 'failed') {
+            // The report could not be read — that is a failure, and it says so.
+            failedReports++;
+            console.error('  ⚠️ The Purchase Returns report could not be read:', returnsResult.error);
+          } else if (returnsResult.returns.length > 0) {
             console.log(`  📊 Found ${returnsResult.returns.length} purchase returns (debit notes)`);
             if (returnsResult.cancelled) {
               console.log(`  ↩︎ Left out ${returnsResult.cancelled} cancelled debit note(s)`);
