@@ -309,3 +309,44 @@ route is for administrators only, and it says what the refresh found —
 including anything it took out of the books. **Pressing it twice in a row
 cannot delete anything**: a bill has to be missing for three days as well as
 twice (see *The two strikes must be days apart*).
+
+## A bill that was paid long after its date (20 Dec 2026)
+
+**The 90-day window is about *edits*, not about payments.** Petpooja lets a
+bill be edited or cancelled up to 90 days after its date, so the refresh
+re-reads that much. But a **payment** can be recorded months later, and from
+then on nothing reads that bill again.
+
+More Retail private limited, invoice **207411**, dated **19 Sep 2026**, ₹73,
+was still shown as due on **20 Dec 2026**. What had happened:
+
+- every refresh from **20 Nov to 15 Dec** covered 19 Sep and read Petpooja's
+  answer, which was still **Unpaid** — so the books faithfully carried it;
+- the **18 Dec** refresh's window began at **20 Sep**, so the bill had just
+  fallen out of it, and no scheduled run would ever read it again;
+- when the window was widened, Petpooja said **Paid** and the books followed.
+
+**The cure is a wider window, and the machinery already allows it.**
+`parseRefreshRequest` takes any window up to **365 days**
+(`MAX_REFRESH_DAYS`), and the scheduled workflow takes a `days` input:
+
+    gh workflow run petpooja-refresh.yml -f days=120
+
+That is the run the Bills page's button makes, with a wider window: it pulls
+the purchase reports for **23 Aug → 20 Dec** and puts the books right — 928
+bills in the report, 928 in the books, 928 matched, 0 missing, 0 extra, 0
+mismatched, and the one bill that had changed came back **paid**.
+
+**What a pull does to a bill is worth knowing.** The purchase report has
+**no payment date column** — its columns are From, Invoice No., PO Reference
+No., Type, Total, **Payment**, Paid Amount, Invoice Date, Status, Created By.
+So the pull takes the paid state from the *Payment* column and **clears
+`payment_date`** (the row it writes always carries `payment_date: null`). A
+bill whose date was written **by hand** loses it on the next pull. Put it
+back if the date was real: the books keep what they know, and the pull has no
+date to give.
+
+**How to apply:** when a bill is shown as due and the owner says it is paid
+in Petpooja, **read the month the bill belongs to before touching the
+books** — the paid state is Petpooja's to say, and a wider refresh says it.
+Do not mark a Petpooja bill paid by hand.
