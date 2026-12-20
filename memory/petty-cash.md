@@ -187,6 +187,80 @@ The ledger shows **the float after each entry** (`pettyRunningBalance`), worked
 out oldest first even though the list is newest first. So the cash entry that
 comes later is seen to cover the shortfall and then fill the rest.
 
+## A mistake in the float is put right by an administrator
+
+The owner, 20 Dec 2026: *"Make petty cash entries editable by the super-admin
+(only by admin). So if there are any corrections or mistakes, this can be
+corrected by an admin."*
+
+Two things were asked and both were answered:
+
+- **the kind of an entry is fixed** — a cash entry and an expense are two
+  separate books (CAS0001 and EXP0001), so the kind may not be changed, only
+  the details;
+- **removing too** — an administrator may also take an entry out of the float
+  altogether.
+
+### What may change
+
+The amount, the date, who it was paid to, what it was for, the category, how
+it was paid and the receipt reference — and nothing else. **The voucher number
+is not changed** (it is the entry's identity, and a number is not reissued)
+and **the receipt is not changed** (the file sits in Drive under the voucher
+number, and a correction does not move it).
+
+The list lives in `lib/pettyCash.js` (`PETTY_CORRECTABLE`), so the route, the
+page and the checks cannot disagree about what an administrator may change.
+`pettyCorrections(before, after)` says what a request actually changed — a
+field the request does not name is left alone, and a field that is the same
+before and after is not a change and is not recorded. The amount is compared as
+a number, so ₹450 and ₹450.00 are the same money.
+
+### Where the record is kept
+
+**One table for both** — `petty_cash_corrections` (migration
+`20261220120000_petty_cash_corrections.sql`). A correction is one row per
+field that changed; a removal is one row carrying the entry's own figures, who
+took it out and why.
+
+A removal is a **hard delete**, not a cancelled flag. A flag would have to be
+excluded from the float, the running balance, the cost breakdown, the
+forecast, the P&L and the dashboard — the "computed two ways" trap. A removed
+row is gone from every computation by construction.
+
+**A removed entry's voucher number stays spent** — the book keeps the gap.
+`release_petty_voucher` can only give back the latest serial, so it cannot be
+returned reliably.
+
+**The receipt file stays in Drive.** A signed receipt is never deleted.
+
+### Who may do it
+
+Only an administrator: the permission is `edit_petty_cash`, in
+`lib/permissions.js` under Finance, with `adminOnly: ['write']` — so it
+cannot be given away in the access matrix, and the route checks
+`canAdminOnly()` as well. The float is the cash in the drawer, and a change to
+it is a management act, not a biller's.
+
+### The accountant's sheet is the record of its own rows
+
+**A sheet-sourced entry cannot be corrected in the app** — the route answers
+409 and says it is corrected there, because the sheet is the record of its
+rows and the next pull would put the sheet's figures back over any
+correction. The same rule the bills follow.
+
+### One form, not two
+
+The ledger page's form switches into "correcting voucher EXP0042" mode — the
+same form, with the kind toggle locked, the receipt box hidden, a **Why?**
+field and a Cancel. The corrections are shown under each entry, and the
+entries taken out of the float are listed at the bottom — because a removed
+entry has no row left to carry the note, and that is what lets the drawer be
+counted against the float.
+
+The route's answer tells the page what the person may do (`canEdit`), so the
+controls it draws are the controls that are allowed.
+
 ## The tests must give their numbers back
 
 `npm run test:petty-cash` and the sheet check in the finance-route suite
