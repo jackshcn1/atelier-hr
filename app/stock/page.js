@@ -72,6 +72,7 @@ export default function StockPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [countDate, setCountDate] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -84,6 +85,7 @@ export default function StockPage() {
       const itemsJson = await itemsRes.json();
       if (!countsRes.ok) throw new Error(countsJson.error || 'The counts could not be loaded.');
       setCounts(countsJson.counts || []);
+      if (countsJson.default_count_date) setCountDate(countsJson.default_count_date);
       if (itemsRes.ok) setSummary(itemsJson.summary || null);
     } catch (err) {
       setError(err.message);
@@ -120,7 +122,7 @@ export default function StockPage() {
       const res = await fetch('/api/stock/counts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
+        body: JSON.stringify({ count_date: countDate || undefined }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'The count could not be started.');
@@ -196,15 +198,44 @@ export default function StockPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3 mb-6 flex-wrap">
-          <button type="button" onClick={startCount} disabled={busy} className="btn-primary text-sm px-5 py-2.5">
-            {busy ? 'Starting…' : 'Start a count'}
-          </button>
-          {open.length > 0 && (
-            <Link href={`/stock/${open[0].id}`} className="btn-secondary text-sm px-4 py-2.5">
-              Continue the count in progress
-            </Link>
-          )}
+        <div className="panel mb-6">
+          <div className="panel-body">
+            <div className="flex items-end gap-4 flex-wrap">
+              <div>
+                <label
+                  htmlFor="count-date"
+                  className="block text-sm font-medium text-ink-soft mb-1"
+                >
+                  The day being counted
+                </label>
+                <input
+                  id="count-date"
+                  type="date"
+                  value={countDate}
+                  onChange={(e) => setCountDate(e.target.value)}
+                  className="px-2.5 py-2 rounded-control border border-rule text-sm"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={startCount}
+                disabled={busy}
+                className="btn-primary text-sm px-5 py-2.5"
+              >
+                {busy ? 'Starting…' : 'Start a count'}
+              </button>
+              {open.length > 0 && (
+                <Link href={`/stock/${open[0].id}`} className="btn-secondary text-sm px-4 py-2.5">
+                  Continue the count in progress
+                </Link>
+              )}
+            </div>
+            <p className="text-sm text-ink-muted mt-3 max-w-prose">
+              Petpooja closes the stock for a day that has ended, so this is yesterday by
+              default. If the racks are counted at the end of the day, choose that day instead —
+              the count waits, and is written when that day has ended.
+            </p>
+          </div>
         </div>
 
         <section className="panel mb-8">

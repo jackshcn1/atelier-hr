@@ -14,7 +14,7 @@
 
 import { requirePermission } from '../../../../lib/access.js';
 import { getSupabase, selectRows } from '../../../../lib/supabaseServer.js';
-import { todayInIST } from '../../../../lib/financePeriod.js';
+import { yesterdayInIST } from '../../../../lib/financePeriod.js';
 import { COUNT_STATUS } from '../../../../lib/stockCount.js';
 
 export async function GET(request) {
@@ -33,7 +33,7 @@ export async function GET(request) {
        order by c.created_at desc`,
     );
 
-    return Response.json({ success: true, counts });
+    return Response.json({ success: true, counts, default_count_date: yesterdayInIST() });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
@@ -46,7 +46,7 @@ export async function POST(request) {
   try {
     const supabase = getSupabase();
     const body = await request.json().catch(() => ({}));
-    const date = String(body?.count_date || '').trim() || todayInIST();
+    const date = String(body?.count_date || '').trim() || yesterdayInIST();
 
     const { data, error } = await supabase
       .from('stock_counts')

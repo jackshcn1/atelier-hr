@@ -33,6 +33,7 @@ import { requirePermission } from '../../../../../../lib/access.js';
 import { getSupabase } from '../../../../../../lib/supabaseServer.js';
 import { readCount, readCountLines, saveVariance } from '../../../../../../lib/stockStore.js';
 import { COUNT_STATUS, buildVarianceReport, canWrite, lineValue, petpoojaDate } from '../../../../../../lib/stockCount.js';
+import { todayInIST } from '../../../../../../lib/financePeriod.js';
 import { openPetpoojaSession } from '../../../../../../lib/petpoojaBrowser.js';
 import { writeClosingStock } from '../../../../../../lib/stockPetpooja.js';
 
@@ -69,6 +70,22 @@ export async function POST(request, { params }) {
     const lines = await readCountLines(supabase, id);
     if (!lines.length) {
       return Response.json({ error: 'There is nothing in this count.' }, { status: 400 });
+    }
+
+    // **A day that has not ended cannot be closed.** Petpooja opens its
+    // closing-stock screen on yesterday and answers a write for today with
+    // "please select date within a 30 days". The count is kept and the day is
+    // named, so the sign-off can be done again once the day is over.
+    const today = todayInIST();
+    if (String(count.count_date || '') >= today) {
+      const message =
+        `Petpooja closes the stock for a day that has ended, so ${petpoojaDate(count.count_date)} cannot be written yet. ` +
+        'The count is saved — sign it off again once that day is over.';
+      await supabase
+        .from('stock_counts')
+        .update({ write_error: message, updated_at: new Date().toISOString() })
+        .eq('id', id);
+      return Response.json({ error: message }, { status: 409 });
     }
 
     const dateLabel = petpoojaDate(count.count_date);
