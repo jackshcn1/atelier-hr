@@ -397,13 +397,40 @@ await check('a bill in a month its supplier’s rule would not give was set by h
 });
 
 await check('a supplier with no rule is in the month the bill is dated in', async () => {
+  // A supplier with no rule has every bill in the month the bill is dated in
+  // — **unless the month was set by hand.**
+  //
+  // Airtel is the case. Its telephone bill is raised on the 24th for the
+  // billing cycle that ended on the 22nd, so the service runs from the 23rd of
+  // one month to the 22nd of the next and no calendar month can say which one
+  // it is. The accountant wrote that period on their sheet, so it is set **by
+  // hand** — the owner's own figure — and a rule never moves it. The check
+  // below says so rather than forcing the bill back into the month it is dated
+  // in, which would put three days of October's calls in November and eleven
+  // days of November's in October.
   const { data, error } = await sb
     .from('expenses')
-    .select('invoice_date, period_start, vendor_name, period_source')
+    .select('invoice_date, period_start, period_end, vendor_name, period_source')
     .eq('vendor_name', 'Airtel');
   if (error) throw error;
-  for (const row of data || []) {
-    assert.equal(String(row.period_start).slice(0, 7), String(row.invoice_date).slice(0, 7));
+  assert.ok((data || []).length > 0, 'Airtel has no bills in the books');
+
+  for (const row of data) {
+    if (row.period_source === 'manual') {
+      // It was set **by hand**. It says so, and it carries the period it was
+      // given — that period is never moved by a rule.
+      assert.ok(
+        row.period_start && row.period_end,
+        `Airtel's bill dated ${row.invoice_date} says its period was set by hand, but carries no period`,
+      );
+      continue;
+    }
+    assert.equal(
+      String(row.period_start).slice(0, 7),
+      String(row.invoice_date).slice(0, 7),
+      `Airtel's bill dated ${row.invoice_date} is in ${String(row.period_start).slice(0, 7)}, ` +
+        'not the month it is dated in',
+    );
   }
 });
 
