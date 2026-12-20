@@ -190,3 +190,16 @@ file before looking anywhere else. If the computer was off, the **hosted
 pull's own run** is the first place to look — the GitHub Actions run
 (`gh run list --workflow petpooja-sync.yml`) and the log lines it collects
 from the Vercel route.
+
+**A run can also fail on a machine that is on.** On **20 Dec 2026** the
+office Mac woke at 05:00 without a network: every report failed with
+`getaddrinfo ENOTFOUND billing.petpooja.com` and `oauth2.googleapis.com`,
+and the pull ended *"0 of 6 reports could be fetched"*. The hosted pull
+failed the same morning, on **group 9 (HTTP 500)**.
+
+Both leave the same symptom — bills Petpooja has and the books do not — so
+the first question is always **which runner failed**, and the lines to look
+for are `ENOTFOUND` (the machine had no network) and `Report group 9 failed
+with HTTP 500` (the hosted side). A wider purchase refresh
+(`gh workflow run petpooja-refresh.yml -f days=120`) brings the bills
+current without waiting for the next nightly run.
