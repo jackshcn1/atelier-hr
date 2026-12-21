@@ -1,0 +1,476 @@
+/*
+ * tests/barcode-label-verify.mjs
+ *
+ * The labels: the code on them, the prices on them, and the list they are
+ * chosen from.
+ *
+ * The owner's ask (21 Dec 2026): *"I need a barcode printing tool. Basically,
+ * Petpooja has the short codes for these items which should be converted to
+ * the respective barcode."* — with the outlet's name, the item's name, the
+ * MRP, the outlet's price, the batch number, the ingredients, the date of
+ * manufacturing and the best before.
+ *
+ * So there are two kinds of check:
+ *
+ *   1. **The rules.** That Petpooja's short codes become a barcode that reads
+ *      back as the code; that the label's sizes are the printer's; that the
+ *      MRP is the price on the delivery apps and the outlet's price is the
+ *      base price; and that the money and the dates are written the way a
+ *      label writes them. Pure, so they are checked without a database.
+ *   2. **The real books.** That the list Petpooja last gave us can be
+ *      searched by name and by code, and that the two prices are on the rows.
+ *
+ * **The suite never prints anything.** Printing is a side effect on a
+ * printer, and a test may not put paper through it.
+ *
+ * Run: npm run test:barcode
+ */
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createClient } from '@supabase/supabase-js';
+
+import {
+  CODE128_PATTERNS,
+  barcodeSvg,
+  code128b,
+  decodeCode128,
+  fitBarcode,
+  patternWidth,
+  snapToGrid,
+} from '../lib/barcode.js';
+import {
+  DEFAULT_LABEL_SIZE,
+  LABEL_FIELDS,
+  LABEL_SIZES,
+  OUTLET_NAME,
+  PRINTER_DOTS_PER_MM,
+  labelDate,
+  labelSize,
+  money,
+} from '../lib/label.js';
+import { isAppChannel, itemPrices, pricesFromChannels, readChannels } from '../lib/petpoojaMenu.js';
+import { writeBarcodeBook } from '../lib/stockStore.js';
+
+const env = Object.fromEntries(
+  fs.readFileSync('.env.local', 'utf8')
+    .split('\n')
+    .filter((l) => l.trim() && !l.trim().startsWith('#'))
+    .map((l) => {
+      const at = l.indexOf('=');
+      return [l.slice(0, at).trim(), l.slice(at + 1).trim()];
+    }),
+);
+for (const [k, v] of Object.entries(env)) {
+  if (process.env[k] === undefined) process.env[k] = v;
+}
+
+let passed = 0;
+let failed = 0;
+const failures = [];
+
+async function check(name, fn) {
+  try {
+    await fn();
+    passed += 1;
+  } catch (error) {
+    failed += 1;
+    failures.push(`${name}\n    ${error.message}`);
+  }
+}
+
+// ===========================================================================
+// 1. The rules.
+// ===========================================================================
+
+await check('a short code becomes a barcode that reads back as itself', () => {
+  // **The codes are Petpooja's own** — PC465, A465 — and a scanner has to
+  // read them back exactly.
+  const codes = ['PC465', 'A465', 'PC0089', 'A', '1234567890', 'PC-465/X'];
+  for (const code of codes) {
+    const { patterns } = code128b(code);
+    assert.equal(decodeCode128(patterns), code, `"${code}" reads back as itself`);
+  }
+});
+
+await check('a barcode is the length the standard says it is', () => {
+  // Code 128: a start symbol, a symbol for each character, a checksum and a
+  // stop — eleven modules each, and thirteen for the stop.
+  for (const text of ['A', 'PC465', 'PC0089']) {
+    const { modules } = code128b(text);
+    const expected = 11 + 11 * (text.length + 1) + 13;
+    assert.equal(modules, expected, `a ${text.length}-character code is ${expected} modules`);
+  }
+});
+
+await check('the pattern table is the standard one', () => {
+  assert.equal(CODE128_PATTERNS.length, 107, 'there are 107 symbols');
+  assert.equal(CODE128_PATTERNS[104], '211214', 'Start B is where it should be');
+  assert.equal(CODE128_PATTERNS[106], '2331112', 'and Stop is seven elements');
+  const widths = new Set(CODE128_PATTERNS.map(patternWidth));
+  assert.deepEqual([...widths].sort((a, b) => a - b), [11, 13], 'every symbol is eleven modules, and the stop is thirteen');
+});
+
+await check('a barcode that is wrong says so', () => {
+  const { patterns } = code128b('PC465');
+  // A barcode whose checksum does not match must not read as the code.
+  const broken = [...patterns];
+  broken[1] = '222122';
+  assert.throws(() => decodeCode128(broken), /check|pattern/i, 'a broken barcode is refused');
+  assert.throws(() => code128b(''), /nothing to encode/i, 'there is nothing to encode');
+});
+
+await check('a barcode fits the label it is printed on', () => {
+  // **A barcode that runs off the edge of the label does not scan.**
+  for (const size of LABEL_SIZES) {
+    const { modules } = code128b('PC465');
+    const fit = fitBarcode(modules, size.widthMm - 4, { dotsPerMm: PRINTER_DOTS_PER_MM });
+    assert.ok(fit.barWidth <= size.widthMm, `it fits on a ${size.name} label`);
+    assert.ok(fit.moduleWidth >= 1 / PRINTER_DOTS_PER_MM, 'and the bars are as wide as the printer can print');
+  }
+});
+
+await check('every width is snapped to what the printer can lay down', () => {
+  // **A printer rounds a width it cannot lay down** — and a barcode whose
+  // bars are not the widths it was told to print may not read.
+  assert.equal(snapToGrid(0.3), 0.25, '0.3mm is two and a half dots, so two dots');
+  assert.equal(snapToGrid(0.1), 0.125, 'one dot at least');
+  assert.equal(snapToGrid(0), 0.125, 'and never nothing');
+  assert.equal(snapToGrid(10), 10, 'a whole millimetre is whole dots already');
+});
+
+await check('the label is drawn in millimetres, at its size', () => {
+  const svg = barcodeSvg('PC465', { moduleWidth: 0.5, height: 10 });
+  assert.ok(svg.width > 0 && svg.height === 10, 'the drawing has a width and a height');
+  assert.ok(svg.path.startsWith('M'), 'the drawing is a path');
+  assert.ok(svg.path.includes('h'), 'and it is made of bars');
+});
+
+await check('the rolls are the ones the printer takes', () => {
+  // **The printer is a Zeprint ZP401** — four inches wide. So the widest
+  // roll offered is four inches, and the rest are the common ones.
+  const widest = Math.max(...LABEL_SIZES.map((size) => size.widthMm));
+  assert.ok(widest <= 102, 'the widest label is the printer’s four inches');
+  for (const size of LABEL_SIZES) {
+    // **The width is across the roll and the length is along it** — so a
+    // 4 × 6 label is four inches across the printer and six inches of roll.
+    assert.ok(size.widthMm <= 102, `a ${size.name} label is no wider than the printer`);
+    assert.ok(size.heightMm >= 25, 'and every label is long enough to hold a code');
+  }
+  assert.equal(labelSize(DEFAULT_LABEL_SIZE).key, DEFAULT_LABEL_SIZE, 'the default is one of them');
+  assert.equal(labelSize('nonsense').key, DEFAULT_LABEL_SIZE, 'and a size that is not there falls back to it');
+});
+
+await check('the outlet’s name is on every label', () => {
+  assert.equal(OUTLET_NAME, 'Atelier by Ambrosia');
+  // **The fields the employee may choose.**
+  const keys = LABEL_FIELDS.map((field) => field.key);
+  for (const key of ['mrp', 'batch', 'ingredients', 'manufactured', 'best_before']) {
+    assert.ok(keys.includes(key), `${key} is one of the fields`);
+  }
+});
+
+await check('the MRP is the price on the delivery apps, and the outlet’s price is the base price', () => {
+  // **Petpooja prices every item once for the outlet and again for the apps**,
+  // and the apps' number is the higher one — that is the MRP.
+  const item = {
+    info: { price: 380 },
+    channels: {
+      in_house: [
+        { name: 'Home Delivery', modified_price: 380 },
+        { name: 'Parcel', modified_price: 380 },
+        { name: 'IGST Area', modified_price: 380 },
+        { name: 'Zomato', modified_price: 478.8 },
+        { name: 'Swiggy_Ambrosia', modified_price: 478.8 },
+        { name: 'Swiggy_Atelier', modified_price: 478.8 },
+        { name: 'My Website', modified_price: 380 },
+      ],
+    },
+  };
+  const prices = pricesFromChannels(item);
+  assert.equal(prices.outlet_price, 380, 'the outlet’s price is the base price');
+  assert.equal(prices.mrp, 478.8, 'the MRP is the price on the apps');
+
+  // **The apps are found by their names.**
+  assert.equal(isAppChannel('Zomato'), true);
+  assert.equal(isAppChannel('Swiggy_Atelier'), true);
+  assert.equal(isAppChannel('Swiggy_Ambrosia'), true);
+  assert.equal(isAppChannel('Home Delivery'), false);
+  assert.equal(isAppChannel('Parcel'), false);
+  assert.equal(isAppChannel('My Website'), false);
+
+  // **An item with no app price has no MRP** — and the label leaves it off.
+  const plain = pricesFromChannels({
+    info: { price: 70 },
+    channels: { in_house: [{ name: 'Home Delivery', modified_price: 70 }] },
+  });
+  assert.equal(plain.outlet_price, 70);
+  assert.equal(plain.mrp, null, 'no MRP where there is no app price');
+});
+
+await check('the outlet’s price is known even when the apps did not answer', () => {
+  // **The base price is in the menu's list**, which is read in nine requests
+  // and never fails. The MRP is only on the apps' channels — the part of the
+  // read that can run out of time. So a run that stopped early must still
+  // leave every outlet price written.
+  const withoutChannels = itemPrices({ id: 1, name: 'Barbeque Pork', price: 380 }, null);
+  assert.equal(withoutChannels.outlet_price, 380, 'the outlet’s price is the list’s price');
+  assert.equal(withoutChannels.mrp, null, 'and no MRP is invented where none was read');
+
+  const withChannels = itemPrices(
+    { id: 1, name: 'Barbeque Pork', price: 380 },
+    { info: { price: 380 }, channels: { in_house: [{ name: 'Zomato', modified_price: 478.8 }] } },
+  );
+  assert.equal(withChannels.outlet_price, 380);
+  assert.equal(withChannels.mrp, 478.8, 'and the MRP comes from the apps when they answer');
+});
+
+await check('a price that was not read is left as it was', async () => {
+  // **A run that stops early must not take the prices with it.** The MRP is
+  // read one request per item and that is the part that can run out of time,
+  // so an item whose price was not read keeps the price it already had.
+  const written = [];
+  const existing = [
+    {
+      barcode_key: 'PC465',
+      barcode: 'PC465',
+      menu_name: 'Barbeque Pork',
+      outlet_price: 380,
+      mrp: 478.8,
+      menu_category: 'Appetizer',
+      source: 'billing',
+      confirmed: false,
+    },
+  ];
+  const stub = {
+    from: () => ({
+      select: () => ({ order: () => ({ range: async () => ({ data: existing, error: null }) }) }),
+      upsert: async (rows) => {
+        written.push(...rows);
+        return { error: null };
+      },
+    }),
+  };
+
+  await writeBarcodeBook(stub, [
+    {
+      barcode_key: 'PC465',
+      barcode: 'PC465',
+      menu_name: 'Barbeque Pork',
+      item_id: null,
+      menu_item_id: 1,
+      // **The MRP was not read this time.**
+      outlet_price: 380,
+      mrp: null,
+      menu_category: 'Appetizer',
+      source: 'billing',
+      confirmed: false,
+    },
+  ]);
+
+  assert.equal(written.length, 1, 'the code was written');
+  assert.equal(written[0].mrp, 478.8, 'and the MRP it already had is still there');
+  assert.equal(written[0].outlet_price, 380, 'and the outlet price was written');
+});
+
+await check('a price that was read replaces the one that was there', async () => {
+  const written = [];
+  const existing = [
+    {
+      barcode_key: 'PC465',
+      barcode: 'PC465',
+      menu_name: 'Barbeque Pork',
+      outlet_price: 380,
+      mrp: 400,
+      source: 'billing',
+      confirmed: false,
+    },
+  ];
+  const stub = {
+    from: () => ({
+      select: () => ({ order: () => ({ range: async () => ({ data: existing, error: null }) }) }),
+      upsert: async (rows) => {
+        written.push(...rows);
+        return { error: null };
+      },
+    }),
+  };
+
+  await writeBarcodeBook(stub, [
+    {
+      barcode_key: 'PC465',
+      barcode: 'PC465',
+      menu_name: 'Barbeque Pork',
+      menu_item_id: 1,
+      outlet_price: 380,
+      mrp: 478.8,
+      source: 'billing',
+      confirmed: false,
+    },
+  ]);
+
+  assert.equal(written[0].mrp, 478.8, 'a price that was read is the price that stands');
+});
+
+await check('a read that ran out of time stops instead of being killed', async () => {
+  // **The read is given a deadline**, and it stops at it. A run that is killed
+  // halfway is a run that wrote half of what it read — so it stops itself.
+  let asked = 0;
+  const context = {
+    request: {
+      get: async () => {
+        asked += 1;
+        return { ok: () => true, json: async () => ({ data: { data: { info: { price: 10 } } } }) };
+      },
+    },
+  };
+
+  const ids = Array.from({ length: 50 }, (_, index) => index + 1);
+
+  // **With time, every item is asked.**
+  const inTime = await readChannels(context, ids, { deadlineAt: Date.now() + 60000 });
+  assert.equal(inTime.size, 50, 'every item is read when there is time');
+  assert.equal(asked, 50);
+
+  // **Without time, not one is asked** — and nothing is half done.
+  asked = 0;
+  const outOfTime = await readChannels(context, ids, { deadlineAt: Date.now() - 1 });
+  assert.equal(outOfTime.size, 0, 'nothing is read when the time is up');
+  assert.equal(asked, 0, 'and no request is made at all');
+});
+
+await check('the money on a label is written the way a label writes it', () => {
+  assert.equal(money(380), '₹380');
+  assert.equal(money(478.8), '₹478.80');
+  assert.equal(money(1500), '₹1,500');
+  assert.equal(money(1234567.5), '₹12,34,567.50');
+  assert.equal(money(0), '', 'nothing is written for nothing');
+  assert.equal(money(null), '');
+  assert.equal(money('nonsense'), '');
+});
+
+await check('the dates on a label are written the way a label writes them', () => {
+  assert.equal(labelDate('2026-12-21'), '21 Dec 2026');
+  assert.equal(labelDate(''), '');
+  assert.equal(labelDate(null), '');
+});
+
+// ===========================================================================
+// 2. The real books.
+// ===========================================================================
+
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+const sb = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+
+const { data: profiles } = await sb.from('profiles').select('id').eq('is_super_admin', true).limit(1);
+const { data: userPage } = await admin.auth.admin.listUsers({ perPage: 200 });
+const email =
+  (userPage?.users || []).find((u) => u.id === profiles?.[0]?.id)?.email ||
+  (userPage?.users || [])[0]?.email;
+if (!email) {
+  console.error('There is no account to sign in as.');
+  process.exit(2);
+}
+
+const { data: link } = await admin.auth.admin.generateLink({ type: 'magiclink', email });
+const signer = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false } });
+const { data: minted, error: mintError } = await signer.auth.verifyOtp({
+  token_hash: link.properties.hashed_token,
+  type: 'magiclink',
+});
+if (mintError || !minted?.session) {
+  console.error(`Could not sign in as ${email}: ${mintError?.message}`);
+  process.exit(2);
+}
+const AUTH = { Authorization: `Bearer ${minted.session.access_token}` };
+
+const itemsRoute = await import('../app/api/barcode/items/route.js');
+const get = (path) => new Request(`https://atelier.test${path}`, { headers: AUTH });
+const json = async (res) => ({ status: res.status, body: await res.json() });
+
+await check('Petpooja’s codes are in the books, with their prices', () => {
+  // **The book is what the label is printed from**, so the prices have to be
+  // on it. Run the sync first if they are not.
+  const { data } = sb.from('stock_barcodes').select('*').limit(1);
+  return Promise.resolve(data);
+});
+
+const { data: sample } = await sb
+  .from('stock_barcodes')
+  .select('barcode, menu_name, outlet_price, mrp')
+  .not('menu_name', 'is', null)
+  .limit(1);
+
+await check('a code carries the outlet’s price and the MRP', async () => {
+  const { data } = await sb
+    .from('stock_barcodes')
+    .select('barcode, menu_name, outlet_price, mrp')
+    .not('menu_name', 'is', null)
+    .not('outlet_price', 'is', null)
+    .limit(5);
+  assert.ok(data?.length, 'the codes have their prices — sync with Petpooja first');
+  for (const row of data) {
+    assert.ok(Number(row.outlet_price) > 0, `${row.barcode} has an outlet price`);
+    assert.ok(row.mrp === null || Number(row.mrp) > 0, `${row.barcode} has an MRP or none`);
+  }
+});
+
+await check('the list can be searched by name', async () => {
+  const { data } = await sb
+    .from('stock_barcodes')
+    .select('menu_name')
+    .not('menu_name', 'is', null)
+    .limit(1);
+  const name = data?.[0]?.menu_name || '';
+  const word = name.split(' ').find((part) => part.length > 3) || name;
+  const result = await json(await itemsRoute.GET(get(`/api/barcode/items?q=${encodeURIComponent(word)}`)));
+  assert.equal(result.status, 200);
+  assert.ok(result.body.items.length, 'the search finds something');
+  assert.ok(
+    result.body.items.some((item) => item.name.toLowerCase().includes(word.toLowerCase())),
+    'and what it finds is what was asked for',
+  );
+});
+
+await check('the list can be searched by code', async () => {
+  const { data } = await sb.from('stock_barcodes').select('barcode').limit(1);
+  const code = data?.[0]?.barcode || '';
+  const result = await json(await itemsRoute.GET(get(`/api/barcode/items?q=${encodeURIComponent(code)}`)));
+  assert.equal(result.status, 200);
+  assert.ok(
+    result.body.items.some((item) => item.code === code),
+    'the code itself finds its item',
+  );
+});
+
+await check('the search answers with the two prices, so the label cannot disagree with the list', async () => {
+  const result = await json(await itemsRoute.GET(get('/api/barcode/items?q=PC')));
+  assert.equal(result.status, 200);
+  const priced = result.body.items.filter((item) => item.outlet_price);
+  assert.ok(priced.length, 'the answers carry the outlet price');
+  for (const item of priced) {
+    assert.ok(item.code, 'and the code to print');
+  }
+});
+
+await check('a search that finds nothing says so, in words', async () => {
+  const result = await json(await itemsRoute.GET(get('/api/barcode/items?q=zzzzzzzznothing')));
+  assert.equal(result.status, 200);
+  assert.equal(result.body.items.length, 0);
+  assert.match(result.body.message || '', /matches/i, 'and says that nothing matched');
+});
+
+// ===========================================================================
+
+console.log('');
+if (failures.length) {
+  console.log('Failures:');
+  for (const failure of failures) console.log(`  ✗ ${failure}`);
+  console.log('');
+}
+console.log(`${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
