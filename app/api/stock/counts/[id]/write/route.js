@@ -35,6 +35,7 @@ import { readCount, readCountLines, saveVariance } from '../../../../../../lib/s
 import { COUNT_STATUS, buildVarianceReport, canWrite, lineValue, petpoojaDate } from '../../../../../../lib/stockCount.js';
 import { todayInIST } from '../../../../../../lib/financePeriod.js';
 import { openPetpoojaSession } from '../../../../../../lib/petpoojaBrowser.js';
+import { loadPetpoojaSession, savePetpoojaSession } from '../../../../../../lib/petpoojaSession.js';
 import { writeClosingStock } from '../../../../../../lib/stockPetpooja.js';
 
 export const runtime = 'nodejs';
@@ -46,8 +47,10 @@ export async function POST(request, { params }) {
   if (denied) return denied;
 
   let session = null;
+  let countId = null;
   try {
     const { id } = await params;
+    countId = id;
     const supabase = getSupabase();
 
     const count = await readCount(supabase, id);
@@ -102,7 +105,20 @@ export async function POST(request, { params }) {
       })
       .eq('id', id);
 
-    session = await openPetpoojaSession({ log: (line) => console.log(line) });
+    // **The session is restored, not made.** Petpooja turns away a login from
+    // an address it does not recognise as the one holding the live session,
+    // and on the serverless host the login is the whole cost of the write —
+    // the browser takes about 84 seconds to come up and the write itself takes
+    // about 11. A saved session that is still alive costs a second.
+    const saved = await loadPetpoojaSession(supabase, { log: (line) => console.log(line) });
+    session = await openPetpoojaSession({
+      log: (line) => console.log(line),
+      sessionCookies: saved,
+    });
+    // The session is kept as soon as it is ours, so a later failure still
+    // leaves the next run without a login to do.
+    await savePetpoojaSession(supabase, session.cookies, { log: (line) => console.log(line) });
+
     const result = await writeClosingStock(
       session.page,
       lines.map((line) => ({ id: line.item_id, qty: Number(line.qty) || 0 })),
@@ -159,10 +175,24 @@ export async function POST(request, { params }) {
       report,
     });
   } catch (error) {
-    return Response.json(
-      { error: error?.message || 'Petpooja could not be reached, so nothing was written.' },
-      { status: 500 },
-    );
+    // **The count is kept.** Petpooja could not be reached — or would not let
+    // us in in time — so nothing was written, and the count says so. It stays
+    // signed off and it can be written again; it is not lost, and it is not
+    // half written.
+    const message =
+      (error?.message || 'Petpooja could not be reached, so nothing was written.') +
+      ' The count is saved — try the write again in a few minutes.';
+    if (countId) {
+      try {
+        await getSupabase()
+          .from('stock_counts')
+          .update({ write_error: message, updated_at: new Date().toISOString() })
+          .eq('id', countId);
+      } catch {
+        // The error is still returned to the page.
+      }
+    }
+    return Response.json({ error: message }, { status: 500 });
   } finally {
     if (session) await session.close();
   }

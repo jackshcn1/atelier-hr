@@ -62,6 +62,18 @@ import {
   proposeItems,
   searchItems,
 } from '../lib/stockItems.js';
+import {
+  PETPOOJA_LOGIN_BUDGET_MS,
+  SESSION_COOKIE_NAMES,
+  clampToBudget,
+  liveSessionCookies,
+  restoreSession,
+} from '../lib/petpoojaBrowser.js';
+import {
+  clearPetpoojaSession,
+  loadPetpoojaSession,
+  savePetpoojaSession,
+} from '../lib/petpoojaSession.js';
 
 // ---------------------------------------------------------------------------
 // The environment.
@@ -328,10 +340,143 @@ await check('a closing stock is entered for the day that has ended', () => {
   );
 });
 
+await check('the login gets one time budget, and no wait outlives it', () => {
+  // **Measured on the serverless host, 20 December 2026:** the browser takes
+  // about 84 seconds to come up, the closing-stock write takes about 11, and
+  // the function may run for 300. The first version of the write ran the
+  // login with no limit at all, and it was still logging in when the function
+  // was killed — so the count was saved and Petpooja was left alone.
+  //
+  // The rule: the login may not spend the whole request.
+  assert.ok(
+    PETPOOJA_LOGIN_BUDGET_MS > 0 && PETPOOJA_LOGIN_BUDGET_MS <= 150000,
+    'the login has a budget, and it is short enough to leave the rest of the function room',
+  );
+
+  // Every wait is clamped to what is left of the budget — never longer.
+  assert.equal(clampToBudget(45000, 10000), 10000, 'a wait is cut down to the time that is left');
+  assert.equal(clampToBudget(45000, 45000), 45000, 'a wait that fits is left alone');
+  assert.equal(clampToBudget(45000, 0), 0, 'no time left, no wait');
+  assert.equal(clampToBudget(45000, -5), 0, 'time cannot run backwards');
+  assert.equal(clampToBudget(45000, Number.NaN), 0, 'an unknown remainder is no time at all');
+});
+
+await check('a saved session is restored before a login is tried', async () => {
+  // Petpooja turns away a login from an address it does not recognise as the
+  // one holding the live session, so a session that is worth having is worth
+  // restoring — and the check is a request, not a page, because the dashboard
+  // is heavy and the browser is what dies on the serverless host.
+  const stubContext = (answer) => ({
+    added: [],
+    async addCookies(list) {
+      this.added.push(...list);
+    },
+    request: {
+      async get() {
+        return {
+          url: () => answer.url,
+          ok: () => answer.ok !== false,
+          status: () => answer.status || 200,
+          text: async () => answer.body || '',
+        };
+      },
+    },
+  });
+
+  const cookies = SESSION_COOKIE_NAMES.map((name) => ({
+    name,
+    value: 'value-of-' + name,
+    domain: '.petpooja.com',
+    path: '/',
+  }));
+
+  // A session that is still alive is restored.
+  const alive = stubContext({ url: 'https://billing.petpooja.com/users/dashboard', body: 'Dashboard' });
+  assert.equal(await restoreSession(alive, cookies), true, 'a live session is restored');
+  assert.equal(alive.added.length, cookies.length, 'every session cookie is put back');
+
+  // A session that is gone is not: Petpooja answers with the login form.
+  const dead = stubContext({
+    url: 'https://billing.petpooja.com/',
+    body: 'data[User][password]',
+  });
+  assert.equal(await restoreSession(dead, cookies), false, 'a session that was refused is not used');
+
+  // No cookies, nothing to restore.
+  assert.equal(await restoreSession(alive, []), false, 'there is no session without cookies');
+});
+
+await check('only the session’s own cookies are kept', async () => {
+  const context = {
+    async cookies() {
+      return [
+        { name: 'user_id', value: 'a' },
+        { name: 'user_key', value: 'b' },
+        { name: 'PETPOOJA_CO', value: 'c' },
+        { name: 'some_setting', value: 'd' },
+      ];
+    },
+  };
+  const kept = await liveSessionCookies(context);
+  assert.equal(kept.length, 3, 'the three session cookies are kept');
+  assert.ok(
+    kept.every((c) => SESSION_COOKIE_NAMES.includes(c.name)),
+    'and nothing else is',
+  );
+});
+
+await check('the Petpooja session is one row, and it comes back as it went in', async () => {
+  // **One session, one row, one place.** The nightly pull, the item refresh
+  // and the closing-stock write all use it — two features keeping two
+  // sessions for one account would be two live sessions, and Petpooja turns
+  // away the second login.
+  const row = { id: 1, cookies: null };
+  const client = {
+    from(table) {
+      assert.equal(table, 'petpooja_sync_session', 'the session is kept in its own row');
+      return {
+        select() {
+          return {
+            eq() {
+              return {
+                async maybeSingle() {
+                  return { data: row.cookies ? { cookies: row.cookies } : null, error: null };
+                },
+              };
+            },
+          };
+        },
+        async upsert(values) {
+          row.cookies = values.cookies;
+          return { error: null };
+        },
+        delete() {
+          return {
+            async eq() {
+              row.cookies = null;
+              return { error: null };
+            },
+          };
+        },
+      };
+    },
+  };
+
+  assert.equal(await loadPetpoojaSession(client), null, 'there is no session to begin with');
+
+  const cookies = [{ name: 'user_id', value: 'a' }];
+  await savePetpoojaSession(client, cookies);
+  const read = await loadPetpoojaSession(client);
+  assert.equal(read?.length, 1, 'the session is there when it is looked for');
+  assert.equal(read[0].name, 'user_id', 'and it is the session that was saved');
+
+  await clearPetpoojaSession(client);
+  assert.equal(await loadPetpoojaSession(client), null, 'and it can be let go');
+});
+
 // ===========================================================================
 // 2. The real books.
 // ===========================================================================
-
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
