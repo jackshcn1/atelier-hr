@@ -1,6 +1,7 @@
 # The barcode printer
 
-*How a label for the shelf is printed, and what is on it.*
+*How a label for the shelf is printed, what is on it, and the second sticker
+that goes on the box.*
 
 **The owner's ask (21 Dec 2026):** *"I need a barcode printing tool. Basically,
 Petpooja has the short codes for these items which should be converted to the
@@ -15,6 +16,56 @@ printer (Zeprint ZP401 Direct Thermal Printer | 4-Inch Desktop Label Printer
 with 203 DPI Resolution & Up to 152 mm/s Printing Speed | USB & Bluetooth
 Connectivity for Shipping Labels, Barcodes & Waybills)… While I mentioned
 barcode, I'm also okay with QR code if that's easier as both my readers are 2d."*
+
+**And the second ask (22 Dec 2026):** *"for some items, there is absolutely no
+details on the box. So, we would have to print the mandatory details on the
+sticker itself. I'm thinking that would be too crowded for a 4 x 2 sticker. In
+such cases, I'm thinking of adding a toggle button. When we toggle this button,
+the system understands to generate a second sticker for each barcode… 1.
+Manufactured by (always fixed — two options): Ambrosia The Classic Bakehouse,
+Krishna Complex, Bakery Junction, Trivandrum +91-9497442211 OR Wholegrains
+The Baker's Hub, Kinfra Industrial Park, Menamkulam, Trivandrum 2. FSSAI
+License No (always fixed): 11316001000790 3. Ingredients (entered per item) —
+let's remove this as an option from the base barcode 4. Nutrition Information
+(entered per item)… Thing we forgot to include from the other barcode — Net
+Weight… after each barcode is layed out, lay out the secondary print."*
+
+## The two stickers
+
+**A price label and a details sticker.**
+
+The **price label** carries the outlet's name, the item's name, the MRP
+(optional), the outlet's price, the batch number (optional), the **net weight**
+(optional), the date of manufacturing (optional), the best before (optional) —
+and the barcode.
+
+The **details sticker** carries what the law asks for:
+
+1. **the maker** — one of two fixed addresses, **never typed in**;
+2. **the FSSAI licence number** — fixed at `11316001000790`;
+3. **the ingredients** — typed in for the item; and
+4. **the nutrition information** — typed in for the item.
+
+**The ingredients moved off the price label and onto the details sticker** —
+they are the reason the second sticker exists. **The net weight is on the price
+label**, which is where the owner said it was missing.
+
+**The details sticker carries the item's name** (so it can be matched to its
+box) **and no barcode** — two barcodes on one box would be counted twice by the
+scanner on the Stock Checking page.
+
+**The print waits for the ingredients and the nutrition information** — a
+details sticker without them is not the sticker the owner wanted, and it goes
+onto a box for good.
+
+**The order is the owner's:** *"after each barcode is layed out, lay out the
+secondary print"* — so three products are six stickers, price then details,
+price then details, price then details. The rule is `labelPrintOrder()` in
+`lib/label.js`, so the page and the checks cannot disagree about it.
+
+**The ingredients and the nutrition information are cleared when a different
+item is picked** — they belong to the product, and the last product's must not
+follow this one onto the box.
 
 ## The four answers that shaped it
 
@@ -34,9 +85,11 @@ barcode, I'm also okay with QR code if that's easier as both my readers are 2d."
    across the roll and along it.
 3. **The item** — type the name (or the code); the list suggests from what
    Petpooja last told us, and choosing one fills the code and the two prices.
-4. **How many, and which details** — the five optional fields, and the values
-   typed in.
-5. **Print** — the browser's dialog, one label to a page, at the roll's size.
+4. **How many, and which details** — the five optional fields of the price
+   label, and the values typed in.
+5. **The details sticker** — the switch, the maker, the ingredients and the
+   nutrition information. Off by default, because most products do not need one.
+6. **Print** — the browser's dialog, one sticker to a page, at the roll's size.
 
 ## What is on the label
 
@@ -183,20 +236,37 @@ The **default is now `4x2`**, and a check holds it there (`DEFAULT_LABEL_SIZE
 
 ## The proof
 
-`npm run test:barcode` — **28 checks**: the round-trip decode, the module count,
+`npm run test:barcode` — **33 checks**: the round-trip decode, the module count,
 the pattern table (107 symbols, Start B at 104, the Stop's seven elements), a
 broken barcode refused, the barcode fitting every roll, the dot grid, the SVG,
 **the roll offered first being the roll in the printer**, the outlet name and
-the fields, the MRP and the outlet price from the channels, **the rounding to
-the nearest ten, the markup, the percentage Petpooja's own MRP stands for, and
-the label's wording**, `money`, `labelDate`, and **live checks that the
-books carry the prices and that the search finds by name and by code**.
+the fields, **the details sticker carrying the maker, the licence and what was
+typed, following its own price label, carrying no barcode, and the print
+waiting for the ingredients and the nutrition**, the MRP and the outlet price
+from the channels, **the rounding to the nearest ten, the markup, the
+percentage Petpooja's own MRP stands for, and the label's wording**, `money`,
+`labelDate`, and **live checks that the books carry the prices and that the
+search finds by name and by code**.
 
 **The live read:** 881 items in **9 seconds**, 881 with an outlet price, 879
 with an MRP, and **371 where the MRP is above the outlet price**. The label on
 the **4 × 2″ roll** draws at **382 × 193 css pixels = 101 × 51 mm** with
 **nothing overflowing** (0 px across, 0 px down), and the print view shows the
 label and nothing else.
+
+**Both stickers were measured on all eight rolls**, with a deliberately long
+ingredient list and a long nutrition line — **0 px of overflow everywhere**.
+Three products with the details sticker on are **six pages** of PDF, all of them
+**101 × 51 mm**, in the order **price, details, price, details, price, details**.
+
+> **The printed label was not the label on the screen.** The wrapper around each
+> printed sticker carried a padding of its own, and the label inside carries one
+> too — so with `box-sizing: border-box` the label was **squashed four
+> millimetres shorter** than the drawing on the screen and sat two millimetres
+> lower on the page. The wrapper now adds **no padding**, and the page break is
+> on the wrapper alone (`#print-area > .label`), because the label carries the
+> same class and a break on both would put a blank page between every two
+> stickers.
 
 **Three of the first-run failures were the test's expectations, not the code**:
 `snapToGrid(0.3)` is 0.25 (two dots), a label is *at least* as wide as it is

@@ -7,8 +7,13 @@
  * The owner's ask (21 Dec 2026): *"I need a barcode printing tool. Basically,
  * Petpooja has the short codes for these items which should be converted to
  * the respective barcode."* — with the outlet's name, the item's name, the
- * MRP, the outlet's price, the batch number, the ingredients, the date of
+ * MRP, the outlet's price, the batch number, the net weight, the date of
  * manufacturing and the best before.
+ *
+ * And the second ask (22 Dec 2026): some boxes carry no details at all, so
+ * **a second sticker** carries them — the maker, the FSSAI licence, the
+ * ingredients and the nutrition information — and it prints after each price
+ * label.
  *
  * So there are two kinds of check:
  *
@@ -41,17 +46,23 @@ import {
 } from '../lib/barcode.js';
 import {
   DEFAULT_LABEL_SIZE,
+  FSSAI_LICENSE_NO,
   LABEL_FIELDS,
   LABEL_SIZES,
+  MANUFACTURERS,
   MRP_MODES,
   MRP_ROUNDING,
   OUTLET_NAME,
   PRINTER_DOTS_PER_MM,
+  detailsLabelLines,
+  detailsLabelMissing,
   effectiveMarkup,
   labelDate,
+  labelPrintOrder,
   labelSize,
   money,
   markedUpPrice,
+  manufacturer,
   mrpFor,
   roundToNearest,
 } from '../lib/label.js';
@@ -171,9 +182,123 @@ await check('the outlet’s name is on every label', () => {
   assert.equal(OUTLET_NAME, 'Atelier by Ambrosia');
   // **The fields the employee may choose.**
   const keys = LABEL_FIELDS.map((field) => field.key);
-  for (const key of ['mrp', 'batch', 'ingredients', 'manufactured', 'best_before']) {
+  for (const key of ['mrp', 'batch', 'net_weight', 'manufactured', 'best_before']) {
     assert.ok(keys.includes(key), `${key} is one of the fields`);
   }
+  // **The ingredients are not on the price label any more.** They moved onto
+  // the details sticker, because the box needed them and the price label had
+  // no room for them.
+  assert.ok(!keys.includes('ingredients'), 'the ingredients are not a field of the price label');
+});
+
+await check('the details sticker carries the maker, the licence and what was typed', () => {
+  // **The owner's list:** *"Manufactured by (always fixed — two options)…,
+  // FSSAI License No (always fixed)… Ingredients (entered per item)… Nutrition
+  // Information (entered per item)."*
+  assert.equal(MANUFACTURERS.length, 2, 'there are two makers to choose from');
+  assert.equal(
+    manufacturer('ambrosia').name,
+    'Ambrosia The Classic Bakehouse',
+    'the first is Ambrosia The Classic Bakehouse',
+  );
+  assert.equal(
+    manufacturer('ambrosia').address,
+    'Krishna Complex, Bakery Junction, Trivandrum',
+    'at Krishna Complex, Bakery Junction, Trivandrum',
+  );
+  assert.equal(manufacturer('ambrosia').phone, '+91-9497442211', 'with the number to call');
+  assert.equal(
+    manufacturer('wholegrains').name,
+    "Wholegrains The Baker's Hub",
+    'the second is Wholegrains The Baker’s Hub',
+  );
+  assert.equal(
+    manufacturer('wholegrains').address,
+    'Kinfra Industrial Park, Menamkulam, Trivandrum',
+    'at Kinfra Industrial Park, Menamkulam, Trivandrum',
+  );
+  assert.equal(FSSAI_LICENSE_NO, '11316001000790', 'the FSSAI licence is the one the owner gave');
+
+  // **A maker that is not known falls back to the first** — never to a blank.
+  assert.equal(manufacturer('nonsense').id, 'ambrosia', 'an unknown maker falls back');
+  assert.equal(manufacturer().id, 'ambrosia', 'and so does no maker at all');
+
+  const lines = detailsLabelLines({
+    itemName: 'Plum Cake [500 Gm]',
+    manufacturerId: 'wholegrains',
+    ingredients: 'Wheat flour, sugar, butter',
+    nutrition: 'Per 100 g — Energy 342 kcal',
+  });
+  const byKey = Object.fromEntries(lines.map((line) => [line.key, line]));
+
+  assert.equal(byKey.name.text, 'Plum Cake [500 Gm]', 'the item’s name is on it, so it can be matched');
+  assert.equal(byKey.made_by.label, 'Manufactured by', 'the maker is named');
+  assert.equal(byKey.made_by.text, "Wholegrains The Baker's Hub", 'and it is the one that was chosen');
+  assert.ok(byKey.made_by.detail.includes('Kinfra Industrial Park'), 'with its address');
+  assert.equal(byKey.fssai.label, 'FSSAI License No', 'the licence is named');
+  assert.equal(byKey.fssai.text, '11316001000790', 'and it is the outlet’s own');
+  assert.equal(byKey.ingredients.text, 'Wheat flour, sugar, butter', 'the ingredients are typed in');
+  assert.equal(byKey.nutrition.text, 'Per 100 g — Energy 342 kcal', 'and so is the nutrition information');
+});
+
+await check('the details sticker follows its own price label', () => {
+  // **The owner's words:** *"after each barcode is layed out, lay out the
+  // secondary print"*.
+  assert.deepEqual(
+    labelPrintOrder(3, false),
+    ['main', 'main', 'main'],
+    'without the details sticker there is one label for each product',
+  );
+  assert.deepEqual(
+    labelPrintOrder(3, true),
+    ['main', 'secondary', 'main', 'secondary', 'main', 'secondary'],
+    'with it, every price label is followed by a details sticker',
+  );
+  assert.deepEqual(labelPrintOrder(1, true), ['main', 'secondary'], 'and one product is a pair');
+  assert.deepEqual(labelPrintOrder(0, true), [], 'and no product is no sticker at all');
+});
+
+await check('the details sticker carries no barcode', () => {
+  // **Two barcodes on one box would be counted twice** by the scanner on the
+  // Stock Checking page — so the box's code stays on the price label.
+  const page = fs.readFileSync('app/barcode-printing/page.js', 'utf8');
+  const details = page.slice(page.indexOf('function DetailsLabel'), page.indexOf('export default function'));
+  assert.ok(details.length > 0, 'the details sticker is drawn by its own component');
+  assert.ok(!details.includes('barcodeSvg'), 'it draws no barcode');
+  assert.ok(!details.includes('code128b'), 'and it codes nothing');
+});
+
+await check('the print waits for the ingredients and the nutrition information', () => {
+  // **A details sticker without them is not the sticker the owner wanted**,
+  // and it goes onto a box for good — so the print is held.
+  assert.deepEqual(
+    detailsLabelMissing({ ingredients: '', nutrition: '' }),
+    ['the ingredients', 'the nutrition information'],
+    'both are needed',
+  );
+  assert.deepEqual(
+    detailsLabelMissing({ ingredients: 'Wheat flour', nutrition: 'Energy 342 kcal' }),
+    [],
+    'and a filled-in sticker is ready',
+  );
+  assert.deepEqual(
+    detailsLabelMissing({ ingredients: '   ', nutrition: 'Energy 342 kcal' }),
+    ['the ingredients'],
+    'and a blank is still a blank',
+  );
+});
+
+await check('the printed sticker is the sticker on the screen', () => {
+  // **The wrapper around each printed sticker had a padding of its own**, and
+  // the label inside carries one too — so the printed label was squashed four
+  // millimetres shorter than the drawing on the screen, and sat two
+  // millimetres lower on the page.
+  const page = fs.readFileSync('app/barcode-printing/page.js', 'utf8');
+  const printArea = page.slice(page.indexOf('id="print-area"'));
+  assert.ok(printArea.includes('padding: 0'), 'the wrapper adds no padding of its own');
+  // **One page break per sticker** — the wrapper, and not the label inside it,
+  // which carries the same class.
+  assert.ok(page.includes('#print-area > .label'), 'the page break is on the wrapper alone');
 });
 
 await check('a marked-up price is rounded to the nearest ten', () => {
