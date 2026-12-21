@@ -119,6 +119,14 @@ export async function POST(request, { params }) {
     // leaves the next run without a login to do.
     await savePetpoojaSession(supabase, session.cookies, { log: (line) => console.log(line) });
 
+    // **A session that took all the time there is cannot be followed by a
+    // write.** The serverless function is killed at 300 seconds and answers a
+    // bare `504` — which tells the person waiting nothing. So the count says
+    // what happened instead, and can be written again.
+    if (session.deadline && Date.now() > session.deadline) {
+      throw new Error('Petpooja took too long to answer, so the count was not written.');
+    }
+
     const result = await writeClosingStock(
       session.page,
       lines.map((line) => ({ id: line.item_id, qty: Number(line.qty) || 0 })),

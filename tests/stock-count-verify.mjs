@@ -69,6 +69,7 @@ import {
   liveSessionCookies,
   restoreSession,
 } from '../lib/petpoojaBrowser.js';
+import { serverlessChromiumArgs } from '../lib/serverlessBrowser.js';
 import {
   clearPetpoojaSession,
   loadPetpoojaSession,
@@ -359,6 +360,39 @@ await check('the login gets one time budget, and no wait outlives it', () => {
   assert.equal(clampToBudget(45000, 0), 0, 'no time left, no wait');
   assert.equal(clampToBudget(45000, -5), 0, 'time cannot run backwards');
   assert.equal(clampToBudget(45000, Number.NaN), 0, 'an unknown remainder is no time at all');
+});
+
+await check('the serverless browser is started with the arguments it needs', () => {
+  // **The stock count's write was killed at the 300-second mark on 21 December
+  // 2026** because its browser was started with four arguments instead of the
+  // browser package's own. This is a headless *shell* build: without
+  // `--single-process` the renderer cannot start at all, and the run sat there
+  // in silence — no line in the log, no answer — until the function was
+  // killed. The arguments belong with the browser, so they are checked here.
+  const args = serverlessChromiumArgs([
+    '--single-process',
+    '--no-zygote',
+    '--disable-dev-shm-usage',
+    '--disk-cache-size=33554432',
+  ]);
+
+  assert.ok(args.includes('--single-process'), 'the browser, the GPU and the renderer run in one process');
+  assert.ok(args.includes('--no-zygote'), 'and it comes with the flag that goes with it');
+  assert.ok(args.includes('--disable-dev-shm-usage'), 'the serverless /dev/shm is tiny');
+  assert.ok(args.includes('--disable-gpu'), 'there is no GPU to use');
+
+  const cache = args.find((a) => a.startsWith('--disk-cache-size='));
+  assert.ok(cache, 'the disk cache is given a size');
+  assert.ok(
+    Number(cache.split('=')[1]) <= 2 * 1024 * 1024,
+    'a small one — the whole temporary folder is 512MB and a profile is 40MB of it',
+  );
+
+  // The list that goes with the browser is kept as it is.
+  assert.ok(
+    !serverlessChromiumArgs(['--single-process']).includes('--single-process=1'),
+    'the package’s own flags are not mangled',
+  );
 });
 
 await check('a saved session is restored before a login is tried', async () => {
