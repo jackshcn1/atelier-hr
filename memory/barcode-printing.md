@@ -143,9 +143,9 @@ because two features need it now.
 ## Setting the printer — the scale is the setting that is got wrong
 
 **The label is laid out at exactly the roll's size, and the PDF that comes out
-of it is that size too** — for the 3 × 2 roll, the PDF's page is **76 × 51 mm**
-(215.04 × 144.96 pt), and it holds the label and nothing else. **That was
-checked on the file itself, not assumed.**
+of it is that size too** — for the 4 × 2 roll, the PDF's page is **101 × 51 mm**
+(286.4 × 144.96 pt), and it holds the label and nothing else. **That was
+checked on the file itself, not assumed.** (The 3 × 2 roll gives 76 × 51 mm.)
 
 **What goes wrong is on the way to the printer.** Something scales the page
 **up** — the PDF viewer's "scale to fit" (a small page is enlarged to fill the
@@ -156,10 +156,10 @@ print looked like: the words and the bars spread across two and a half labels.
 **So the three settings, and they are named on the page:**
 
 1. **In the printer's own setup** (on the computer it is plugged into): the
-   **paper width = the roll's width** (76 mm / 3 inch for the 3 × 2 roll) and
-   the **scale = 100%** — *not* "fit to page". **The ZP401 is four inches wide
-   but a 3-inch roll is not** — leaving the driver at its default is what
-   scales the label up.
+   **paper width = the roll's width** (**101 mm / 4 inch** for the 4 × 2 roll —
+   which is the ZP401's own width, so this one now matches) and the **scale =
+   100%** — *not* "fit to page". **Leaving the scale at "fit" is what enlarges
+   the label and runs it onto the label next to it.**
 2. **In the browser's print window:** Scale **100%**, and **headers and footers
    off**.
 3. **Print straight to the printer** — choose the ZP401 as the destination. A
@@ -174,21 +174,29 @@ single label.
 > the machine**, and remember that "fit to page" scales **up** as well as down
 > — a small page on a big sheet is enlarged, not left alone.
 
+**The roll offered first is the roll in Atelier's printer (4 × 2).** It used to
+offer the 3 × 2 roll, and **that was the cause of the owner's first bad print**:
+a 76 mm page on a 101 mm roll, which the printer scaled up to fill its head.
+The **default is now `4x2`**, and a check holds it there (`DEFAULT_LABEL_SIZE
+=== '4x2'`, 101 mm wide, and 101 mm ≤ the 104 mm printable width of a four-inch
+203 DPI thermal).
+
 ## The proof
 
-`npm run test:barcode` — **26 checks**: the round-trip decode, the module count,
+`npm run test:barcode` — **28 checks**: the round-trip decode, the module count,
 the pattern table (107 symbols, Start B at 104, the Stop's seven elements), a
 broken barcode refused, the barcode fitting every roll, the dot grid, the SVG,
-the rolls against the printer, the outlet name and the fields, the MRP and the
-outlet price from the channels, **the rounding to the nearest ten, the markup,
-the percentage Petpooja's own MRP stands for, and the label's wording**,
-`money`, `labelDate`, and **live checks that the
+**the roll offered first being the roll in the printer**, the outlet name and
+the fields, the MRP and the outlet price from the channels, **the rounding to
+the nearest ten, the markup, the percentage Petpooja's own MRP stands for, and
+the label's wording**, `money`, `labelDate`, and **live checks that the
 books carry the prices and that the search finds by name and by code**.
 
 **The live read:** 881 items in **9 seconds**, 881 with an outlet price, 879
-with an MRP, and **371 where the MRP is above the outlet price**. The label was
-photographed at **287×193 css pixels = 76×51 mm**, the 3×2″ roll, and the print
-view shows the label and nothing else.
+with an MRP, and **371 where the MRP is above the outlet price**. The label on
+the **4 × 2″ roll** draws at **382 × 193 css pixels = 101 × 51 mm** with
+**nothing overflowing** (0 px across, 0 px down), and the print view shows the
+label and nothing else.
 
 **Three of the first-run failures were the test's expectations, not the code**:
 `snapToGrid(0.3)` is 0.25 (two dots), a label is *at least* as wide as it is
@@ -210,6 +218,6 @@ tall (the 4×6 is 4″ across and 6″ along), and the money grouping is `en-IN`
   label draws; the **"Sync with Petpooja" button is not offered**, and the
   employee is told to ask an administrator.
 - **The PDF is the right size.** A PDF made from the page — the way Chrome's
-  "Save as PDF" makes it — has a page of **76 × 51 mm** for the 3 × 2 roll and
+  "Save as PDF" makes it — has a page of **101 × 51 mm** for the 4 × 2 roll and
   holds the label and nothing else. So a label that comes out wrong is **the
   printer's scale**, not the label.
