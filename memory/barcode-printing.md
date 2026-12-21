@@ -1,0 +1,127 @@
+# The barcode printer
+
+*How a label for the shelf is printed, and what is on it.*
+
+**The owner's ask (21 Dec 2026):** *"I need a barcode printing tool. Basically,
+Petpooja has the short codes for these items which should be converted to the
+respective barcode. What I will need on the barcode: 1. Name of outlet: Atelier
+by Ambrosia 2. Item Name 3. MRP (optional) 4. Atelier Outlet Price 5. Batch
+Number (optional) 6. Ingredients (optional) 7. Date of Manufacturing (optional)
+8. Best Before (optional)… When we select menu item, short code (which is then
+converted to barcode) is automatically updated there. Then they will have the
+option to select how many stickers they require and which all details they need
+in the barcode print. Once selected and finalised, make it ready to be sent to
+printer (Zeprint ZP401 Direct Thermal Printer | 4-Inch Desktop Label Printer
+with 203 DPI Resolution & Up to 152 mm/s Printing Speed | USB & Bluetooth
+Connectivity for Shipping Labels, Barcodes & Waybills)… While I mentioned
+barcode, I'm also okay with QR code if that's easier as both my readers are 2d."*
+
+## The four answers that shaped it
+
+| The question | The answer |
+|---|---|
+| Code 128 or QR? | **Code 128B** — it is the standard for an alphanumeric code, it prints narrow on a 25 mm roll, and every 2D scanner reads it. The owner accepted either. |
+| What is the MRP? | **The delivery apps' price.** *"Basically what is in Swiggy Ambrosia / Zomato / Swiggy Atelier will be the MRP. The base price will be outlet price."* |
+| How does the label reach the printer? | **The browser's own print dialog** — *"Print from the browser. The printer is connected to another device."* |
+| Who may print? | **Everybody.** The **sync** stays with the administrator (`refresh_stock_items`). |
+
+## The flow
+
+1. **Sync with Petpooja** — the codes and the prices are the latest. It calls the
+   **existing** refresh route (`/api/stock/refresh`), so there is one place that
+   reads Petpooja.
+2. **The roll** — eight common rolls, from 50×25 mm to 101×152 mm. The size is
+   across the roll and along it.
+3. **The item** — type the name (or the code); the list suggests from what
+   Petpooja last told us, and choosing one fills the code and the two prices.
+4. **How many, and which details** — the five optional fields, and the values
+   typed in.
+5. **Print** — the browser's dialog, one label to a page, at the roll's size.
+
+## What is on the label
+
+**The outlet's name, the item's name, the outlet's price, the MRP, the barcode
+and the code underneath it** are always there. **The batch, the ingredients, the
+date of manufacturing and the best before** are optional, and are typed in —
+**no Petpooja item carries ingredients** (0 of 881 do), so there is nothing to
+pull them from.
+
+## The code is Petpooja's own short code
+
+**The barcode is the short code the billing module already holds** — `PC465`,
+`A465`, `PC0089`. So **one code serves both the shelf and the count**, and the
+Stock Check page scans the same bars the printer makes.
+
+**The encoder is written by hand** (`lib/barcode.js`): the 107-pattern table,
+the start symbol, the checksum, the stop, and **a decoder that reads the bars
+back**. The round trip is the proof — the encoder is not trusted because the
+table looks right, but because what it draws can be read back as the code it
+was given. The module count is checked against the standard (`11 + 11×(n+1) +
+13`).
+
+> **The bug worth remembering:** the start symbol was counted in the checksum
+> but not encoded — the bars were drawn without it, and the checksum was right
+> for a different barcode. **A checksum that is right for the wrong bars is
+> worse than no checksum**, because it says "this is correct".
+
+## The prices
+
+**Petpooja has no MRP field and no area pricing.** It prices an item once for
+the outlet and again for the delivery apps, and the apps' number is the higher
+one. So:
+
+- **the outlet price** — the base price, and what the outlet charges;
+- **the MRP** — the **highest** of the apps' prices (Zomato, Swiggy_Ambrosia,
+  Swiggy_Atelier), because that is the number the item is listed at.
+
+**The apps are found by their names** in the channels, and **one item that will
+not answer does not cost the other 879 their prices** — a single unreadable
+item leaves its own price as it was.
+
+Both prices may be **typed over** on the page, because a price on a label is a
+promise.
+
+## The label is laid out at the roll's true size
+
+**Millimetres, one label to a page, `@page { size: Wmm Hmm; margin: 0 }`.** The
+preview on the page is the same drawing that is printed, at the same
+millimetres — so what the employee sees is what comes out of the printer. The
+printer is a **Zeprint ZP401** (4-inch, 203 DPI, USB and Bluetooth), so
+**8 dots to the millimetre**, and the media size is set **once in the ZP401's
+own driver**.
+
+**The print area is portalled onto `document.body`**, so what the printer is
+given is the label and nothing else — content that is merely invisible still
+takes up room, and every room it takes is a blank page. The portal needs the
+document, and the server has none, so it is drawn only after the page has
+mounted.
+
+## One sync, one book
+
+The codes and the prices live on **the barcode book** (`stock_barcodes`), with
+`outlet_price`, `mrp` and `menu_category` added by
+`20261221100000_add_label_prices.sql`. The tool's **Sync with Petpooja** button
+calls the **same** refresh route the Stock Check uses — **one place reads
+Petpooja**, and the two features cannot disagree about a code.
+
+**The menu read moved out of `lib/stockPetpooja.js` into `lib/petpoojaMenu.js`**,
+because two features need it now.
+
+## The proof
+
+`npm run test:barcode` — **18 checks**: the round-trip decode, the module count,
+the pattern table (107 symbols, Start B at 104, the Stop's seven elements), a
+broken barcode refused, the barcode fitting every roll, the dot grid, the SVG,
+the rolls against the printer, the outlet name and the fields, the MRP and the
+outlet price from the channels, `money`, `labelDate`, and **live checks that the
+books carry the prices and that the search finds by name and by code**.
+
+**The live read:** 881 items in **9 seconds**, 881 with an outlet price, 879
+with an MRP, and **371 where the MRP is above the outlet price**. The label was
+photographed at **287×193 css pixels = 76×51 mm**, the 3×2″ roll, and the print
+view shows the label and nothing else.
+
+**Three of the first-run failures were the test's expectations, not the code**:
+`snapToGrid(0.3)` is 0.25 (two dots), a label is *at least* as wide as it is
+tall (the 4×6 is 4″ across and 6″ along), and the money grouping is `en-IN`
+(₹12,34,567).
