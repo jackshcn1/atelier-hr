@@ -429,7 +429,7 @@ export default function BarcodePrintingPage() {
               <h2 className="panel-title mb-3">
                 2 &middot; The roll in the printer
               </h2>
-              <label className="field-label">Label size</label>
+              <label className="field-label">The roll in the printer</label>
               <select
                 value={sizeKey}
                 onChange={(event) => setSizeKey(event.target.value)}
@@ -733,10 +733,11 @@ export default function BarcodePrintingPage() {
                * **Setting the printer.**
                *
                * The label is laid out at exactly the roll's size, and the PDF
-               * that comes out of it is that size too — **76 × 51 mm for the
-               * 3 × 2 roll**. What goes wrong is not the label: it is that
-               * something on the way to the printer **scales it up**, and a
-               * label a third too big runs onto the label next to it.
+               * that comes out of it is that size too — **101 × 51 mm for the
+               * 4 × 2 roll**, which is the roll in Atelier's printer. What goes
+               * wrong is not the label: it is that something on the way to the
+               * printer **scales it up**, and a label a third too big runs onto
+               * the label next to it.
                *
                * So the two settings are named here, with the numbers, because
                * the printer's own setup is the one place they can be got
@@ -744,6 +745,10 @@ export default function BarcodePrintingPage() {
                */}
               <div className="mt-4 border border-rule rounded p-3">
                 <div className="text-xs font-semibold mb-2">Setting the printer — once</div>
+                <p className="text-xs text-ink-muted mb-2">
+                  Pick the roll that is <strong className="text-ink">really</strong> in the
+                  printer — the page is laid out at exactly that width.
+                </p>
                 <ul className="text-xs text-ink-muted space-y-1.5">
                   <li>
                     <strong className="text-ink">In the printer&rsquo;s own setup</strong> (on the

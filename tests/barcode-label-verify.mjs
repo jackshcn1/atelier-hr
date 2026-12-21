@@ -232,6 +232,24 @@ await check('the label says “Outlet Price”, not “Price”', () => {
   assert.ok(!/>Price </.test(page), 'and not a bare "Price"');
 });
 
+await check('the roll that is offered first is the roll in the printer', () => {
+  // **Atelier's printer is a four-inch ZP401 and the roll in it is 4 × 2
+  // inch** — so the page the browser sends is 101 mm wide, which is the
+  // printer's own width, and it prints at 1:1.
+  //
+  // It used to offer the 3 × 2 inch roll, and that is what made the owner's
+  // first print wrong: a 76 mm page on a 101 mm roll, which the printer
+  // scaled **up** to fill its head.
+  assert.equal(DEFAULT_LABEL_SIZE, '4x2', 'the 4 × 2 inch roll is offered first');
+  const default_ = labelSize(DEFAULT_LABEL_SIZE);
+  assert.equal(default_.widthMm, 101, 'which is 101 mm wide — the printer’s own width');
+  assert.equal(default_.heightMm, 51, 'and 51 mm along the roll');
+  assert.ok(
+    default_.widthMm <= 104,
+    'and it fits the printer’s printable width (a four-inch 203 DPI thermal prints about 104 mm)',
+  );
+});
+
 await check('the page is the size of the roll, and the printer is told so', () => {
   // **The page the browser sends is the label's own size** — that is what
   // makes the PDF 76 × 51 mm and not a sheet of A4 with a label in the corner.
