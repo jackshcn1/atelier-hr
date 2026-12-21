@@ -140,6 +140,40 @@ Petpooja**, and the two features cannot disagree about a code.
 **The menu read moved out of `lib/stockPetpooja.js` into `lib/petpoojaMenu.js`**,
 because two features need it now.
 
+## Setting the printer — the scale is the setting that is got wrong
+
+**The label is laid out at exactly the roll's size, and the PDF that comes out
+of it is that size too** — for the 3 × 2 roll, the PDF's page is **76 × 51 mm**
+(215.04 × 144.96 pt), and it holds the label and nothing else. **That was
+checked on the file itself, not assumed.**
+
+**What goes wrong is on the way to the printer.** Something scales the page
+**up** — the PDF viewer's "scale to fit" (a small page is enlarged to fill the
+paper), or the printer driver's "fit to printable area" — and a label a third
+too big **runs onto the label next to it**. This is what the owner's first
+print looked like: the words and the bars spread across two and a half labels.
+
+**So the three settings, and they are named on the page:**
+
+1. **In the printer's own setup** (on the computer it is plugged into): the
+   **paper width = the roll's width** (76 mm / 3 inch for the 3 × 2 roll) and
+   the **scale = 100%** — *not* "fit to page". **The ZP401 is four inches wide
+   but a 3-inch roll is not** — leaving the driver at its default is what
+   scales the label up.
+2. **In the browser's print window:** Scale **100%**, and **headers and footers
+   off**.
+3. **Print straight to the printer** — choose the ZP401 as the destination. A
+   saved PDF works too, but open it with the scale at 100%, or the viewer
+   enlarges it to fill the paper.
+
+**And print one first** and check that the bars and the words sit inside a
+single label.
+
+> **The lesson worth keeping:** a page size that is *correct* in the file can
+> still be *wrong* on the printer. **Check the artefact that actually reaches
+> the machine**, and remember that "fit to page" scales **up** as well as down
+> — a small page on a big sheet is enlarged, not left alone.
+
 ## The proof
 
 `npm run test:barcode` — **26 checks**: the round-trip decode, the module count,
@@ -175,3 +209,7 @@ tall (the 4×6 is 4″ across and 6″ along), and the money grouping is `en-IN`
 - **An ordinary employee can print.** The page opens, the list comes and the
   label draws; the **"Sync with Petpooja" button is not offered**, and the
   employee is told to ask an administrator.
+- **The PDF is the right size.** A PDF made from the page — the way Chrome's
+  "Save as PDF" makes it — has a page of **76 × 51 mm** for the 3 × 2 roll and
+  holds the label and nothing else. So a label that comes out wrong is **the
+  printer's scale**, not the label.
