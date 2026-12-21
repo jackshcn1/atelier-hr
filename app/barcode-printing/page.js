@@ -187,6 +187,7 @@ export default function BarcodePrintingPage() {
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [suggesting, setSuggesting] = useState(false);
+  const [searched, setSearched] = useState('');
   const [picked, setPicked] = useState(null);
   const [qty, setQty] = useState(1);
   const [fields, setFields] = useState({
@@ -253,6 +254,7 @@ export default function BarcodePrintingPage() {
     const wanted = String(text || '').trim();
     if (!wanted) {
       setSuggestions([]);
+      setSearched('');
       setSuggesting(false);
       return;
     }
@@ -264,6 +266,11 @@ export default function BarcodePrintingPage() {
     } catch {
       setSuggestions([]);
     } finally {
+      // **The search is finished, and for this text.** The "nothing matches"
+      // line is only true once a search for what is in the box has come back
+      // empty — otherwise it flashes for a quarter of a second every time a
+      // letter is typed.
+      setSearched(wanted);
       setSuggesting(false);
     }
   }, []);
@@ -284,7 +291,7 @@ export default function BarcodePrintingPage() {
   const sync = async () => {
     setSyncing(true);
     setSyncError('');
-    setSyncNote('Reading the codes and the prices from Petpooja — this takes a minute…');
+    setSyncNote('Reading the codes and the prices from Petpooja — this takes a minute or two…');
     try {
       const response = await fetch('/api/stock/refresh', { method: 'POST' });
       const body = await response.json();
@@ -421,6 +428,12 @@ export default function BarcodePrintingPage() {
                 autoComplete="off"
               />
 
+              {suggesting ? (
+                <p className="text-xs text-ink-muted mt-2">
+                  Looking for it… the first time of the day this can take a few seconds.
+                </p>
+              ) : null}
+
               {suggestions.length ? (
                 <ul className="mt-2 border border-rule rounded divide-y divide-rule max-h-72 overflow-auto">
                   {suggestions.map((item) => (
@@ -440,7 +453,7 @@ export default function BarcodePrintingPage() {
                   ))}
                 </ul>
               ) : null}
-              {query && !picked && !suggesting && !suggestions.length ? (
+              {query && !picked && !suggesting && !suggestions.length && searched === query ? (
                 <p className="text-xs text-ink-muted mt-2">
                   Nothing in the list matches that. Press Sync with Petpooja, or try part
                   of the name.

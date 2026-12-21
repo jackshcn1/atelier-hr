@@ -125,3 +125,18 @@ view shows the label and nothing else.
 `snapToGrid(0.3)` is 0.25 (two dots), a label is *at least* as wide as it is
 tall (the 4×6 is 4″ across and 6″ along), and the money grouping is `en-IN`
 (₹12,34,567).
+
+## What it does on the deployed site
+
+- **The sync takes 105 seconds** — the browser comes up, the session is
+  restored, and 881 items are read one request at a time for their app
+  prices. It is inside the 300-second cap, but not by a wide margin, which
+  is why the job has **one deadline**: the read stops at it rather than being
+  killed halfway.
+- **The search's first call of the day takes about ten seconds** — that is
+  the serverless function's cold start, not the query. **The page says
+  "Looking for it…"** while it waits, because ten seconds of silence looks
+  broken. A warm call is about a second and a half.
+- **An ordinary employee can print.** The page opens, the list comes and the
+  label draws; the **"Sync with Petpooja" button is not offered**, and the
+  employee is told to ask an administrator.
