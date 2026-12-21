@@ -43,11 +43,17 @@ import {
   DEFAULT_LABEL_SIZE,
   LABEL_FIELDS,
   LABEL_SIZES,
+  MRP_MODES,
+  MRP_ROUNDING,
   OUTLET_NAME,
   PRINTER_DOTS_PER_MM,
+  effectiveMarkup,
   labelDate,
   labelSize,
   money,
+  markedUpPrice,
+  mrpFor,
+  roundToNearest,
 } from '../lib/label.js';
 import { isAppChannel, itemPrices, pricesFromChannels, readChannels } from '../lib/petpoojaMenu.js';
 import { writeBarcodeBook } from '../lib/stockStore.js';
@@ -168,6 +174,62 @@ await check('the outlet’s name is on every label', () => {
   for (const key of ['mrp', 'batch', 'ingredients', 'manufactured', 'best_before']) {
     assert.ok(keys.includes(key), `${key} is one of the fields`);
   }
+});
+
+await check('a marked-up price is rounded to the nearest ten', () => {
+  // **The owner's rule:** *"we just do a markup % over normal price when
+  // deciding Swiggy/Zomato price. Round that to the nearest zero (eg. 256 to
+  // 260 or 254 to 250)."*
+  assert.equal(MRP_ROUNDING, 10, 'the step is ten');
+  assert.equal(roundToNearest(256), 260, '256 goes to 260');
+  assert.equal(roundToNearest(254), 250, '254 goes to 250');
+  assert.equal(roundToNearest(260), 260, 'a round number stays where it is');
+  assert.equal(roundToNearest(255), 260, 'and exactly half goes up');
+
+  // **The markup is taken on the outlet's price — the "normal price" — and
+  // then the result is rounded.**
+  assert.equal(markedUpPrice(380, 25), 480, '₹380 at 25% is ₹475, and the label carries ₹480');
+  assert.equal(markedUpPrice(100, 0), 100, 'no markup leaves the price alone');
+  assert.equal(markedUpPrice(null, 25), null, 'no price, no MRP');
+  assert.equal(markedUpPrice(380, null), null, 'and no percentage, no MRP');
+});
+
+await check('the percentage Petpooja’s own MRP stands for is worked out', () => {
+  // **The starting point for the markup field** — the number that takes the
+  // outlet's price to the price the apps already carry.
+  assert.equal(effectiveMarkup(380, 478.8), 26, '₹380 to ₹478.80 is 26% over');
+  assert.equal(effectiveMarkup(100, 125), 25, '₹100 to ₹125 is 25% over');
+  assert.equal(effectiveMarkup(380, null), null, 'and no MRP is no percentage');
+  assert.equal(effectiveMarkup(null, 478.8), null, 'and no price is no percentage');
+});
+
+await check('the MRP is worked out three ways, and the employee chooses', () => {
+  assert.equal(MRP_MODES.length, 3, 'there are three ways to set it');
+  const keys = MRP_MODES.map((mode) => mode.key);
+  for (const key of ['petpooja', 'markup', 'custom']) {
+    assert.ok(keys.includes(key), `${key} is one of the ways`);
+  }
+
+  const values = { outletPrice: 380, petpoojaMrp: 478.8, percent: 25, custom: 500 };
+
+  // **As Petpooja has it** — the apps' price, untouched.
+  assert.equal(mrpFor('petpooja', values), 478.8, 'the MRP is what Petpooja has');
+  assert.equal(mrpFor('petpooja', { petpoojaMrp: null }), null, 'and no MRP is no MRP');
+
+  // **A markup over the outlet's price** — rounded to the nearest ten.
+  assert.equal(mrpFor('markup', values), 480, '₹380 at 25% is ₹480 on the label');
+
+  // **A price of its own.**
+  assert.equal(mrpFor('custom', values), 500, 'the price the employee typed is the MRP');
+  assert.equal(mrpFor('custom', { custom: null }), null, 'and nothing typed is no MRP');
+});
+
+await check('the label says “Outlet Price”, not “Price”', () => {
+  // **The label carries two prices**, so the one the outlet charges is named
+  // for what it is. The page is read so the two cannot drift apart again.
+  const page = fs.readFileSync('app/barcode-printing/page.js', 'utf8');
+  assert.ok(page.includes('Outlet Price '), 'the label says "Outlet Price"');
+  assert.ok(!/>Price </.test(page), 'and not a bare "Price"');
 });
 
 await check('the MRP is the price on the delivery apps, and the outlet’s price is the base price', () => {

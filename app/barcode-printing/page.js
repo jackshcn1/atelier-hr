@@ -10,11 +10,15 @@ import {
   DEFAULT_LABEL_SIZE,
   LABEL_FIELDS,
   LABEL_SIZES,
+  MRP_MODES,
+  MRP_ROUNDING,
   OUTLET_NAME,
   PRINTER_DOTS_PER_MM,
+  effectiveMarkup,
   labelDate,
   labelSize,
   money,
+  mrpFor,
 } from '../../lib/label.js';
 
 /**
@@ -160,7 +164,7 @@ function Label({ data, size, fields }) {
       <div style={{ display: 'flex', gap: mm(2), alignItems: 'baseline', marginTop: mm(0.8), flexWrap: 'wrap' }}>
         {data?.outletPrice ? (
           <span>
-            <span style={{ opacity: 0.65 }}>Price </span>
+            <span style={{ opacity: 0.65 }}>Outlet Price </span>
             <strong>{money(data.outletPrice)}</strong>
           </span>
         ) : null}
@@ -202,7 +206,15 @@ export default function BarcodePrintingPage() {
   const [manufactured, setManufactured] = useState('');
   const [bestBefore, setBestBefore] = useState('');
   const [outletPrice, setOutletPrice] = useState('');
-  const [mrp, setMrp] = useState('');
+  // **How the MRP is worked out.** The mode is a setting, not a per-item
+  // value: an employee pricing a run of labels sets it once and it stays.
+  const [mrpMode, setMrpMode] = useState('petpooja');
+  const [markupPercent, setMarkupPercent] = useState('');
+  // **Whether the percentage is the employee's own.** Until they touch it, it
+  // is worked out from the item Petpooja has — so the field is never empty
+  // and never a guess.
+  const [markupTouched, setMarkupTouched] = useState(false);
+  const [mrpCustom, setMrpCustom] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [syncNote, setSyncNote] = useState('');
   const [syncError, setSyncError] = useState('');
@@ -285,7 +297,15 @@ export default function BarcodePrintingPage() {
     setQuery(item.name);
     setSuggestions([]);
     setOutletPrice(item.outlet_price ? String(item.outlet_price) : '');
-    setMrp(item.mrp ? String(item.mrp) : '');
+    // **A price of its own starts from the price Petpooja has**, so it is
+    // edited rather than typed from nothing.
+    setMrpCustom(item.mrp ? String(item.mrp) : '');
+    // **The percentage is worked out from this item** — until the employee has
+    // one of their own, which then stands for every item after this one.
+    if (!markupTouched) {
+      const derived = effectiveMarkup(item.outlet_price, item.mrp);
+      setMarkupPercent(derived === null ? '' : String(derived));
+    }
   };
 
   const sync = async () => {
@@ -312,16 +332,35 @@ export default function BarcodePrintingPage() {
     }
   };
 
+  // **The MRP that goes on the label** — worked out by the one rule, so the
+  // number in the box and the number on the label cannot disagree.
+  const labelMrp = mrpFor(mrpMode, {
+    outletPrice: outletPrice === '' ? null : Number(outletPrice),
+    petpoojaMrp: picked?.mrp ?? null,
+    percent: markupPercent === '' ? null : Number(markupPercent),
+    custom: mrpCustom === '' ? null : Number(mrpCustom),
+  });
+
   const label = {
     code: picked?.code || '',
     name: picked?.name || '',
     outletPrice: outletPrice === '' ? '' : Number(outletPrice),
-    mrp: mrp === '' ? '' : Number(mrp),
+    mrp: labelMrp === null ? '' : labelMrp,
     batch,
     ingredients,
     manufactured,
     best_before: bestBefore,
   };
+
+  // **What the percentage came to**, said in words under the field.
+  const markupHint = (() => {
+    if (markupPercent === '') return 'Type the percentage over the outlet price.';
+    const base = Number(outletPrice);
+    const rate = Number(markupPercent);
+    if (!Number.isFinite(base) || base <= 0) return 'Type the percentage over the outlet price.';
+    const raw = base * (1 + rate / 100);
+    return `${money(raw)} becomes ${money(labelMrp)} — rounded to the nearest ${MRP_ROUNDING}.`;
+  })();
 
   const copies = Math.max(1, Math.min(500, Number(qty) || 1));
 
@@ -484,6 +523,50 @@ export default function BarcodePrintingPage() {
                       className="field w-full"
                     />
                   </div>
+                  <div className="sm:col-span-2">
+                    <div className="field-label">The MRP — how it is worked out</div>
+                    <div className="space-y-2">
+                      {MRP_MODES.map((option) => (
+                        <label key={option.key} className="flex items-start gap-2 text-sm">
+                          <input
+                            type="radio"
+                            name="mrp-mode"
+                            className="mt-0.5"
+                            checked={mrpMode === option.key}
+                            onChange={() => setMrpMode(option.key)}
+                          />
+                          <span>
+                            {option.label}
+                            <span className="text-xs text-ink-muted"> — {option.hint}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
+                  {mrpMode === 'markup' ? (
+                    <div>
+                      <label className="field-label" htmlFor="markup">
+                        Markup over the outlet price
+                      </label>
+                      <input
+                        id="markup"
+                        type="number"
+                        step="1"
+                        min="0"
+                        value={markupPercent}
+                        onChange={(event) => {
+                          setMarkupTouched(true);
+                          setMarkupPercent(event.target.value);
+                        }}
+                        className="field w-full"
+                      />
+                      <p className="text-xs text-ink-muted mt-1">
+                        {markupHint}
+                      </p>
+                    </div>
+                  ) : null}
+
                   <div>
                     <label className="field-label" htmlFor="mrp">
                       MRP
@@ -493,12 +576,17 @@ export default function BarcodePrintingPage() {
                       type="number"
                       step="0.01"
                       min="0"
-                      value={mrp}
-                      onChange={(event) => setMrp(event.target.value)}
+                      value={label.mrp === '' ? '' : label.mrp}
+                      onChange={(event) => setMrpCustom(event.target.value)}
+                      readOnly={mrpMode !== 'custom'}
                       className="field w-full"
                     />
                     <p className="text-xs text-ink-muted mt-1">
-                      The price on Swiggy and Zomato, as Petpooja has it.
+                      {mrpMode === 'petpooja'
+                        ? 'The price on Swiggy and Zomato, as Petpooja has it.'
+                        : mrpMode === 'markup'
+                          ? 'Worked out from the markup, and rounded to the nearest ten.'
+                          : 'The price on the label. Type it in.'}
                     </p>
                   </div>
                 </div>
