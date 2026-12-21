@@ -269,6 +269,33 @@ would be refused.
 count signed off, writes down what went wrong, and the page says so. It can be
 written again.
 
+## The browser's arguments belong with the browser
+
+**The second failure on the serverless host (21 December 2026), and the quieter
+one.** The first fix — a budgeted login and a restored session — was right
+about the login and was still killed at 300 seconds, this time with **290
+seconds of silence**: one line in the log, `"Opening Petpooja"`, and then
+nothing at all.
+
+The cause was the browser itself. The stock count's session opened the browser
+with **four arguments of its own**, while the nightly pull's route used the
+browser package's own list. On the serverless host the browser is a headless
+*shell* build, and the package's defaults are `--single-process` and
+`--no-zygote`: **the browser, the GPU and the renderer all run in one
+process**. Without them the renderer cannot start at all ("browserContext.
+newPage: Target crashed"), so the run sat there — no error, no line in the log
+— until the function was killed.
+
+So the arguments now live in `lib/serverlessBrowser.js`, **with the browser**,
+and every route that opens a Petpooja session gets them. An argument that is
+already set is left alone, because the nightly route has its own list (it can
+be asked to run the browser without the single process, to measure it).
+
+**The lesson for the house:** on the serverless host, *how the browser is
+started* is part of the browser, not part of the feature that wants one. Two
+features that each opened a browser "the obvious way" would have got two
+different browsers — and only one of them would work.
+
 ## What is still open
 
 - **The write has been exercised, on one ingredient.** Petpooja will not accept a
