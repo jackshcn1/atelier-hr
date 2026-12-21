@@ -81,6 +81,39 @@ item leaves its own price as it was.
 Both prices may be **typed over** on the page, because a price on a label is a
 promise.
 
+## The MRP is worked out three ways
+
+The owner (21 Dec 2026): *"Where we have the MRP price, provide the option to
+increase by a set % or set a new custom size. The reason I mention that is
+because in most cases, we just do a markup % over normal price when deciding
+Swiggy/Zomato price. Round that to the nearest zero (eg. 256 to 260 or 254 to
+250)."*
+
+So the employee chooses:
+
+1. **As Petpooja has it** — the apps' price, untouched (₹478.80).
+2. **A markup over the outlet's price** — *"normal price"*, so ₹380 at 25% is
+   ₹475. **And the result is rounded to the nearest ten** — so the label
+   carries **₹480**.
+3. **A price of its own** — typed in.
+
+**The rule lives in `lib/label.js`** (`mrpFor()`, `markedUpPrice()`,
+`effectiveMarkup()`, `roundToNearest()`), so the number in the box and the
+number on the label cannot disagree.
+
+**The percentage starts as the one Petpooja's own MRP stands for** (₹380 →
+₹478.80 is 26%), so the field is never empty and never a guess — and once the
+employee types a percentage of their own, that one stands for every item after
+it.
+
+**The label says "Outlet Price", not "Price"** — it carries two prices, so the
+one the outlet charges is named for what it is.
+
+> **The bug worth remembering:** `Number(null)` is `0` and `Number('')` is `0`.
+> So a percentage nobody had filled in read as *no markup at all*, and the
+> label would have carried the outlet's price as its MRP — a silent wrong
+> number on a shelf. **A blank is not a zero.**
+
 ## The label is laid out at the roll's true size
 
 **Millimetres, one label to a page, `@page { size: Wmm Hmm; margin: 0 }`.** The
@@ -109,11 +142,13 @@ because two features need it now.
 
 ## The proof
 
-`npm run test:barcode` — **18 checks**: the round-trip decode, the module count,
+`npm run test:barcode` — **26 checks**: the round-trip decode, the module count,
 the pattern table (107 symbols, Start B at 104, the Stop's seven elements), a
 broken barcode refused, the barcode fitting every roll, the dot grid, the SVG,
 the rolls against the printer, the outlet name and the fields, the MRP and the
-outlet price from the channels, `money`, `labelDate`, and **live checks that the
+outlet price from the channels, **the rounding to the nearest ten, the markup,
+the percentage Petpooja's own MRP stands for, and the label's wording**,
+`money`, `labelDate`, and **live checks that the
 books carry the prices and that the search finds by name and by code**.
 
 **The live read:** 881 items in **9 seconds**, 881 with an outlet price, 879
