@@ -8,14 +8,19 @@ import { can } from '../../lib/permissions.js';
 import { barcodeSvg, code128b, fitBarcode } from '../../lib/barcode.js';
 import {
   DEFAULT_LABEL_SIZE,
+  FSSAI_LICENSE_NO,
   LABEL_FIELDS,
   LABEL_SIZES,
+  MANUFACTURERS,
   MRP_MODES,
   MRP_ROUNDING,
   OUTLET_NAME,
   PRINTER_DOTS_PER_MM,
+  detailsLabelLines,
+  detailsLabelMissing,
   effectiveMarkup,
   labelDate,
+  labelPrintOrder,
   labelSize,
   money,
   mrpFor,
@@ -36,10 +41,18 @@ import {
  * ## What is on the label
  *
  * The outlet's name, the item's name, the MRP (optional), the outlet's price,
- * the batch number (optional), the ingredients (optional), the date of
+ * the batch number (optional), the net weight (optional), the date of
  * manufacturing (optional), the best before (optional) — and **the barcode**,
  * which is Petpooja's own short code for the item, drawn so a scanner reads it
  * and a person can read it too.
+ *
+ * ## The second sticker
+ *
+ * **Some boxes carry nothing at all**, so the details have to be printed on a
+ * sticker of their own. The owner: *"I'm thinking that would be too crowded for
+ * a 4 x 2 sticker."* So there is a switch, and when it is on, **every price
+ * label is followed by a details sticker** — the maker, the FSSAI licence, the
+ * ingredients and the nutrition information.
  *
  * ## The label is laid out at the size of the roll
  *
@@ -100,9 +113,9 @@ function Label({ data, size, fields }) {
   const rows = [];
   if (fields.mrp && data.mrp) rows.push(['MRP', money(data.mrp)]);
   if (fields.batch && data.batch) rows.push(['Batch', data.batch]);
+  if (fields.net_weight && data.net_weight) rows.push(['Net Wt', String(data.net_weight).trim()]);
   if (fields.manufactured && data.manufactured) rows.push(['Mfg', labelDate(data.manufactured)]);
   if (fields.best_before && data.best_before) rows.push(['Best before', labelDate(data.best_before)]);
-  const ingredients = fields.ingredients ? String(data.ingredients || '').trim() : '';
 
   return (
     <div
@@ -175,14 +188,72 @@ function Label({ data, size, fields }) {
           </span>
         ))}
       </div>
-
-      {ingredients ? (
-        <div style={{ marginTop: mm(0.6), overflow: 'hidden', opacity: 0.85 }}>Ingredients: {ingredients}</div>
-      ) : null}
     </div>
   );
 }
 
+/**
+ * The details sticker — the one that goes on the box.
+ *
+ * **It carries no barcode.** Two barcodes on one box would be counted twice by
+ * the scanner on the Stock Checking page, so the box's code stays on the price
+ * label and this sticker carries only what the law asks for.
+ *
+ * **The item's name is on it** so that the sticker can be matched to the box
+ * it belongs to, and the maker and the licence number are fixed — only the
+ * ingredients and the nutrition information are typed in.
+ */
+function DetailsLabel({ data, size }) {
+  const lines = useMemo(
+    () =>
+      detailsLabelLines({
+        itemName: data?.name,
+        manufacturerId: data?.manufacturerId,
+        ingredients: data?.ingredients,
+        nutrition: data?.nutrition,
+      }),
+    [data?.name, data?.manufacturerId, data?.ingredients, data?.nutrition],
+  );
+
+  // **The type scales with the label**, so a small roll does not carry a big
+  // label's words.
+  const scale = Math.max(0.62, Math.min(1, size.heightMm / 51));
+  const nameSize = mm(2.9 * scale);
+  const detailSize = mm(2.05 * scale);
+
+  return (
+    <div
+      className="label details-label"
+      style={{
+        width: mm(size.widthMm),
+        height: mm(size.heightMm),
+        padding: mm(2),
+        fontSize: detailSize,
+        lineHeight: 1.28,
+        background: '#fff',
+        color: '#000',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+      }}
+    >
+      {lines.map((line) => (
+        <div key={line.key} style={{ marginTop: mm(0.7), overflow: 'hidden' }}>
+          {line.label ? <span style={{ opacity: 0.65 }}>{line.label}: </span> : null}
+          <span
+            style={{
+              fontWeight: line.key === 'name' ? 700 : 400,
+              fontSize: line.key === 'name' ? nameSize : undefined,
+            }}
+          >
+            {line.text}
+            {line.detail ? `, ${line.detail}` : ''}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
 export default function BarcodePrintingPage() {
   const supabase = useMemo(() => createClient(), []);
 
@@ -197,15 +268,22 @@ export default function BarcodePrintingPage() {
   const [fields, setFields] = useState({
     mrp: true,
     batch: false,
-    ingredients: false,
+    net_weight: false,
     manufactured: false,
     best_before: false,
   });
   const [batch, setBatch] = useState('');
-  const [ingredients, setIngredients] = useState('');
+  const [netWeight, setNetWeight] = useState('');
   const [manufactured, setManufactured] = useState('');
   const [bestBefore, setBestBefore] = useState('');
   const [outletPrice, setOutletPrice] = useState('');
+  // **The details sticker.** The switch is the owner's: *"when I prepare a
+  // barcode with the secondary sheet requirement toggled, after each barcode is
+  // layed out, lay out the secondary print"*.
+  const [withDetails, setWithDetails] = useState(false);
+  const [manufacturerId, setManufacturerId] = useState(MANUFACTURERS[0].id);
+  const [ingredients, setIngredients] = useState('');
+  const [nutrition, setNutrition] = useState('');
   // **How the MRP is worked out.** The mode is a setting, not a per-item
   // value: an employee pricing a run of labels sets it once and it stays.
   const [mrpMode, setMrpMode] = useState('petpooja');
@@ -300,6 +378,12 @@ export default function BarcodePrintingPage() {
     // **A price of its own starts from the price Petpooja has**, so it is
     // edited rather than typed from nothing.
     setMrpCustom(item.mrp ? String(item.mrp) : '');
+    // **The ingredients and the nutrition information are the new item's.**
+    // They belong to the product, so the last product's must not follow this
+    // one onto the box — a wrong ingredient list on a right-looking label is
+    // worse than a missing one.
+    setIngredients('');
+    setNutrition('');
     // **The percentage is worked out from this item** — until the employee has
     // one of their own, which then stands for every item after this one.
     if (!markupTouched) {
@@ -347,10 +431,24 @@ export default function BarcodePrintingPage() {
     outletPrice: outletPrice === '' ? '' : Number(outletPrice),
     mrp: labelMrp === null ? '' : labelMrp,
     batch,
-    ingredients,
+    net_weight: netWeight,
     manufactured,
     best_before: bestBefore,
   };
+
+  // **What the details sticker carries** — the maker, the licence, and what the
+  // employee typed for this item.
+  const details = {
+    name: picked?.name || '',
+    manufacturerId,
+    ingredients,
+    nutrition,
+  };
+
+  // **What the details sticker is still missing.** A details sticker without
+  // the ingredients is not the sticker the owner wanted, and it goes onto a box
+  // for good — so the print waits.
+  const detailsMissing = detailsLabelMissing(details);
 
   // **What the percentage came to**, said in words under the field.
   const markupHint = (() => {
@@ -443,7 +541,7 @@ export default function BarcodePrintingPage() {
               </select>
               <p className="text-xs text-ink-muted mt-2">
                 {size.note}. The smaller rolls have room for the name, the price and the
-                code; the ingredients and the dates need a taller label.
+                code; the dates need a taller label.
               </p>
             </section>
 
@@ -601,7 +699,7 @@ export default function BarcodePrintingPage() {
 
               <div className="mb-4">
                 <label className="field-label" htmlFor="copies">
-                  How many stickers
+                  {withDetails ? 'How many products' : 'How many stickers'}
                 </label>
                 <input
                   id="copies"
@@ -612,6 +710,11 @@ export default function BarcodePrintingPage() {
                   onChange={(event) => setQty(event.target.value)}
                   className="field w-28"
                 />
+                <p className="text-xs text-ink-muted mt-1">
+                  {withDetails
+                    ? `Each product gets a price label and a details sticker — ${copies * 2} stickers in all.`
+                    : 'One sticker each.'}
+                </p>
               </div>
 
               <div className="space-y-2">
@@ -647,16 +750,16 @@ export default function BarcodePrintingPage() {
                 </div>
               ) : null}
 
-              {fields.ingredients ? (
+              {fields.net_weight ? (
                 <div className="mt-4">
-                  <label className="field-label" htmlFor="ingredients">
-                    Ingredients
+                  <label className="field-label" htmlFor="net-weight">
+                    Net weight
                   </label>
-                  <textarea
-                    id="ingredients"
-                    rows={2}
-                    value={ingredients}
-                    onChange={(event) => setIngredients(event.target.value)}
+                  <input
+                    id="net-weight"
+                    value={netWeight}
+                    onChange={(event) => setNetWeight(event.target.value)}
+                    placeholder="500 g"
                     className="field w-full"
                   />
                 </div>
@@ -692,15 +795,109 @@ export default function BarcodePrintingPage() {
                 </div>
               ) : null}
             </section>
+
+            {/* The details sticker */}
+            <section className="panel p-6">
+              <h2 className="panel-title mb-3">
+                5 &middot; The details sticker
+              </h2>
+
+              {/*
+               * **The switch.** Some boxes carry nothing at all, so the details
+               * have to be printed on a sticker of their own. When it is on,
+               * every price label is followed by a details sticker.
+               */}
+              <label className="flex items-start gap-3 text-sm cursor-pointer">
+                <input
+                  id="with-details"
+                  type="checkbox"
+                  checked={withDetails}
+                  onChange={(event) => setWithDetails(event.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  <span className="font-medium">This product needs a details sticker</span>
+                  <span className="block text-xs text-ink-muted mt-0.5">
+                    A second sticker for every price label &mdash; the maker, the FSSAI
+                    licence, the ingredients and the nutrition information.
+                  </span>
+                </span>
+              </label>
+
+              {withDetails ? (
+                <div className="mt-5 space-y-4">
+                  <div>
+                    <label className="field-label" htmlFor="manufacturer">
+                      Manufactured by
+                    </label>
+                    <select
+                      id="manufacturer"
+                      value={manufacturerId}
+                      onChange={(event) => setManufacturerId(event.target.value)}
+                      className="field w-full"
+                    >
+                      {MANUFACTURERS.map((maker) => (
+                        <option key={maker.id} value={maker.id}>
+                          {maker.name} &mdash; {maker.address}
+                          {maker.phone ? `, ${maker.phone}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-xs text-ink-muted mt-1">
+                      FSSAI License No {FSSAI_LICENSE_NO} is on every details sticker.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="field-label" htmlFor="ingredients">
+                      Ingredients
+                    </label>
+                    <textarea
+                      id="ingredients"
+                      rows={2}
+                      value={ingredients}
+                      onChange={(event) => setIngredients(event.target.value)}
+                      placeholder="Wheat flour, sugar, butter, eggs, cream"
+                      className="field w-full"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="field-label" htmlFor="nutrition">
+                      Nutrition information
+                    </label>
+                    <textarea
+                      id="nutrition"
+                      rows={2}
+                      value={nutrition}
+                      onChange={(event) => setNutrition(event.target.value)}
+                      placeholder="Per 100 g &mdash; Energy 320 kcal, Protein 4 g, Fat 12 g, Carbohydrate 45 g"
+                      className="field w-full"
+                    />
+                  </div>
+
+                  {detailsMissing.length ? (
+                    <p className="text-xs text-warn">
+                      The details sticker still needs {detailsMissing.join(' and ')}.
+                    </p>
+                  ) : (
+                    <p className="text-xs text-good">
+                      The details sticker is ready &mdash; it will print after each price
+                      label.
+                    </p>
+                  )}
+                </div>
+              ) : null}
+            </section>
           </div>
 
           {/* ---------------------------------------------------- the preview */}
           <div className="lg:sticky lg:top-8 space-y-4">
             <div className="panel p-6">
               <h2 className="panel-title mb-3">
-                The label
+                {withDetails ? 'The two stickers' : 'The label'}
               </h2>
-              <div className="flex justify-center py-4 bg-page rounded overflow-auto">
+              <div className="flex flex-col items-center gap-4 py-4 bg-page rounded overflow-auto">
                 <div
                   id="label-preview"
                   style={{
@@ -713,21 +910,46 @@ export default function BarcodePrintingPage() {
                 >
                   <Label data={label} size={size} fields={fields} />
                 </div>
+                {withDetails ? (
+                  <div
+                    id="details-preview"
+                    style={{
+                      background: '#fff',
+                      color: '#000',
+                      boxShadow: '0 1px 6px rgba(0,0,0,0.18)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                    }}
+                  >
+                    <DetailsLabel data={details} size={size} />
+                  </div>
+                ) : null}
               </div>
               <p className="text-xs text-ink-muted mt-3">
-                Drawn at its true size — {size.widthMm} × {size.heightMm} mm.
+                {withDetails
+                  ? `Both drawn at their true size — ${size.widthMm} × ${size.heightMm} mm. The details sticker prints after each price label.`
+                  : `Drawn at its true size — ${size.widthMm} × ${size.heightMm} mm.`}
               </p>
 
               <button
                 type="button"
                 onClick={print}
-                disabled={!picked}
+                disabled={!picked || (withDetails && detailsMissing.length > 0)}
                 className="btn-primary w-full mt-4"
               >
-                {printing ? 'Opening the printer…' : `Print ${copies} label${copies > 1 ? 's' : ''}`}
+                {printing
+                  ? 'Opening the printer…'
+                  : withDetails
+                    ? `Print ${copies * 2} stickers`
+                    : `Print ${copies} label${copies > 1 ? 's' : ''}`}
               </button>
               {!picked ? (
                 <p className="text-xs text-ink-muted mt-2">Choose an item first.</p>
+              ) : null}
+              {picked && withDetails && detailsMissing.length ? (
+                <p className="text-xs text-warn mt-2">
+                  The details sticker still needs {detailsMissing.join(' and ')}.
+                </p>
               ) : null}
               {/*
                * **Setting the printer.**
@@ -797,7 +1019,10 @@ export default function BarcodePrintingPage() {
             margin: 0 !important;
             padding: 0 !important;
           }
-          #print-area .label {
+          /* **One page break per sticker** — the wrapper, and not the label
+             inside it. The label carries the same class, and a break on both
+             would put a blank page between every two stickers. */
+          #print-area > .label {
             page-break-after: always;
             break-after: page;
             margin: 0 !important;
@@ -813,14 +1038,23 @@ export default function BarcodePrintingPage() {
       {mounted
         ? createPortal(
             <div id="print-area" aria-hidden="true">
-              {Array.from({ length: copies }).map((_, index) => (
+              {/*
+               * **The order the stickers print in.** The details sticker follows
+               * its own price label — the owner's words: *"after each barcode is
+               * layed out, lay out the secondary print"*.
+               */}
+              {labelPrintOrder(copies, withDetails).map((kind, index) => (
                 <div
-                  key={index}
+                  key={`${kind}-${index}`}
                   className="label"
                   style={{
                     width: mm(size.widthMm),
                     height: mm(size.heightMm),
-                    padding: mm(2),
+                    // **No padding of its own** — the label inside carries its
+                    // own. A second padding here squashed the printed label by
+                    // four millimetres, so the print was not the drawing on the
+                    // screen.
+                    padding: 0,
                     background: '#fff',
                     color: '#000',
                     display: 'flex',
@@ -828,7 +1062,11 @@ export default function BarcodePrintingPage() {
                     overflow: 'hidden',
                   }}
                 >
-                  <Label data={label} size={size} fields={fields} />
+                  {kind === 'main' ? (
+                    <Label data={label} size={size} fields={fields} />
+                  ) : (
+                    <DetailsLabel data={details} size={size} />
+                  )}
                 </div>
               ))}
             </div>,
