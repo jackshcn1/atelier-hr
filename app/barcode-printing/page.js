@@ -729,10 +729,46 @@ export default function BarcodePrintingPage() {
               {!picked ? (
                 <p className="text-xs text-ink-muted mt-2">Choose an item first.</p>
               ) : null}
-              <p className="text-xs text-ink-muted mt-3">
-                The printer is set to <strong>{size.name}</strong> in its own driver — set it
-                once, and the label comes out the size of the roll.
-              </p>
+              {/*
+               * **Setting the printer.**
+               *
+               * The label is laid out at exactly the roll's size, and the PDF
+               * that comes out of it is that size too — **76 × 51 mm for the
+               * 3 × 2 roll**. What goes wrong is not the label: it is that
+               * something on the way to the printer **scales it up**, and a
+               * label a third too big runs onto the label next to it.
+               *
+               * So the two settings are named here, with the numbers, because
+               * the printer's own setup is the one place they can be got
+               * wrong and nothing on the label shows it.
+               */}
+              <div className="mt-4 border border-rule rounded p-3">
+                <div className="text-xs font-semibold mb-2">Setting the printer — once</div>
+                <ul className="text-xs text-ink-muted space-y-1.5">
+                  <li>
+                    <strong className="text-ink">In the printer&rsquo;s own setup</strong> (on the
+                    computer it is plugged into): the paper width{' '}
+                    <strong className="text-ink">{size.widthMm} mm</strong> ({size.widthIn} inch)
+                    and the scale <strong className="text-ink">100%</strong>. Not
+                    &ldquo;fit to page&rdquo; — that scales the label up, and it then runs onto the
+                    label next to it.
+                  </li>
+                  <li>
+                    <strong className="text-ink">In the browser&rsquo;s print window</strong>: Scale{' '}
+                    <strong className="text-ink">100%</strong>, and{' '}
+                    <strong className="text-ink">headers and footers off</strong>.
+                  </li>
+                  <li>
+                    <strong className="text-ink">Print straight to the printer</strong> — choose the
+                    ZP401 as the destination. A saved PDF works too, but open it with the scale at
+                    100%, or the viewer will enlarge it to fill the paper.
+                  </li>
+                  <li>
+                    Print <strong className="text-ink">one</strong> first and check that the bars
+                    and the words sit inside a single label.
+                  </li>
+                </ul>
+              </div>
             </div>
           </div>
         </div>

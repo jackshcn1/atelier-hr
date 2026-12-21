@@ -232,6 +232,37 @@ await check('the label says “Outlet Price”, not “Price”', () => {
   assert.ok(!/>Price </.test(page), 'and not a bare "Price"');
 });
 
+await check('the page is the size of the roll, and the printer is told so', () => {
+  // **The page the browser sends is the label's own size** — that is what
+  // makes the PDF 76 × 51 mm and not a sheet of A4 with a label in the corner.
+  const page = fs.readFileSync('app/barcode-printing/page.js', 'utf8');
+  assert.ok(
+    page.includes('@page { size: ${size.widthMm}mm ${size.heightMm}mm; margin: 0; }'),
+    'the page is laid out at the roll’s own millimetres',
+  );
+
+  // **Every roll carries the two numbers the printer has to be set to** — the
+  // width in millimetres and in inches.
+  for (const size of LABEL_SIZES) {
+    assert.ok(size.widthMm > 0 && size.heightMm > 0, `${size.name} has its millimetres`);
+    assert.ok(size.widthIn > 0 && size.heightIn > 0, `${size.name} has its inches`);
+    assert.ok(
+      Math.abs(size.widthIn * 25.4 - size.widthMm) < 1,
+      `${size.name} — ${size.widthIn} inch is ${size.widthMm} mm`,
+    );
+    assert.ok(
+      Math.abs(size.heightIn * 25.4 - size.heightMm) < 1,
+      `${size.name} — ${size.heightIn} inch is ${size.heightMm} mm`,
+    );
+  }
+
+  // **The scale is the setting that is got wrong**, and a label a third too
+  // big runs onto the label next to it — so it is named on the page.
+  assert.ok(page.includes('100%'), 'the page says the scale is 100%');
+  assert.ok(page.includes('fit to page'), 'and says that "fit to page" is the one to avoid');
+  assert.ok(page.includes('headers and footers off'), 'and the headers and footers are turned off');
+});
+
 await check('the MRP is the price on the delivery apps, and the outlet’s price is the base price', () => {
   // **Petpooja prices every item once for the outlet and again for the apps**,
   // and the apps' number is the higher one — that is the MRP.
