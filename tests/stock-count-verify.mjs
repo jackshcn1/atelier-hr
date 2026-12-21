@@ -70,6 +70,7 @@ import {
   restoreSession,
 } from '../lib/petpoojaBrowser.js';
 import { serverlessChromiumArgs } from '../lib/serverlessBrowser.js';
+import { within } from '../lib/stockPetpooja.js';
 import {
   clearPetpoojaSession,
   loadPetpoojaSession,
@@ -392,6 +393,25 @@ await check('the serverless browser is started with the arguments it needs', () 
   assert.ok(
     !serverlessChromiumArgs(['--single-process']).includes('--single-process=1'),
     'the package’s own flags are not mangled',
+  );
+});
+
+await check('a wait is given a time of its own', async () => {
+  // **On 21 December 2026 the write was accepted by Petpooja in 67 seconds and
+  // the request was killed at 300** — the page that checks whether the write
+  // landed never answered, because it is Petpooja's own script and it had
+  // work it never finished. A wait that is not given a time of its own is a
+  // wait that takes the whole request down with it.
+  assert.equal(await within(Promise.resolve('the answer'), 1000), 'the answer', 'an answer comes back');
+
+  const slow = new Promise((resolve) => setTimeout(() => resolve('too late'), 5000));
+  assert.equal(await within(slow, 50), null, 'a wait that runs out of time gives nothing back');
+
+  // A failure is a failure — it is not swallowed by the time limit.
+  await assert.rejects(
+    within(Promise.reject(new Error('Petpooja said no')), 1000),
+    /Petpooja said no/,
+    'a failure comes back as a failure',
   );
 });
 
