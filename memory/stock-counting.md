@@ -296,6 +296,47 @@ started* is part of the browser, not part of the feature that wants one. Two
 features that each opened a browser "the obvious way" would have got two
 different browsers — and only one of them would work.
 
+## The check that the write landed is given a time of its own
+
+The write was **accepted by Petpooja** — and the request was still killed at
+300 seconds:
+
+```
+08:29:01  🌐 Opening Petpooja
+08:29:52  ✓ Signed in to Petpooja.
+08:30:04  📝 Filled 1 row(s) with the count.
+08:30:08  ↩ Petpooja answered HTTP 200: {"status":1}    ← the count was written
+          … 230 seconds of nothing …
+```
+
+What followed the write — opening the closing-stock screen again to read the
+write back — never came back. That screen is Petpooja's own script, and after
+a write it can be left with work it never finishes; a page whose script is
+busy **never answers**.
+
+So the check runs on a **fresh page** in the same browser (a new document
+answers; the busy one does not), and every wait that touches Petpooja's page
+has **a time of its own** — the grid 120s, the reading of the rows 60s, the
+check 60s.
+
+**A check that times out is not a write that failed.** Petpooja accepted the
+count, so the count *is* written: it is recorded as written, the variance
+report is given, and the note says so plainly.
+
+## Proved on the deployed site (21 December 2026)
+
+- The first write — **with no saved session**, so the site had to log in for
+  itself: **HTTP 200 after 99 seconds**. The report read *counted 1, system 0,
+  variance 1*.
+- The second write — the figure it held before, written back: **HTTP 200 after
+  34 seconds**, and it **found the session the first one had left behind**,
+  so it did not log in at all.
+- The grid read afterwards: the ingredient holds **0 Pkts**, exactly as it did
+  before. The test counts were taken away.
+- **The books were never wrong.** At the one point where a test figure was
+  sitting in Petpooja's books, it was put back and the grid was read to prove
+  it.
+
 ## What is still open
 
 - **The write has been exercised, on one ingredient.** Petpooja will not accept a
@@ -305,6 +346,7 @@ different browsers — and only one of them would work.
   before was written back and read back again** — and the grid was then read for
   three days to confirm it holds what it held before. The whole chain works: the
   count, the sign-off, the day Petpooja can close, the write, the read-back.
+  **And it was proved on the deployed site itself** — see above.
 - **The variance has never existed.** Atelier's own Petpooja dashboard says
   *"0% Update Accuracy… Closing stock has been updated on 0 days this month."*
   So the first report will be the first variance, and **109 of the 810 rows
