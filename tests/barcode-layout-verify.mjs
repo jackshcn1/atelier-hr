@@ -234,6 +234,41 @@ try {
     return true;
   });
 
+  // ---- and the outlet price can be left off --------------------------------
+  await check('the outlet price can be left off the label', async () => {
+    // **The owner (22 Dec 2026):** *"Make Outlet price also optional.
+    // Basically, if i only want to show MRP, make that possible with the
+    // possibility of disabling outlet price."*
+    const priceInTheBox = await page.locator('#outlet-price').inputValue();
+    const mrpInTheBox = await page.locator('#mrp').inputValue();
+
+    const { preview } = await page.evaluate(MEASURE);
+    assert.match(preview.text, /Outlet Price/, 'the outlet price is on the label by default');
+    assert.match(preview.text, /MRP/, 'and the MRP is there too');
+
+    await page.locator('#with-outlet-price').uncheck();
+    await page.waitForTimeout(700);
+    const off = await page.evaluate(MEASURE);
+    assert.ok(
+      !/Outlet Price/.test(off.preview.text),
+      'and it can be left off',
+    );
+    assert.match(off.preview.text, /MRP/, 'while the MRP stays');
+    assert.match(off.preview.text, /Marketed by/i, 'and so does the legal line');
+    assert.ok(
+      off.preview.overflow <= 0,
+      `and the label still fits (it overflows by ${off.preview.overflow}px)`,
+    );
+
+    // **And the books are not touched** — this is about what is printed.
+    assert.equal(await page.locator('#outlet-price').inputValue(), priceInTheBox, 'the outlet price is still in its box');
+    assert.equal(await page.locator('#mrp').inputValue(), mrpInTheBox, 'and so is the MRP');
+
+    await page.locator('#with-outlet-price').check();
+    await page.waitForTimeout(500);
+    return true;
+  });
+
   // ---- and the same on the smallest roll ----------------------------------
   await check('the smallest roll fills too, and nothing falls off the bottom', async () => {
     try {

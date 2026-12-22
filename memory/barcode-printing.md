@@ -263,6 +263,28 @@ needs room, so the smallest roll (25 mm) carries the words and nothing else.**
 > barcode, the price — and was still wrong, because it was a block and not a
 > column. **A layout that does not fill its box is not proved by reading it.**
 
+## The outlet price is optional on the label
+
+**The owner (22 Dec 2026):** *"Make Outlet price also optional. Basically, if i
+only want to show MRP, make that possible with the possibility of disabling
+outlet price."*
+
+**It was on his own list as optional all along** — *"3. Atelier Outlet Price -
+(optional - prefilled from base price from petpooja)"* — and the label printed
+it every time. Now there is a switch beside the outlet price field — **"Print
+the outlet price on the label"**, on by default — and the row carries the MRP
+alone when it is off.
+
+**This is about what is printed and nothing else.** The outlet price is still
+what the outlet charges, the MRP is still worked out from it (in the markup
+mode), and the books are untouched: the field still holds 1300 with the switch
+off, and the MRP still says 1640.
+
+**The rule lives in `lib/label.js`** (`priceLabelRows()`) — the price row of the
+price label, in the order it is printed, with the outlet price marked as the
+one that is in bold. **`ALWAYS_ON_FIELDS` no longer carries `outlet_price`** —
+it is not on every label any more.
+
 ## One sync, one book
 
 The codes and the prices live on **the barcode book** (`stock_barcodes`), with
@@ -317,7 +339,7 @@ The **default is now `4x2`**, and a check holds it there (`DEFAULT_LABEL_SIZE
 
 ## The proof
 
-`npm run test:barcode` — **42 checks**: the round-trip decode, the module count,
+`npm run test:barcode` — **43 checks**: the round-trip decode, the module count,
 the pattern table (107 symbols, Start B at 104, the Stop's seven elements), a
 broken barcode refused, the barcode fitting every roll, the dot grid, the SVG,
 **the roll offered first being the roll in the printer**, the outlet name and
@@ -327,19 +349,21 @@ customer care and what was typed, following its own price label, carrying no
 barcode, and waiting for the net weight**, **the pack size read out of the
 item's name, the nutrition written the way a label writes it, and an item
 carrying what its details sticker needs**, **the label filling its own height,
-and the details sticker in its three sections**, the MRP and the outlet price
-from the channels, **the rounding to the nearest ten, the markup, the percentage
-Petpooja's own MRP stands for, and the label's wording**, `money`, `labelDate`,
-and **live checks that the books carry the prices and the details and that the
-search finds by name and by code**.
+the details sticker in its three sections, and the outlet price being
+optional**, the MRP and the outlet price from the channels, **the rounding to
+the nearest ten, the markup, the percentage Petpooja's own MRP stands for, and
+the label's wording**, `money`, `labelDate`, and **live checks that the books
+carry the prices and the details and that the search finds by name and by
+code**.
 
-`npm run test:barcode-layout` — **11 checks, in a real browser** (the dev
+`npm run test:barcode-layout` — **12 checks, in a real browser** (the dev
 server on :3000, or `VERIFY_APP_URL`): the label **is a column**, **there is no
 dead space at the bottom**, **the barcode grows into the room and keeps its
-width**, **the "Marketed by" line is there with a rule above it**, **the
-smallest roll fills too and nothing falls off the bottom**, the details sticker
-fills its height, **what is printed is what is on the screen**, and the PDF
-that comes out is the size of the roll.
+width**, **the "Marketed by" line is there with a rule above it**, **the outlet
+price can be left off the label and the MRP stays**, **the smallest roll fills
+too and nothing falls off the bottom**, the details sticker fills its height,
+**what is printed is what is on the screen**, and the PDF that comes out is the
+size of the roll.
 
 **The live read:** 883 codes with the outlet price and the MRP, **370 of them
 with a net weight** and **one with ingredients and nutrition** — the item the

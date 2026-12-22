@@ -45,6 +45,7 @@ import {
   snapToGrid,
 } from '../lib/barcode.js';
 import {
+  ALWAYS_ON_FIELDS,
   DEFAULT_LABEL_SIZE,
   DETAILS_SECTIONS,
   FSSAI_LICENSE_NO,
@@ -69,6 +70,7 @@ import {
   mrpFor,
   priceLabelLayout,
   priceLabelMissing,
+  priceLabelRows,
   roundToNearest,
 } from '../lib/label.js';
 import {
@@ -305,6 +307,53 @@ await check('the details sticker is in three sections', () => {
     !plain.some((line) => line.section === 'contents'),
     'a product with nothing in it about its contents has no contents section',
   );
+});
+
+await check('the outlet price is optional on the label', () => {
+  // **The owner (22 Dec 2026):** *"Make Outlet price also optional. Basically,
+  // if i only want to show MRP, make that possible with the possibility of
+  // disabling outlet price."*
+  //
+  // It was on his own list as optional — *"Atelier Outlet Price - (optional -
+  // prefilled from base price from petpooja)"* — and the label printed it every
+  // time. Now it is the employee's choice.
+  const both = priceLabelRows({ mrp: 1640, outletPrice: 1300, batch: 'B-2401' });
+  assert.ok(
+    both.some((row) => row.key === 'outlet_price'),
+    'the outlet price is on the label by default',
+  );
+  assert.equal(
+    both.find((row) => row.key === 'outlet_price').text,
+    '₹1,300',
+    'written the way a label writes it',
+  );
+  assert.ok(both.some((row) => row.key === 'mrp'), 'and so is the MRP');
+
+  const mrpOnly = priceLabelRows({ mrp: 1640, outletPrice: 1300, batch: 'B-2401', showOutletPrice: false });
+  assert.ok(
+    !mrpOnly.some((row) => row.key === 'outlet_price'),
+    'and it is left off when it is switched off',
+  );
+  assert.ok(mrpOnly.some((row) => row.key === 'mrp'), 'while the MRP is still there');
+  assert.ok(
+    mrpOnly.some((row) => row.key === 'batch'),
+    'and so is everything else the label carries',
+  );
+
+  // **This is about what is printed, and nothing else** — the outlet price is
+  // still what the outlet charges, and the MRP is still worked out from it.
+  assert.equal(
+    mrpFor('markup', { outletPrice: 1300, percent: 26 }),
+    1640,
+    'the MRP is still worked out from the outlet price',
+  );
+
+  // **And the outlet price is no longer on every label.**
+  assert.ok(
+    !ALWAYS_ON_FIELDS.includes('outlet_price'),
+    'so it is not one of the fields that are always there',
+  );
+  assert.ok(ALWAYS_ON_FIELDS.includes('mrp'), 'and the MRP is');
 });
 
 await check('the price label waits for the batch and the dates', () => {
@@ -573,10 +622,14 @@ await check('the MRP is worked out three ways, and the employee chooses', () => 
 
 await check('the label says “Outlet Price”, not “Price”', () => {
   // **The label carries two prices**, so the one the outlet charges is named
-  // for what it is. The page is read so the two cannot drift apart again.
-  const page = fs.readFileSync('app/barcode-printing/page.js', 'utf8');
-  assert.ok(page.includes('Outlet Price '), 'the label says "Outlet Price"');
-  assert.ok(!/>Price </.test(page), 'and not a bare "Price"');
+  // for what it is. The rule is read where the wording now lives — the
+  // price row is written out in `lib/label.js` — so the two cannot drift
+  // apart again.
+  const rows = priceLabelRows({ mrp: 1640, outletPrice: 1300 });
+  const outlet = rows.find((row) => row.key === 'outlet_price');
+  assert.equal(outlet.label, 'Outlet Price', 'the label says "Outlet Price"');
+  assert.notEqual(outlet.label, 'Price', 'and not a bare "Price"');
+  assert.equal(rows.find((row) => row.key === 'mrp').label, 'MRP', 'and the other one is the MRP');
 });
 
 await check('the roll that is offered first is the roll in the printer', () => {
