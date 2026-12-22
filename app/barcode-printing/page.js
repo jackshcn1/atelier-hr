@@ -22,7 +22,6 @@ import {
   detailsLabelLayout,
   detailsLabelMissing,
   effectiveMarkup,
-  labelDate,
   labelPrintOrder,
   labelSize,
   manufacturer,
@@ -30,6 +29,7 @@ import {
   mrpFor,
   priceLabelLayout,
   priceLabelMissing,
+  priceLabelRows,
 } from '../../lib/label.js';
 
 /**
@@ -111,11 +111,33 @@ function Label({ data, size }) {
     [data?.code, fit.moduleWidth, layout.barcodeHeight],
   );
 
-  const rows = [];
-  if (data.mrp) rows.push(['MRP', money(data.mrp)]);
-  if (data.batch) rows.push(['Batch', data.batch]);
-  if (data.manufactured) rows.push(['Mfg', labelDate(data.manufactured)]);
-  if (data.best_before) rows.push(['Best before', labelDate(data.best_before)]);
+  /**
+   * **What the price row says.**
+   *
+   * **The outlet price is optional** — the employee's own words: *"Make Outlet
+   * price also optional. Basically, if i only want to show MRP, make that
+   * possible with the possibility of disabling outlet price."* The rule lives
+   * in `lib/label.js`, so the page draws it and the checks test it.
+   */
+  const rows = useMemo(
+    () =>
+      priceLabelRows({
+        mrp: data?.mrp,
+        outletPrice: data?.outletPrice,
+        batch: data?.batch,
+        manufactured: data?.manufactured,
+        best_before: data?.best_before,
+        showOutletPrice: data?.showOutletPrice !== false,
+      }),
+    [
+      data?.mrp,
+      data?.outletPrice,
+      data?.batch,
+      data?.manufactured,
+      data?.best_before,
+      data?.showOutletPrice,
+    ],
+  );
 
   return (
     <div
@@ -241,16 +263,10 @@ function Label({ data, size }) {
           flexShrink: 0,
         }}
       >
-        {data?.outletPrice ? (
-          <span>
-            <span style={{ opacity: 0.65 }}>Outlet Price </span>
-            <strong>{money(data.outletPrice)}</strong>
-          </span>
-        ) : null}
-        {rows.map(([label, value]) => (
-          <span key={label}>
-            <span style={{ opacity: 0.65 }}>{label} </span>
-            {value}
+        {rows.map((row) => (
+          <span key={row.key}>
+            <span style={{ opacity: 0.65 }}>{row.label} </span>
+            {row.strong ? <strong>{row.text}</strong> : row.text}
           </span>
         ))}
       </div>
@@ -398,6 +414,15 @@ export default function BarcodePrintingPage() {
   const [manufactured, setManufactured] = useState('');
   const [bestBefore, setBestBefore] = useState('');
   const [outletPrice, setOutletPrice] = useState('');
+  // **Whether the outlet price goes on the label.** The owner's words (22 Dec
+  // 2026): *"Make Outlet price also optional. Basically, if i only want to
+  // show MRP, make that possible with the possibility of disabling outlet
+  // price."* So it is on by default — the label is as it was — and the
+  // employee may leave it off for a run.
+  //
+  // **This is about what is printed and nothing else.** The outlet price is
+  // still what the outlet charges, and the MRP is still worked out from it.
+  const [withOutletPrice, setWithOutletPrice] = useState(true);
   // **The details sticker.** The switch is the owner's: *"when I prepare a
   // barcode with the secondary sheet requirement toggled, after each barcode is
   // layed out, lay out the secondary print"*.
@@ -556,6 +581,7 @@ export default function BarcodePrintingPage() {
     code: picked?.code || '',
     name: picked?.name || '',
     outletPrice: outletPrice === '' ? '' : Number(outletPrice),
+    showOutletPrice: withOutletPrice,
     mrp: labelMrp === null ? '' : labelMrp,
     batch,
     manufactured,
@@ -755,6 +781,27 @@ export default function BarcodePrintingPage() {
                       onChange={(event) => setOutletPrice(event.target.value)}
                       className="field w-full"
                     />
+                    {/*
+                     * **The outlet price is optional on the label.**
+                     *
+                     * The owner (22 Dec 2026): *"Make Outlet price also optional.
+                     * Basically, if i only want to show MRP, make that possible
+                     * with the possibility of disabling outlet price."*
+                     *
+                     * **The price itself is untouched** — it is still what the
+                     * outlet charges and the MRP is still worked out from it.
+                     * This is only about what the sticker says.
+                     */}
+                    <label className="flex items-start gap-2 text-xs text-ink-muted mt-2 cursor-pointer">
+                      <input
+                        id="with-outlet-price"
+                        type="checkbox"
+                        checked={withOutletPrice}
+                        onChange={(event) => setWithOutletPrice(event.target.checked)}
+                        className="mt-0.5"
+                      />
+                      <span>Print the outlet price on the label</span>
+                    </label>
                   </div>
                   <div className="sm:col-span-2">
                     <div className="field-label">The MRP — how it is worked out</div>
