@@ -46,6 +46,7 @@ import {
 } from '../lib/barcode.js';
 import {
   DEFAULT_LABEL_SIZE,
+  DETAILS_SECTIONS,
   FSSAI_LICENSE_NO,
   LABEL_FIELDS,
   LABEL_SIZES,
@@ -56,6 +57,7 @@ import {
   OUTLET_NAME,
   PRINTER_DOTS_PER_MM,
   detailsLabelLines,
+  detailsLabelLayout,
   detailsLabelMissing,
   effectiveMarkup,
   labelDate,
@@ -65,6 +67,7 @@ import {
   money,
   markedUpPrice,
   mrpFor,
+  priceLabelLayout,
   priceLabelMissing,
   roundToNearest,
 } from '../lib/label.js';
@@ -214,7 +217,94 @@ await check('who markets the product is on every price label', () => {
     'the owner’s own words, in full',
   );
   const page = fs.readFileSync('app/barcode-printing/page.js', 'utf8');
-  assert.ok(page.includes('Marketed by {MARKETED_BY}'), 'and the price label says it');
+  assert.ok(
+    /Marketed by[\s\S]{0,40}\{MARKETED_BY\}/.test(page),
+    'and the price label says it, with the address written out of the one place it is kept',
+  );
+});
+
+await check('the label fills its own height', () => {
+  // **The owner's words (22 Dec 2026): *"it looks like all the details are
+  // cramped to the top and lot of space at the bottom. Is there a better way to
+  // align dynamically as each component is selected?"***
+  //
+  // So the label is a column: the words at the top, the barcode in the middle,
+  // the price and the legal line at the bottom — and **the room that is left
+  // over goes to the barcode**, which grows into it.
+  for (const size of LABEL_SIZES) {
+    const layout = priceLabelLayout(size);
+    assert.ok(layout.barcodeHeight > 0, `the ${size.name} roll has a barcode`);
+    assert.ok(
+      layout.barcodeMaxHeight >= layout.barcodeHeight,
+      `and the ${size.name} roll may let the barcode grow into the room`,
+    );
+    assert.ok(layout.nameLines >= 1, `and the ${size.name} roll knows how many lines the name takes`);
+    assert.ok(layout.usableWidth > 10, `and the ${size.name} roll has room for a code`);
+  }
+
+  // **The shortest roll carries one line of the name and the rest carry two** —
+  // on a short roll the last line was being cut off the bottom.
+  assert.equal(priceLabelLayout(labelSize('2x1')).nameLines, 1, 'the 2 × 1 roll carries one line');
+  assert.equal(priceLabelLayout(labelSize('4x2')).nameLines, 2, 'the 4 × 2 roll carries two');
+
+  // **The type scales with the label**, so a small roll does not carry a big
+  // label's words.
+  assert.ok(
+    priceLabelLayout(labelSize('2x1')).titleSize < priceLabelLayout(labelSize('4x2')).titleSize,
+    'the small roll’s words are smaller',
+  );
+
+  // **And the page draws it that way** — the words spread down the label, and
+  // the barcode grows into the room that is left over.
+  const page = fs.readFileSync('app/barcode-printing/page.js', 'utf8');
+  assert.ok(page.includes("justifyContent: 'space-between'"), 'the words are spread down the label');
+  assert.ok(page.includes('preserveAspectRatio="none"'), 'and the barcode grows into the room');
+  assert.ok(page.includes("flexDirection: 'column'"), 'the label is a column');
+});
+
+await check('the details sticker fills its own height too', () => {
+  // **The same rule as the price label** — the sticker is a column, and its
+  // sections are spread down it rather than all sitting at the top.
+  const layout = detailsLabelLayout(labelSize('4x2'));
+  assert.ok(layout.detailSize > 0, 'the sticker has a type size');
+  assert.ok(layout.nameSize > layout.detailSize, 'and the name on it is the bigger of the two');
+  assert.ok(
+    detailsLabelLayout(labelSize('2x1')).detailSize < layout.detailSize,
+    'a small roll’s sticker carries smaller words',
+  );
+  // **A rule between the sections needs room, and the smallest roll has none
+  // to spare** — so it carries the words and nothing else.
+  assert.equal(detailsLabelLayout(labelSize('2x1')).sectionRules, false, 'the smallest roll has no rules');
+  assert.equal(detailsLabelLayout(labelSize('4x2')).sectionRules, true, 'the rest of them do');
+  const page = fs.readFileSync('app/barcode-printing/page.js', 'utf8');
+  assert.ok(page.includes('detailsLabelLayout(size)'), 'and the page asks for the layout in one place');
+});
+
+await check('the details sticker is in three sections', () => {
+  // **What the product is, what is in it, and who made it** — so the sticker
+  // reads as a document and not as one long list.
+  assert.deepEqual(DETAILS_SECTIONS, ['product', 'contents', 'maker'], 'three sections, in that order');
+  const lines = detailsLabelLines({
+    itemName: 'Plum Cake [500 Gm]',
+    manufacturerId: 'wholegrains',
+    net_weight: '500 Gm',
+    ingredients: 'Wheat flour, sugar, butter',
+    nutrition: 'Per 100 g — Energy 342 kcal',
+  });
+  for (const line of lines) {
+    assert.ok(DETAILS_SECTIONS.includes(line.section), `${line.key} is in a section`);
+  }
+  assert.equal(lines.find((line) => line.key === 'name').section, 'product', 'the name is in the first');
+  assert.equal(lines.find((line) => line.key === 'ingredients').section, 'contents', 'the ingredients in the second');
+  assert.equal(lines.find((line) => line.key === 'fssai').section, 'maker', 'and the licence in the third');
+
+  // **A section with nothing in it is not drawn at all** — most products have
+  // no ingredients and no nutrition in Petpooja yet.
+  const plain = detailsLabelLines({ itemName: 'Plum Cake', net_weight: '500 Gm' });
+  assert.ok(
+    !plain.some((line) => line.section === 'contents'),
+    'a product with nothing in it about its contents has no contents section',
+  );
 });
 
 await check('the price label waits for the batch and the dates', () => {
