@@ -225,6 +225,44 @@ takes up room, and every room it takes is a blank page. The portal needs the
 document, and the server has none, so it is drawn only after the page has
 mounted.
 
+## The label fills its own height
+
+**The owner's words (22 Dec 2026):** *"it looks like all the details are cramped
+to the top and lot of space at the bottom. Is there a better way to align
+dynamically as each component is selected?"*
+
+**It was a plain block, so every line sat at the top and a quarter of the label
+was empty** — **53 px of the 193 px** of a 4 × 2 label. Now the label is a
+**column** (`display: flex; flex-direction: column; justify-content:
+space-between`):
+
+- the outlet's name and the item's name at the top;
+- **the barcode in the middle, and it grows into the room that is left over** —
+  the bars get taller and **the bar widths never change**, because that is what
+  the scanner reads. It may **double its height** and no more; past that it
+  would be a picture rather than a barcode, and the room that is left is
+  shared out between the blocks;
+- the code, the prices and the **"Marketed by" section** at the bottom — the
+  last of them with **a rule above it**, so it cannot be read as part of the
+  line above it and cannot be missed.
+
+**So when a component comes or goes — the MRP off, the batch off, a different
+roll in the printer — the column closes up and opens out by itself.** There is
+no hole at the bottom and nothing is crammed at the top.
+
+**The measurements live in `lib/label.js`** (`priceLabelLayout()`,
+`detailsLabelLayout()`), so the page draws them and the checks test them.
+
+**The details sticker fills its height the same way**, and its lines are in
+**three sections** — *what the product is*, *what is in it*, *who made it* —
+with a rule above each but the first, so it reads as a document and not as one
+long list. **A section with nothing in it is not drawn at all**, and **a rule
+needs room, so the smallest roll (25 mm) carries the words and nothing else.**
+
+> **The lesson worth keeping:** the label looked *right* — the wording, the
+> barcode, the price — and was still wrong, because it was a block and not a
+> column. **A layout that does not fill its box is not proved by reading it.**
+
 ## One sync, one book
 
 The codes and the prices live on **the barcode book** (`stock_barcodes`), with
@@ -279,7 +317,7 @@ The **default is now `4x2`**, and a check holds it there (`DEFAULT_LABEL_SIZE
 
 ## The proof
 
-`npm run test:barcode` — **39 checks**: the round-trip decode, the module count,
+`npm run test:barcode` — **42 checks**: the round-trip decode, the module count,
 the pattern table (107 symbols, Start B at 104, the Stop's seven elements), a
 broken barcode refused, the barcode fitting every roll, the dot grid, the SVG,
 **the roll offered first being the roll in the printer**, the outlet name and
@@ -288,11 +326,20 @@ and the dates, the details sticker carrying the maker, its own licence, its own
 customer care and what was typed, following its own price label, carrying no
 barcode, and waiting for the net weight**, **the pack size read out of the
 item's name, the nutrition written the way a label writes it, and an item
-carrying what its details sticker needs**, the MRP and the outlet price from
-the channels, **the rounding to the nearest ten, the markup, the percentage
+carrying what its details sticker needs**, **the label filling its own height,
+and the details sticker in its three sections**, the MRP and the outlet price
+from the channels, **the rounding to the nearest ten, the markup, the percentage
 Petpooja's own MRP stands for, and the label's wording**, `money`, `labelDate`,
 and **live checks that the books carry the prices and the details and that the
 search finds by name and by code**.
+
+`npm run test:barcode-layout` — **11 checks, in a real browser** (the dev
+server on :3000, or `VERIFY_APP_URL`): the label **is a column**, **there is no
+dead space at the bottom**, **the barcode grows into the room and keeps its
+width**, **the "Marketed by" line is there with a rule above it**, **the
+smallest roll fills too and nothing falls off the bottom**, the details sticker
+fills its height, **what is printed is what is on the screen**, and the PDF
+that comes out is the size of the roll.
 
 **The live read:** 883 codes with the outlet price and the MRP, **370 of them
 with a net weight** and **one with ingredients and nutrition** — the item the

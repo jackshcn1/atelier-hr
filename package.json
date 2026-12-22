@@ -54,7 +54,8 @@
     "test:day-closing": "node tests/day-closing-verify.mjs",
     "test:edc": "node tests/edc-verify.mjs",
     "test:stock": "node tests/stock-count-verify.mjs",
-    "test:barcode": "node tests/barcode-label-verify.mjs"
+    "test:barcode": "node tests/barcode-label-verify.mjs",
+    "test:barcode-layout": "node tests/barcode-layout-verify.mjs"
   },
   "dependencies": {
     "@sparticuz/chromium": "^153.0.0",

@@ -8,6 +8,7 @@ import { can } from '../../lib/permissions.js';
 import { barcodeSvg, code128b, fitBarcode } from '../../lib/barcode.js';
 import {
   DEFAULT_LABEL_SIZE,
+  DETAILS_SECTIONS,
   FSSAI_LICENSE_NO,
   LABEL_FIELDS,
   LABEL_SIZES,
@@ -18,6 +19,7 @@ import {
   OUTLET_NAME,
   PRINTER_DOTS_PER_MM,
   detailsLabelLines,
+  detailsLabelLayout,
   detailsLabelMissing,
   effectiveMarkup,
   labelDate,
@@ -26,6 +28,7 @@ import {
   manufacturer,
   money,
   mrpFor,
+  priceLabelLayout,
   priceLabelMissing,
 } from '../../lib/label.js';
 
@@ -94,32 +97,19 @@ function Label({ data, size }) {
     }
   }, [data?.code]);
 
-  const margin = 2;
-  const usable = Math.max(10, size.widthMm - margin * 2);
+  // **The measurements of this label** — the type, the barcode's own height and
+  // how far the barcode may grow into the room that is left over. They live in
+  // `lib/label.js` so that the page draws them and the checks can test them.
+  const layout = useMemo(() => priceLabelLayout(size), [size]);
+
   const fit = useMemo(
-    () => fitBarcode(modules, usable, { dotsPerMm: PRINTER_DOTS_PER_MM, quietMm: 1 }),
-    [modules, usable],
-  );
-  // **The barcode takes a quarter of the label's height** — but on a short
-  // label it takes less, so the words under it still have room. The 2 × 1 inch
-  // roll is the tight one: with the name, the prices and the batch and the
-  // dates and the marketed-by line, a taller barcode pushed the last line off
-  // the bottom.
-  const barcodeHeight = Math.max(
-    5,
-    Math.min(16, size.heightMm * (size.heightMm < 30 ? 0.2 : 0.26)),
+    () => fitBarcode(modules, layout.usableWidth, { dotsPerMm: PRINTER_DOTS_PER_MM, quietMm: 1 }),
+    [modules, layout.usableWidth],
   );
   const svg = useMemo(
-    () => (data?.code ? barcodeSvg(data.code, { moduleWidth: fit.moduleWidth, height: barcodeHeight }) : null),
-    [data?.code, fit.moduleWidth, barcodeHeight],
+    () => (data?.code ? barcodeSvg(data.code, { moduleWidth: fit.moduleWidth, height: layout.barcodeHeight }) : null),
+    [data?.code, fit.moduleWidth, layout.barcodeHeight],
   );
-
-  // **The type scales with the label**, so a small roll does not carry
-  // a large label's words.
-  const scale = Math.max(0.62, Math.min(1, size.heightMm / 51));
-  const title = mm(3.1 * scale);
-  const small = mm(2.4 * scale);
-  const outlet = mm(2.1 * scale);
 
   const rows = [];
   if (data.mrp) rows.push(['MRP', money(data.mrp)]);
@@ -133,18 +123,41 @@ function Label({ data, size }) {
       style={{
         width: mm(size.widthMm),
         height: mm(size.heightMm),
-        padding: mm(margin),
-        fontSize: small,
+        padding: mm(layout.margin),
+        fontSize: mm(layout.smallSize),
         lineHeight: 1.2,
+        // **The label is a column, and it fills its own height.**
+        //
+        // It used to be a plain block, so every line sat at the top and the
+        // bottom of the label was empty — the owner's words: *"all the details
+        // are cramped to the top and lot of space at the bottom"*.
+        //
+        // So the blocks are spread down the column, and **the barcode takes
+        // the room that is left over**: it grows into it (a taller barcode
+        // reads more surely), and whatever is left after that is shared out
+        // between the blocks. **When a component comes or goes, the column
+        // closes up and opens out by itself** — there is no hole at the bottom.
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        overflow: 'hidden',
       }}
     >
-      <div style={{ fontSize: outlet, letterSpacing: '0.08em', textTransform: 'uppercase', opacity: 0.75 }}>
+      <div
+        style={{
+          fontSize: mm(layout.outletSize),
+          letterSpacing: '0.08em',
+          textTransform: 'uppercase',
+          opacity: 0.75,
+          flexShrink: 0,
+        }}
+      >
         {OUTLET_NAME}
       </div>
 
       <div
         style={{
-          fontSize: title,
+          fontSize: mm(layout.titleSize),
           fontWeight: 700,
           marginTop: mm(0.6),
           overflow: 'hidden',
@@ -153,19 +166,48 @@ function Label({ data, size }) {
           // and with the barcode, the code, the prices, the batch, the dates
           // and the marketed-by line there is not room for two — the last
           // line was being cut off the bottom.
-          WebkitLineClamp: size.heightMm < 30 ? 1 : 2,
+          WebkitLineClamp: layout.nameLines,
           WebkitBoxOrient: 'vertical',
+          flexShrink: 0,
         }}
       >
         {data?.name || 'Item name'}
       </div>
 
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      {/*
+       * **The barcode takes the room that is left over.**
+       *
+       * It is the one part of the label that can grow without harm, so it is
+       * the part that grows: the bars get taller — a taller barcode reads
+       * more surely — and the **width of the bars never changes**, because
+       * that is what the scanner measures.
+       *
+       * **It may double its height and no more.** Past that it would be a
+       * picture rather than a barcode, and the room that is left is spread
+       * between the blocks instead.
+       */}
+      <div
+        style={{
+          flex: '1 1 auto',
+          minHeight: 0,
+          maxHeight: mm(layout.barcodeMaxHeight),
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden',
+        }}
+      >
         {svg ? (
           <svg
             width={mm(svg.width)}
             height={mm(svg.height)}
             viewBox={`0 0 ${svg.width} ${svg.height}`}
+            style={{ height: '100%', minHeight: mm(svg.height * 0.7) }}
+            // **The drawing is stretched to the room there is, and only
+            // vertically** — the bars grow taller and the bar widths stay
+            // exactly as they were computed, because that is the width the
+            // scanner reads.
+            preserveAspectRatio="none"
             shapeRendering="crispEdges"
           >
             <path d={svg.path} fill="#000" />
@@ -182,13 +224,23 @@ function Label({ data, size }) {
             fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
             letterSpacing: '0.12em',
             marginTop: mm(0.6),
+            flexShrink: 0,
           }}
         >
           {data.code}
         </div>
       ) : null}
 
-      <div style={{ display: 'flex', gap: mm(2), alignItems: 'baseline', marginTop: mm(0.8), flexWrap: 'wrap' }}>
+      <div
+        style={{
+          display: 'flex',
+          gap: mm(2),
+          alignItems: 'baseline',
+          marginTop: mm(0.8),
+          flexWrap: 'wrap',
+          flexShrink: 0,
+        }}
+      >
         {data?.outletPrice ? (
           <span>
             <span style={{ opacity: 0.65 }}>Outlet Price </span>
@@ -207,9 +259,22 @@ function Label({ data, size }) {
        * **Who markets it.** It is on every price label, it is always the same,
        * and it is in a smaller type — it is the last line on the label and it
        * must not push the barcode about.
+       *
+       * **It is a section of its own**, with a rule above it, so that it
+       * cannot be read as part of the line above it and cannot be missed.
        */}
-      <div style={{ marginTop: mm(0.5), fontSize: mm(1.9 * scale), opacity: 0.8, overflow: 'hidden' }}>
-        Marketed by {MARKETED_BY}
+      <div
+        style={{
+          marginTop: mm(0.5),
+          paddingTop: mm(0.6),
+          borderTop: `${mm(0.25)} solid rgba(0, 0, 0, 0.28)`,
+          fontSize: mm(layout.marketedBySize),
+          lineHeight: 1.25,
+          opacity: 0.85,
+          flexShrink: 0,
+        }}
+      >
+        <strong>Marketed by</strong> {MARKETED_BY}
       </div>
     </div>
   );
@@ -246,11 +311,25 @@ function DetailsLabel({ data, size }) {
     ],
   );
 
-  // **The type scales with the label**, so a small roll does not carry a big
-  // label's words.
-  const scale = Math.max(0.62, Math.min(1, size.heightMm / 51));
-  const nameSize = mm(2.9 * scale);
-  const detailSize = mm(2.05 * scale);
+  /**
+   * **The sticker's lines, in three sections.**
+   *
+   * **What the product is, what is in it, and who made it** — and a section
+   * with nothing in it is not drawn at all, because most products have no
+   * ingredients and no nutrition in Petpooja yet.
+   */
+  const sections = useMemo(() => {
+    const groups = [];
+    for (const key of DETAILS_SECTIONS) {
+      const linesInSection = lines.filter((line) => line.section === key);
+      if (linesInSection.length) groups.push({ key, lines: linesInSection });
+    }
+    return groups;
+  }, [lines]);
+
+  // **The measurements of this sticker** — the same rules as the price label,
+  // in `lib/label.js`.
+  const layout = useMemo(() => detailsLabelLayout(size), [size]);
 
   return (
     <div
@@ -258,28 +337,47 @@ function DetailsLabel({ data, size }) {
       style={{
         width: mm(size.widthMm),
         height: mm(size.heightMm),
-        padding: mm(2),
-        fontSize: detailSize,
+        padding: mm(layout.margin),
+        fontSize: mm(layout.detailSize),
         lineHeight: 1.28,
         background: '#fff',
         color: '#000',
         display: 'flex',
         flexDirection: 'column',
+        // **The sticker fills its own height too** — the sections are spread
+        // down it rather than all sitting at the top with the bottom empty.
+        justifyContent: 'space-between',
         overflow: 'hidden',
       }}
     >
-      {lines.map((line) => (
-        <div key={line.key} style={{ marginTop: mm(0.7), overflow: 'hidden' }}>
-          {line.label ? <span style={{ opacity: 0.65 }}>{line.label}: </span> : null}
-          <span
-            style={{
-              fontWeight: line.key === 'name' ? 700 : 400,
-              fontSize: line.key === 'name' ? nameSize : undefined,
-            }}
-          >
-            {line.text}
-            {line.detail ? `, ${line.detail}` : ''}
-          </span>
+      {sections.map((section, index) => (
+        <div
+          key={section.key}
+          style={{
+            flexShrink: 0,
+            // **A rule above each section but the first** — so the sticker
+            // reads as a document and not as one long list. **The smallest
+            // roll has no room for a rule**, so its sections are simply
+            // stacked.
+            borderTop:
+              index === 0 || !layout.sectionRules ? 'none' : `${mm(0.25)} solid rgba(0, 0, 0, 0.25)`,
+            paddingTop: index === 0 || !layout.sectionRules ? 0 : mm(0.7),
+          }}
+        >
+          {section.lines.map((line) => (
+            <div key={line.key} style={{ marginTop: mm(0.7), overflow: 'hidden' }}>
+              {line.label ? <span style={{ opacity: 0.65 }}>{line.label}: </span> : null}
+              <span
+                style={{
+                  fontWeight: line.key === 'name' ? 700 : 400,
+                  fontSize: line.key === 'name' ? mm(layout.nameSize) : undefined,
+                }}
+              >
+                {line.text}
+                {line.detail ? `, ${line.detail}` : ''}
+              </span>
+            </div>
+          ))}
         </div>
       ))}
     </div>
@@ -563,8 +661,9 @@ export default function BarcodePrintingPage() {
               <h2 className="panel-title mb-3">
                 2 &middot; The roll in the printer
               </h2>
-              <label className="field-label">The roll in the printer</label>
+              <label className="field-label" htmlFor="roll">The roll in the printer</label>
               <select
+                id="roll"
                 value={sizeKey}
                 onChange={(event) => setSizeKey(event.target.value)}
                 className="field w-full max-w-sm"
