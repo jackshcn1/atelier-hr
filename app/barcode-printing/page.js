@@ -81,6 +81,27 @@ const MM_TO_PX = 96 / 25.4;
 const mm = (value) => `${Number(value || 0) * MM_TO_PX}px`;
 
 /**
+ * **What the hint under a field says.**
+ *
+ * **It says where the value came from — and it says so when there is none.**
+ * An empty box under the words *"From Petpooja"* reads as a pull that is
+ * broken, and the owner's words were: *"You're not pulling ingredients and
+ * nutritions from petpooja for the barcode 2 (2nd sticker). I need those to
+ * autopopulate in the system based on whats there in petpooja."*
+ *
+ * **So an empty box says what is true**: nothing has come down for this
+ * product, and here is what to do about it.
+ *
+ * @param {string} value what is in the field
+ * @param {string} [source] where it came from
+ * @returns {string} the hint
+ */
+function fromPetpooja(value, source = 'Petpooja') {
+  if (String(value || '').trim()) return `From ${source}, and editable.`;
+  return 'Nothing has come down from Petpooja for this product — type it here, or sync from Petpooja.';
+}
+
+/**
  * The label itself.
  *
  * **One label, drawn at its true size.** The preview on the page is the same
@@ -985,7 +1006,7 @@ export default function BarcodePrintingPage() {
                       className="field w-full"
                     />
                     <p className="text-xs text-ink-muted mt-1">
-                      From Petpooja, and editable.
+                      {fromPetpooja(netWeight, "the product's name in Petpooja")}
                     </p>
                   </div>
 
@@ -1002,7 +1023,7 @@ export default function BarcodePrintingPage() {
                       className="field w-full"
                     />
                     <p className="text-xs text-ink-muted mt-1">
-                      From Petpooja, and editable.
+                      {fromPetpooja(ingredients)}
                     </p>
                   </div>
 
@@ -1015,11 +1036,11 @@ export default function BarcodePrintingPage() {
                       rows={2}
                       value={nutrition}
                       onChange={(event) => setNutrition(event.target.value)}
-                      placeholder="Per 100 g &mdash; Energy 320 kcal, Protein 4 g, Fat 12 g, Carbohydrate 45 g"
+                      placeholder="Per 100 g &mdash; Energy 320 kcal, Total Fat 12 g, Sodium 200 mg, Total Carbohydrate 45 g, Total Sugars 20 g, Protein 4 g"
                       className="field w-full"
                     />
                     <p className="text-xs text-ink-muted mt-1">
-                      From Petpooja, and editable.
+                      {fromPetpooja(nutrition)}
                     </p>
                   </div>
 

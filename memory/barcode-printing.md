@@ -85,17 +85,25 @@ block beside the price:
 
 ```json
 "nutrition": {
+  "sodium": { "unit": "mg", "amount": 93 },
   "protien": { "unit": "g", "amount": 20 },
   "calories": { "unit": "kcal", "amount": 1300 },
   "totalFat": { "unit": "g", "amount": 6 },
+  "totalSugar": { "unit": "g", "amount": 31 },
   "ingredients": "Refined wheat flour, sugar, butter…",
   "per_product": { "unit": 1, "amount": 100 },
   "carbohydrate": { "unit": "g", "amount": 120 }
 }
 ```
 
-The numbers are turned into the words a label uses — *"Per 100 g — Energy 1300
-kcal, Protein 20 g, Total Fat 6 g, Carbohydrate 120 g"* — by `nutritionText()`.
+The numbers are turned into the words a label uses by `nutritionText()`.
+
+**Every nutrient is printed, in the order the food label rules ask for** —
+energy, total fat, sodium, total carbohydrate, total sugars, protein. **The
+salt and the sugars were missing**: the label used to print the energy, the
+protein, the fat and the carbohydrate only, so a compliance sticker went out
+with an incomplete panel. Two of the six products have no sodium in Petpooja
+at all, and for those the panel carries what Petpooja holds.
 
 **Petpooja's item master has no net-weight field.** Its API for an item carries
 the code, the price, the description and the nutrition, and nothing that says
@@ -109,6 +117,40 @@ size in the name is the one. **370 of the 883 codes carry one.**
 barcode book (`stock_barcodes.ingredients`, `.nutrition`, `.net_weight`, added
 by `20261222110000_add_label_details.sql`). **A detail that was not read is
 left as it was** — the same rule as the prices.
+
+### How much of it there is to pull
+
+**Only six of the 884 products in Petpooja have ingredients and nutrition filled
+in.** Every one of the six is in the books, and every one comes up in the form
+when the item is picked — the pull works. The other 878 have an empty
+nutrition block, so there is nothing to pull and the boxes come up empty.
+
+**So an empty box says so.** The hint under the field used to read *"From
+Petpooja, and editable."* under an empty box, which reads as a pull that is
+broken — and the owner's words were *"You're not pulling ingredients and
+nutritions from petpooja for the barcode 2 (2nd sticker)."* **Now it says what
+is true:** *"Nothing has come down from Petpooja for this product — type it
+here, or sync from Petpooja."*
+
+### One product, two codes
+
+**The menu read returns each product once, under one of its codes.** Two
+products in the books answer under two codes each — `CA550`/`QB102` (Pineapple
+Jam Roll) and `CH198`/`GH853` (Christmas Hamper) — because Petpooja changed the
+short code and the books still carry the old one.
+
+**So a code that points at a product we have just read takes that product's
+details and prices** (`writeBarcodeBook()`). Before, the second code kept a
+nutrition panel from months earlier — one that was missing the salt and the
+sugars — while the other code for the same product had them.
+
+### A code with a bracket in it
+
+**The books hold codes like *"126 (A)"*.** The search's `or` filter reads a
+bracket and a comma as its own punctuation, so they are taken out of the
+pattern — and **the cleaned pattern no longer matched the code it came from**,
+so typing that code found nothing. The code is now looked for on its own, with
+no cleaning at all.
 
 ## The four answers that shaped it
 
@@ -339,7 +381,7 @@ The **default is now `4x2`**, and a check holds it there (`DEFAULT_LABEL_SIZE
 
 ## The proof
 
-`npm run test:barcode` — **43 checks**: the round-trip decode, the module count,
+`npm run test:barcode` — **45 checks**: the round-trip decode, the module count,
 the pattern table (107 symbols, Start B at 104, the Stop's seven elements), a
 broken barcode refused, the barcode fitting every roll, the dot grid, the SVG,
 **the roll offered first being the roll in the printer**, the outlet name and
@@ -356,7 +398,7 @@ the label's wording**, `money`, `labelDate`, and **live checks that the books
 carry the prices and the details and that the search finds by name and by
 code**.
 
-`npm run test:barcode-layout` — **12 checks, in a real browser** (the dev
+`npm run test:barcode-layout` — **14 checks, in a real browser** (the dev
 server on :3000, or `VERIFY_APP_URL`): the label **is a column**, **there is no
 dead space at the bottom**, **the barcode grows into the room and keeps its
 width**, **the "Marketed by" line is there with a rule above it**, **the outlet

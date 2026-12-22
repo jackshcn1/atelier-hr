@@ -151,6 +151,26 @@ const MEASURE = () => {
 
 console.log('barcode layout');
 
+/**
+ * Pick an item by name — and wait for the list to show **that** item.
+ *
+ * **The list answers a search, and the answer takes a moment.** So the row is
+ * waited for by what it says: clicking the first row of the previous answer's
+ * list picks the wrong item, and the check would be reading the wrong values.
+ *
+ * @param {string} query what to type
+ * @param {string} expect the words the row carries
+ */
+async function pickItem(query, expect) {
+  await page.locator('#barcode-search').fill('');
+  await page.waitForTimeout(400);
+  await page.locator('#barcode-search').fill(query);
+  const row = page.locator('ul li button').filter({ hasText: expect }).first();
+  await row.waitFor({ state: 'visible', timeout: 30000 });
+  await row.click();
+  await page.waitForTimeout(1400);
+}
+
 try {
   await page.goto(`${APP}/barcode-printing`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(3000);
@@ -231,6 +251,51 @@ try {
       'and gives the address in full',
     );
     assert.ok(preview.borders >= 1, 'and it is set off by a rule of its own');
+    return true;
+  });
+
+  // ---- the details come up by themselves ------------------------------------
+  await check('the details come up by themselves when the item is picked', async () => {
+    // **The owner's words:** *"You're not pulling ingredients and nutritions
+    // from petpooja for the barcode 2 (2nd sticker). I need those to
+    // autopopulate in the system based on whats there in petpooja."*
+    //
+    // So the fields fill themselves the moment the item is picked — with what
+    // Petpooja holds about that item.
+    if (!(await page.locator('#with-details').isChecked())) {
+      await page.locator('#with-details').check();
+      await page.waitForTimeout(800);
+    }
+    const ingredients = await page.locator('#ingredients').inputValue();
+    const nutrition = await page.locator('#nutrition').inputValue();
+    const netWeight = await page.locator('#net-weight').inputValue();
+    assert.ok(ingredients, 'the ingredients come up by themselves');
+    assert.ok(nutrition, 'and so does the nutrition information');
+    assert.ok(netWeight, 'and the net weight');
+    assert.match(nutrition, /Energy/, 'and the nutrition is written as a label writes it');
+    // **The salt and the sugars are on the panel** — the food label rules ask
+    // for both, and Petpooja holds both. (The item picked first has no salt
+    // in Petpooja, so the panel is checked on one that has.)
+    await pickItem('Pineapple Jam Roll', 'Pineapple');
+    const withSalt = await page.locator('#nutrition').inputValue();
+    assert.match(withSalt, /Sodium/, 'the salt is on the panel');
+    assert.match(withSalt, /Total Sugars/, 'and so are the sugars');
+    return true;
+  });
+
+  await check('a product Petpooja says nothing about says so on the page', async () => {
+    // **An empty box under the words "From Petpooja" reads as a pull that is
+    // broken.** So the page says what is true: nothing has come down for this
+    // product, and here is what to do about it.
+    await pickItem('Barbeque Pork', 'Barbeque');
+    const hint = await page.locator('#ingredients').locator('xpath=..').innerText();
+    assert.match(
+      hint,
+      /Nothing has come down from Petpooja/i,
+      'the page says that nothing has come down for this product',
+    );
+    // **And back to an item with prices**, so the rest of the run has one.
+    await pickItem('Pineapple Jam Roll', 'Pineapple');
     return true;
   });
 

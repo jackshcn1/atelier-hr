@@ -480,11 +480,43 @@ await check('the nutrition is written the way a label writes it', () => {
   };
   assert.equal(
     nutritionText(block),
-    'Per 100 g — Energy 1300 kcal, Protein 20 g, Total Fat 6 g, Carbohydrate 120 g',
-    'the four figures and the basis they are counted on',
+    'Per 100 g — Energy 1300 kcal, Total Fat 6 g, Total Carbohydrate 120 g, Protein 20 g',
+    'the figures and the basis they are counted on',
   );
   assert.equal(nutritionText({}), '', 'and nothing for an item with no nutrition');
   assert.equal(nutritionText(null), '', 'and nothing at all');
+});
+
+await check('the nutrition panel carries every nutrient Petpooja holds', () => {
+  // **The food label rules ask for the salt and the sugars as well** — and
+  // Petpooja holds both. The label used to print neither, so a compliance
+  // sticker went out with an incomplete panel.
+  const block = {
+    sodium: { unit: 'mg', amount: 93 },
+    protien: { unit: 'g', amount: 8 },
+    calories: { unit: 'kcal', amount: 357 },
+    totalFat: { unit: 'g', amount: 13 },
+    totalSugar: { unit: 'g', amount: 31 },
+    ingredients: 'Refined wheat flour, Sugar, Egg, Pineapple jam',
+    per_product: { unit: 1, amount: 100 },
+    carbohydrate: { unit: 'g', amount: 64 },
+  };
+  const text = nutritionText(block);
+  assert.equal(
+    text,
+    'Per 100 g — Energy 357 kcal, Total Fat 13 g, Sodium 93 mg, Total Carbohydrate 64 g, Total Sugars 31 g, Protein 8 g',
+    'every nutrient, in the order the rules ask for',
+  );
+  assert.match(text, /Sodium 93 mg/, 'the salt is on it');
+  assert.match(text, /Total Sugars 31 g/, 'and so are the sugars');
+
+  // **A basis in millilitres is a basis in millilitres** — a drink is not
+  // counted per gram.
+  assert.match(
+    nutritionText({ ...block, per_product: { unit: 'ml', amount: 100 } }),
+    /^Per 100 ml — /,
+    'and the basis says what it is counted on',
+  );
 });
 
 await check('an item carries what its details sticker needs', () => {
@@ -510,7 +542,7 @@ await check('an item carries what its details sticker needs', () => {
   assert.equal(details.ingredients, 'Testing 125123123, testing 12312, testing 123123', 'the ingredients');
   assert.equal(
     details.nutrition,
-    'Per 100 g — Energy 1300 kcal, Protein 20 g, Total Fat 6 g, Carbohydrate 120 g',
+    'Per 100 g — Energy 1300 kcal, Total Fat 6 g, Total Carbohydrate 120 g, Protein 20 g',
     'the nutrition',
   );
   assert.equal(details.net_weight, '800 G', 'and the net weight');
@@ -823,6 +855,64 @@ await check('a price that was read replaces the one that was there', async () =>
   assert.equal(written[0].mrp, 478.8, 'a price that was read is the price that stands');
 });
 
+await check('a second code for the same product takes that product’s details', async () => {
+  // **The menu read returns each product once, under one of its codes.** So
+  // where a product answers under two codes — Petpooja changed the short code
+  // and the books still carry the old one — **the second code was left with
+  // whatever it had**.
+  //
+  // That is how a code kept a nutrition panel that was missing the salt and
+  // the sugars, while the other code for the same product had them.
+  const written = [];
+  const existing = [
+    {
+      barcode_key: 'QB102',
+      barcode: 'QB102',
+      menu_name: 'Pineapple Jam Roll 500 Gm',
+      menu_item_id: 1324331771,
+      outlet_price: 190,
+      mrp: 240,
+      ingredients: 'Refined wheat flour',
+      nutrition: 'Per 100 g — Energy 357 kcal, Protein 8 g',
+      net_weight: '500 Gm',
+      source: 'billing',
+      confirmed: false,
+    },
+  ];
+  const stub = {
+    from: () => ({
+      select: () => ({ order: () => ({ range: async () => ({ data: existing, error: null }) }) }),
+      upsert: async (rows) => {
+        written.push(...rows);
+        return { error: null };
+      },
+    }),
+  };
+
+  await writeBarcodeBook(stub, [
+    {
+      barcode_key: 'CA550',
+      barcode: 'CA550',
+      menu_name: 'Pineapple Jam Roll 500 Gm',
+      menu_item_id: 1324331771,
+      outlet_price: 190,
+      mrp: 240,
+      ingredients: 'Refined wheat flour, Sugar, Egg, Pineapple jam',
+      nutrition: 'Per 100 g — Energy 357 kcal, Total Fat 13 g, Sodium 93 mg',
+      net_weight: '500 Gm',
+      source: 'billing',
+      confirmed: false,
+    },
+  ]);
+
+  const twin = written.find((row) => row.barcode_key === 'QB102');
+  assert.ok(twin, 'the other code for the same product is written too');
+  assert.equal(twin.barcode, 'QB102', 'and it keeps its own code');
+  assert.match(twin.nutrition, /Sodium 93 mg/, 'and it takes the nutrition that was read');
+  assert.match(twin.ingredients, /Pineapple jam/, 'and the ingredients');
+  assert.equal(twin.mrp, 240, 'and the prices');
+});
+
 await check('a read that ran out of time stops instead of being killed', async () => {
   // **The read is given a deadline**, and it stops at it. A run that is killed
   // halfway is a run that wrote half of what it read — so it stops itself.
@@ -948,14 +1038,30 @@ await check('the list can be searched by name', async () => {
 });
 
 await check('the list can be searched by code', async () => {
-  const { data } = await sb.from('stock_barcodes').select('barcode').limit(1);
-  const code = data?.[0]?.barcode || '';
-  const result = await json(await itemsRoute.GET(get(`/api/barcode/items?q=${encodeURIComponent(code)}`)));
-  assert.equal(result.status, 200);
-  assert.ok(
-    result.body.items.some((item) => item.code === code),
-    'the code itself finds its item',
-  );
+  // **A code with a bracket in it is found by typing it.** The books hold
+  // codes like *"126 (A)"*, and the filter reads a bracket as its own
+  // punctuation — so the code is looked for on its own as well.
+  const { data: plain } = await sb
+    .from('stock_barcodes')
+    .select('barcode')
+    .not('barcode', 'like', '%(%')
+    .limit(1);
+  const { data: bracketed } = await sb
+    .from('stock_barcodes')
+    .select('barcode')
+    .like('barcode', '%(%')
+    .limit(1);
+
+  for (const row of [plain?.[0], bracketed?.[0]]) {
+    const code = row?.barcode || '';
+    if (!code) continue;
+    const result = await json(await itemsRoute.GET(get(`/api/barcode/items?q=${encodeURIComponent(code)}`)));
+    assert.equal(result.status, 200);
+    assert.ok(
+      result.body.items.some((item) => item.code === code),
+      `the code ${code} finds its item`,
+    );
+  }
 });
 
 await check('the search answers with the two prices, so the label cannot disagree with the list', async () => {
