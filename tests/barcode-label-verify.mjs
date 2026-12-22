@@ -50,6 +50,7 @@ import {
   LABEL_FIELDS,
   LABEL_SIZES,
   MANUFACTURERS,
+  MARKETED_BY,
   MRP_MODES,
   MRP_ROUNDING,
   OUTLET_NAME,
@@ -60,13 +61,22 @@ import {
   labelDate,
   labelPrintOrder,
   labelSize,
+  manufacturer,
   money,
   markedUpPrice,
-  manufacturer,
   mrpFor,
+  priceLabelMissing,
   roundToNearest,
 } from '../lib/label.js';
-import { isAppChannel, itemPrices, pricesFromChannels, readChannels } from '../lib/petpoojaMenu.js';
+import {
+  isAppChannel,
+  itemDetails,
+  itemPrices,
+  netWeightFromName,
+  nutritionText,
+  pricesFromChannels,
+  readChannels,
+} from '../lib/petpoojaMenu.js';
 import { writeBarcodeBook } from '../lib/stockStore.js';
 
 const env = Object.fromEntries(
@@ -180,44 +190,98 @@ await check('the rolls are the ones the printer takes', () => {
 
 await check('the outlet’s name is on every label', () => {
   assert.equal(OUTLET_NAME, 'Atelier by Ambrosia');
-  // **The fields the employee may choose.**
+  // **The fields the employee fills in.** The owner (22 Dec 2026): *"Batch No
+  // (mandatory — human input needed each time), Manufacturing Date (mandatory —
+  // human input needed each time), Best Before (mandatory — human input needed
+  // each time)."*
   const keys = LABEL_FIELDS.map((field) => field.key);
-  for (const key of ['mrp', 'batch', 'net_weight', 'manufactured', 'best_before']) {
+  for (const key of ['batch', 'manufactured', 'best_before']) {
     assert.ok(keys.includes(key), `${key} is one of the fields`);
   }
-  // **The ingredients are not on the price label any more.** They moved onto
-  // the details sticker, because the box needed them and the price label had
+  // **The ingredients and the net weight are not on the price label.** They are
+  // on the details sticker, because the box needed them and the price label had
   // no room for them.
   assert.ok(!keys.includes('ingredients'), 'the ingredients are not a field of the price label');
+  assert.ok(!keys.includes('net_weight'), 'and neither is the net weight');
 });
 
-await check('the details sticker carries the maker, the licence and what was typed', () => {
-  // **The owner's list:** *"Manufactured by (always fixed — two options)…,
-  // FSSAI License No (always fixed)… Ingredients (entered per item)… Nutrition
-  // Information (entered per item)."*
+await check('who markets the product is on every price label', () => {
+  // **It never changes** — it is the company that sells the product, whatever
+  // bakery made it.
+  assert.equal(
+    MARKETED_BY,
+    'Atelier Next Plate Innovations LLP, Koluthara Towers, Pattom, Trivandrum, Kerala',
+    'the owner’s own words, in full',
+  );
+  const page = fs.readFileSync('app/barcode-printing/page.js', 'utf8');
+  assert.ok(page.includes('Marketed by {MARKETED_BY}'), 'and the price label says it');
+});
+
+await check('the price label waits for the batch and the dates', () => {
+  // **All three are mandatory** — so the print is held until they are there.
+  assert.deepEqual(
+    priceLabelMissing({ batch: '', manufactured: '', best_before: '', mrp: 480 }),
+    ['the batch number', 'the date of manufacturing', 'the best before date'],
+    'all three are needed',
+  );
+  assert.deepEqual(
+    priceLabelMissing({ batch: 'B-1', manufactured: '2026-12-18', best_before: '2026-12-25', mrp: 480 }),
+    [],
+    'and a filled-in label is ready',
+  );
+  assert.deepEqual(
+    priceLabelMissing({ batch: 'B-1', manufactured: '2026-12-18', best_before: '2026-12-25', mrp: null }),
+    ['the MRP'],
+    'and the MRP is mandatory too',
+  );
+  assert.deepEqual(
+    priceLabelMissing({ batch: '   ', manufactured: '2026-12-18', best_before: '2026-12-25', mrp: 480 }),
+    ['the batch number'],
+    'and a blank is still a blank',
+  );
+});
+
+await check('the details sticker carries the maker, the licence, the care and what was typed', () => {
+  // **The owner's list (22 Dec 2026):** *"Manufactured by (mandatory — pick
+  // between …), FSSAI License No (mandatory — if Ambrosia manufacturing:
+  // 11316001000790, if Wholegrains manufacturing: 11315001000343), Customer Care
+  // (mandatory — if Ambrosia manufacturing: email: ambrosiathecbh@gmail.com
+  // phone: 9497442211, if Wholegrains manufacturing: email:
+  // wholegrainsmail@gmail.com phone: 9388343568)."*
   assert.equal(MANUFACTURERS.length, 2, 'there are two makers to choose from');
   assert.equal(
     manufacturer('ambrosia').name,
-    'Ambrosia The Classic Bakehouse',
-    'the first is Ambrosia The Classic Bakehouse',
+    'Ambrosia, The Classic Bakehouse',
+    'the first is Ambrosia, The Classic Bakehouse',
   );
   assert.equal(
     manufacturer('ambrosia').address,
-    'Krishna Complex, Bakery Junction, Trivandrum',
-    'at Krishna Complex, Bakery Junction, Trivandrum',
+    'Bakery Junction, Trivandrum',
+    'at Bakery Junction, Trivandrum',
   );
-  assert.equal(manufacturer('ambrosia').phone, '+91-9497442211', 'with the number to call');
+  assert.equal(manufacturer('ambrosia').fssai, '11316001000790', 'with its own FSSAI licence');
+  assert.equal(
+    manufacturer('ambrosia').care,
+    'email: ambrosiathecbh@gmail.com, phone: 9497442211',
+    'and its own customer care',
+  );
   assert.equal(
     manufacturer('wholegrains').name,
-    "Wholegrains The Baker's Hub",
-    'the second is Wholegrains The Baker’s Hub',
+    "Whole Grains, The Baker's Hub",
+    'the second is Whole Grains, The Baker’s Hub',
   );
   assert.equal(
     manufacturer('wholegrains').address,
-    'Kinfra Industrial Park, Menamkulam, Trivandrum',
-    'at Kinfra Industrial Park, Menamkulam, Trivandrum',
+    'Plot No. 41 KINFRA Small Industries Park, Menamkulam, Kazhakoottam, Trivandrum',
+    'at Plot No. 41 KINFRA Small Industries Park, Menamkulam, Kazhakoottam, Trivandrum',
   );
-  assert.equal(FSSAI_LICENSE_NO, '11316001000790', 'the FSSAI licence is the one the owner gave');
+  assert.equal(manufacturer('wholegrains').fssai, '11315001000343', 'with its own FSSAI licence');
+  assert.equal(
+    manufacturer('wholegrains').care,
+    'email: wholegrainsmail@gmail.com, phone: 9388343568',
+    'and its own customer care',
+  );
+  assert.equal(FSSAI_LICENSE_NO, '11316001000790', 'the outlet’s own licence is the first one');
 
   // **A maker that is not known falls back to the first** — never to a blank.
   assert.equal(manufacturer('nonsense').id, 'ambrosia', 'an unknown maker falls back');
@@ -226,19 +290,98 @@ await check('the details sticker carries the maker, the licence and what was typ
   const lines = detailsLabelLines({
     itemName: 'Plum Cake [500 Gm]',
     manufacturerId: 'wholegrains',
+    net_weight: '500 Gm',
     ingredients: 'Wheat flour, sugar, butter',
     nutrition: 'Per 100 g — Energy 342 kcal',
   });
   const byKey = Object.fromEntries(lines.map((line) => [line.key, line]));
 
   assert.equal(byKey.name.text, 'Plum Cake [500 Gm]', 'the item’s name is on it, so it can be matched');
-  assert.equal(byKey.made_by.label, 'Manufactured by', 'the maker is named');
-  assert.equal(byKey.made_by.text, "Wholegrains The Baker's Hub", 'and it is the one that was chosen');
-  assert.ok(byKey.made_by.detail.includes('Kinfra Industrial Park'), 'with its address');
-  assert.equal(byKey.fssai.label, 'FSSAI License No', 'the licence is named');
-  assert.equal(byKey.fssai.text, '11316001000790', 'and it is the outlet’s own');
+  assert.equal(byKey.net_weight.text, '500 Gm', 'the net weight is on it');
   assert.equal(byKey.ingredients.text, 'Wheat flour, sugar, butter', 'the ingredients are typed in');
   assert.equal(byKey.nutrition.text, 'Per 100 g — Energy 342 kcal', 'and so is the nutrition information');
+  assert.equal(byKey.made_by.label, 'Manufactured by', 'the maker is named');
+  assert.equal(byKey.made_by.text, "Whole Grains, The Baker's Hub", 'and it is the one that was chosen');
+  assert.ok(byKey.made_by.detail.includes('KINFRA Small Industries Park'), 'with its address');
+  assert.equal(byKey.fssai.label, 'FSSAI License No', 'the licence is named');
+  assert.equal(byKey.fssai.text, '11315001000343', 'and it is the maker’s own, not the other one');
+  assert.equal(byKey.care.label, 'Customer Care', 'the customer care is named');
+  assert.equal(
+    byKey.care.text,
+    'email: wholegrainsmail@gmail.com, phone: 9388343568',
+    'and it is the maker’s own',
+  );
+});
+
+await check('the pack size is read out of the item’s name', () => {
+  // **Petpooja's item master has no net-weight field** — the API for an item
+  // carries the code, the price, the description and the nutrition, and nothing
+  // that says how much is in the pack. But Atelier names every packaged product
+  // with its pack size, and **that is the pack size**.
+  assert.equal(netWeightFromName('Luscious Plum Cake [800 G]'), '800 G', 'the bracketed size');
+  assert.equal(netWeightFromName('Plum Cake [500 Gm]'), '500 Gm', 'in another spelling');
+  assert.equal(netWeightFromName('Plum Cake [1 Kg]'), '1 Kg', 'and in kilograms');
+  assert.equal(netWeightFromName('Plum Cake 400 Gm'), '400 Gm', 'without brackets');
+  assert.equal(netWeightFromName('Plum Cake 2 Kg'), '2 Kg', 'and in kilograms');
+  assert.equal(netWeightFromName('ITALIAN PLUM CAKE 300g'), '300g', 'and in a lowercase spelling');
+  assert.equal(netWeightFromName('Plum Cake With Fondant Covering'), null, 'a name that does not say');
+  assert.equal(netWeightFromName(''), null, 'and no name at all');
+  assert.equal(netWeightFromName(null), null, 'and nothing');
+});
+
+await check('the nutrition is written the way a label writes it', () => {
+  // **Petpooja keeps it as numbers** — and the test item carries exactly these.
+  const block = {
+    protien: { unit: 'g', amount: 20 },
+    calories: { unit: 'kcal', amount: 1300 },
+    totalFat: { unit: 'g', amount: 6 },
+    ingredients: 'Testing 125123123, testing 12312, testing 123123',
+    per_product: { unit: 1, amount: 100 },
+    carbohydrate: { unit: 'g', amount: 120 },
+  };
+  assert.equal(
+    nutritionText(block),
+    'Per 100 g — Energy 1300 kcal, Protein 20 g, Total Fat 6 g, Carbohydrate 120 g',
+    'the four figures and the basis they are counted on',
+  );
+  assert.equal(nutritionText({}), '', 'and nothing for an item with no nutrition');
+  assert.equal(nutritionText(null), '', 'and nothing at all');
+});
+
+await check('an item carries what its details sticker needs', () => {
+  // **The ingredients and the nutrition come from the item's own nutrition
+  // block; the net weight comes from the pack size in the name.**
+  const listItem = { id: 1, name: 'Luscious Plum Cake [800 G]', price: 1300 };
+  const channelItem = {
+    info: { price: 1300, nutrition_notes: '' },
+    channels: { in_house: [{ name: 'Zomato', modified_price: 1560 }] },
+    nutrition: {
+      protien: { unit: 'g', amount: 20 },
+      calories: { unit: 'kcal', amount: 1300 },
+      totalFat: { unit: 'g', amount: 6 },
+      ingredients: 'Testing 125123123, testing 12312, testing 123123',
+      per_product: { unit: 1, amount: 100 },
+      carbohydrate: { unit: 'g', amount: 120 },
+    },
+  };
+
+  const details = itemDetails(listItem, channelItem);
+  assert.equal(details.outlet_price, 1300, 'the outlet’s price');
+  assert.equal(details.mrp, 1560, 'and the MRP');
+  assert.equal(details.ingredients, 'Testing 125123123, testing 12312, testing 123123', 'the ingredients');
+  assert.equal(
+    details.nutrition,
+    'Per 100 g — Energy 1300 kcal, Protein 20 g, Total Fat 6 g, Carbohydrate 120 g',
+    'the nutrition',
+  );
+  assert.equal(details.net_weight, '800 G', 'and the net weight');
+
+  // **The pack size is known even when the item's own block did not answer** —
+  // it comes from the name, which is in the list and always read.
+  const noChannels = itemDetails(listItem, null);
+  assert.equal(noChannels.net_weight, '800 G', 'the net weight is still known');
+  assert.equal(noChannels.ingredients, null, 'and the ingredients are not invented');
+  assert.equal(noChannels.mrp, null, 'and no MRP is invented where none was read');
 });
 
 await check('the details sticker follows its own price label', () => {
@@ -268,24 +411,13 @@ await check('the details sticker carries no barcode', () => {
   assert.ok(!details.includes('code128b'), 'and it codes nothing');
 });
 
-await check('the print waits for the ingredients and the nutrition information', () => {
-  // **A details sticker without them is not the sticker the owner wanted**,
-  // and it goes onto a box for good — so the print is held.
-  assert.deepEqual(
-    detailsLabelMissing({ ingredients: '', nutrition: '' }),
-    ['the ingredients', 'the nutrition information'],
-    'both are needed',
-  );
-  assert.deepEqual(
-    detailsLabelMissing({ ingredients: 'Wheat flour', nutrition: 'Energy 342 kcal' }),
-    [],
-    'and a filled-in sticker is ready',
-  );
-  assert.deepEqual(
-    detailsLabelMissing({ ingredients: '   ', nutrition: 'Energy 342 kcal' }),
-    ['the ingredients'],
-    'and a blank is still a blank',
-  );
+await check('the details sticker waits for the net weight', () => {
+  // **The owner:** *"Net Weight (mandatory — pre-set inside petpooja for the
+  // product — editable if required)."* The ingredients and the nutrition are
+  // **optional** on this sticker.
+  assert.deepEqual(detailsLabelMissing({ net_weight: '' }), ['the net weight'], 'it is needed');
+  assert.deepEqual(detailsLabelMissing({ net_weight: '   ' }), ['the net weight'], 'and a blank is blank');
+  assert.deepEqual(detailsLabelMissing({ net_weight: '800 G' }), [], 'and a filled-in sticker is ready');
 });
 
 await check('the printed sticker is the sticker on the screen', () => {
@@ -690,6 +822,26 @@ await check('the search answers with the two prices, so the label cannot disagre
   assert.ok(priced.length, 'the answers carry the outlet price');
   for (const item of priced) {
     assert.ok(item.code, 'and the code to print');
+  }
+});
+
+await check('the search answers with what the details sticker needs', async () => {
+  // **The details sticker is filled from what Petpooja holds** — the
+  // ingredients, the nutrition and the net weight — so the second time an item
+  // is printed they come up by themselves.
+  const result = await json(await itemsRoute.GET(get('/api/barcode/items?q=Luscious Plum Cake')));
+  assert.equal(result.status, 200);
+  const item = result.body.items.find((entry) => entry.code === 'CA231');
+  assert.ok(item, 'the item the owner filled in is found');
+  assert.equal(item.net_weight, '800 G', 'the net weight is the pack size');
+  assert.ok(item.ingredients, 'the ingredients came down');
+  assert.ok(item.nutrition, 'and so did the nutrition');
+
+  // **And an item Petpooja has nothing on for says so** — it does not get a
+  // blank invented for it.
+  const plain = result.body.items.find((entry) => entry.code !== 'CA231');
+  if (plain) {
+    assert.ok(plain.net_weight === null || plain.net_weight, 'the net weight is there or it is not');
   }
 });
 

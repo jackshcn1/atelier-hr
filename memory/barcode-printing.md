@@ -32,40 +32,83 @@ Weight… after each barcode is layed out, lay out the secondary print."*
 
 ## The two stickers
 
-**A price label and a details sticker.**
+**A price label (Label 1) and a details sticker (Label 2).**
 
-The **price label** carries the outlet's name, the item's name, the MRP
-(optional), the outlet's price, the batch number (optional), the **net weight**
-(optional), the date of manufacturing (optional), the best before (optional) —
-and the barcode.
+The owner (22 Dec 2026): *"for some items, there is absolutely no details on the
+box. So, we would have to print the mandatory details on the sticker itself. I'm
+thinking that would be too crowded for a 4 x 2 sticker."* — and then, the same
+day, the two of them drawn out:
 
-The **details sticker** carries what the law asks for:
+**Label 1 — the bare minimum, and every product has it:**
 
-1. **the maker** — one of two fixed addresses, **never typed in**;
-2. **the FSSAI licence number** — fixed at `11316001000790`;
-3. **the ingredients** — typed in for the item; and
-4. **the nutrition information** — typed in for the item.
+1. the product's name — from Petpooja;
+2. the **MRP** — from Petpooja, the price configured for Swiggy;
+3. the **outlet price** — from Petpooja's base price, optional;
+4. the **batch number** — *mandatory*, typed in each time;
+5. the **date of manufacturing** — *mandatory*, typed in each time;
+6. the **best before** — *mandatory*, typed in each time; and
+7. **who markets it** — always the same: *Atelier Next Plate Innovations LLP,
+   Koluthara Towers, Pattom, Trivandrum, Kerala*.
 
-**The ingredients moved off the price label and onto the details sticker** —
-they are the reason the second sticker exists. **The net weight is on the price
-label**, which is where the owner said it was missing.
+**Label 2 — only where the box has none of this already:**
+
+1. the **net weight** — *mandatory*, from Petpooja, editable;
+2. the **ingredients** — optional, from Petpooja, editable;
+3. the **nutritional information** — optional, from Petpooja, editable;
+4. **who made it** — one of two fixed addresses;
+5. the **FSSAI licence number** — which follows the maker; and
+6. the **customer care** — which follows the maker too.
+
+| | the maker | the FSSAI licence | the customer care |
+|---|---|---|---|
+| **Ambrosia** | Ambrosia, The Classic Bakehouse, Bakery Junction, Trivandrum | `11316001000790` | ambrosiathecbh@gmail.com · 9497442211 |
+| **Whole Grains** | Whole Grains, The Baker's Hub, Plot No. 41 KINFRA Small Industries Park, Menamkulam, Kazhakoottam, Trivandrum | `11315001000343` | wholegrainsmail@gmail.com · 9388343568 |
 
 **The details sticker carries the item's name** (so it can be matched to its
 box) **and no barcode** — two barcodes on one box would be counted twice by the
 scanner on the Stock Checking page.
-
-**The print waits for the ingredients and the nutrition information** — a
-details sticker without them is not the sticker the owner wanted, and it goes
-onto a box for good.
 
 **The order is the owner's:** *"after each barcode is layed out, lay out the
 secondary print"* — so three products are six stickers, price then details,
 price then details, price then details. The rule is `labelPrintOrder()` in
 `lib/label.js`, so the page and the checks cannot disagree about it.
 
-**The ingredients and the nutrition information are cleared when a different
-item is picked** — they belong to the product, and the last product's must not
-follow this one onto the box.
+**The print waits for what is mandatory** — the batch number, the two dates and
+the MRP on the price label, and the net weight on the details sticker. The
+ingredients and the nutrition are optional on Label 2, so they do not hold the
+print up.
+
+## Where Petpooja keeps the details
+
+**The ingredients and the nutrition are on the item itself**, in a `nutrition`
+block beside the price:
+
+```json
+"nutrition": {
+  "protien": { "unit": "g", "amount": 20 },
+  "calories": { "unit": "kcal", "amount": 1300 },
+  "totalFat": { "unit": "g", "amount": 6 },
+  "ingredients": "Refined wheat flour, sugar, butter…",
+  "per_product": { "unit": 1, "amount": 100 },
+  "carbohydrate": { "unit": "g", "amount": 120 }
+}
+```
+
+The numbers are turned into the words a label uses — *"Per 100 g — Energy 1300
+kcal, Protein 20 g, Total Fat 6 g, Carbohydrate 120 g"* — by `nutritionText()`.
+
+**Petpooja's item master has no net-weight field.** Its API for an item carries
+the code, the price, the description and the nutrition, and nothing that says
+how much is in the pack. But **Atelier names every packaged product with its
+pack size** — *"Luscious Plum Cake [800 G]"*, *"Plum Cake [500 Gm]"*, *"Plum
+Cake 400 Gm"* — and **that is the pack size**, so `netWeightFromName()` reads it
+out of the name: the bracketed size wins, and where there is no bracket the last
+size in the name is the one. **370 of the 883 codes carry one.**
+
+**The details come down with the codes**, in the same read, and are kept on the
+barcode book (`stock_barcodes.ingredients`, `.nutrition`, `.net_weight`, added
+by `20261222110000_add_label_details.sql`). **A detail that was not read is
+left as it was** — the same rule as the prices.
 
 ## The four answers that shaped it
 
@@ -236,28 +279,42 @@ The **default is now `4x2`**, and a check holds it there (`DEFAULT_LABEL_SIZE
 
 ## The proof
 
-`npm run test:barcode` — **33 checks**: the round-trip decode, the module count,
+`npm run test:barcode` — **39 checks**: the round-trip decode, the module count,
 the pattern table (107 symbols, Start B at 104, the Stop's seven elements), a
 broken barcode refused, the barcode fitting every roll, the dot grid, the SVG,
 **the roll offered first being the roll in the printer**, the outlet name and
-the fields, **the details sticker carrying the maker, the licence and what was
-typed, following its own price label, carrying no barcode, and the print
-waiting for the ingredients and the nutrition**, the MRP and the outlet price
-from the channels, **the rounding to the nearest ten, the markup, the
-percentage Petpooja's own MRP stands for, and the label's wording**, `money`,
-`labelDate`, and **live checks that the books carry the prices and that the
+the fields, **who markets the product, the price label waiting for the batch
+and the dates, the details sticker carrying the maker, its own licence, its own
+customer care and what was typed, following its own price label, carrying no
+barcode, and waiting for the net weight**, **the pack size read out of the
+item's name, the nutrition written the way a label writes it, and an item
+carrying what its details sticker needs**, the MRP and the outlet price from
+the channels, **the rounding to the nearest ten, the markup, the percentage
+Petpooja's own MRP stands for, and the label's wording**, `money`, `labelDate`,
+and **live checks that the books carry the prices and the details and that the
 search finds by name and by code**.
 
-**The live read:** 881 items in **9 seconds**, 881 with an outlet price, 879
-with an MRP, and **371 where the MRP is above the outlet price**. The label on
-the **4 × 2″ roll** draws at **382 × 193 css pixels = 101 × 51 mm** with
-**nothing overflowing** (0 px across, 0 px down), and the print view shows the
-label and nothing else.
+**The live read:** 883 codes with the outlet price and the MRP, **370 of them
+with a net weight** and **one with ingredients and nutrition** — the item the
+owner filled in by hand. The label on the **4 × 2″ roll** draws at **382 × 193
+css pixels = 101 × 51 mm** with **nothing overflowing**, and the print view
+shows the label and nothing else.
 
 **Both stickers were measured on all eight rolls**, with a deliberately long
-ingredient list and a long nutrition line — **0 px of overflow everywhere**.
+ingredient list and a long nutrition line — **0 px of overflow everywhere** — and
+**again with the two longest product names in the catalogue** (a 64-character
+burger and a 59-character pizza), because the longest name is the one that
+breaks a label. **0 px everywhere.**
 Three products with the details sticker on are **six pages** of PDF, all of them
 **101 × 51 mm**, in the order **price, details, price, details, price, details**.
+
+> **The smallest roll needed two fixes once the marketed-by line was added.** It
+> is 25 mm tall, and with the name, the barcode, the code, the prices, the
+> batch, the dates and the marketed-by line there was not room: the last line
+> was being **cut off the bottom**. So the barcode takes **less of the height**
+> on a short label, and the **name is clamped to one line** there. The name is
+> already truncated on that roll — *"The smallest common label — a code and a
+> name"* — so nothing is lost that was not lost before.
 
 > **The printed label was not the label on the screen.** The wrapper around each
 > printed sticker carried a padding of its own, and the label inside carries one

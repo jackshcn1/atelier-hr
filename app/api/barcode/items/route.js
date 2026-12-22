@@ -29,7 +29,10 @@ export async function GET(request) {
   const supabase = getSupabase();
   let queryBuilder = supabase
     .from('stock_barcodes')
-    .select('barcode_key, barcode, menu_item_id, menu_name, menu_category, price, outlet_price, mrp')
+    .select(
+      'barcode_key, barcode, menu_item_id, menu_name, menu_category, price, outlet_price, mrp, ' +
+        'ingredients, nutrition, net_weight',
+    )
     .not('menu_name', 'is', null)
     .order('menu_name')
     .limit(LIMIT);
@@ -57,6 +60,11 @@ export async function GET(request) {
     category: row.menu_category || null,
     outlet_price: row.outlet_price ?? null,
     mrp: row.mrp ?? null,
+    // **What the details sticker carries** — what Petpooja holds about this
+    // item, so the sticker can be pre-filled instead of typed from nothing.
+    ingredients: row.ingredients ?? null,
+    nutrition: row.nutrition ?? null,
+    net_weight: row.net_weight ?? null,
   }));
 
   return Response.json({
