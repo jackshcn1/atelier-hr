@@ -137,6 +137,14 @@ card carries the same line and the list reads the same from top to bottom.
 `npm run test:recruitment-pipeline` — thirteen checks, including that the
 books are left exactly as they were found.
 
+**The sheet shows the candidate's CV? No — the owner's word, 23 December 2026.**
+Asked whether the interviewer sheet should carry the CV as well, the owner
+said to keep it as it is: **the sheet is about the interview, and the token is
+the whole of its authority.** So the CV stays out of it, and the sheet keeps
+showing only the name, the number, the source and the date. A future agent
+should not propose it again without a good reason — and if they do, this is
+the answer they will get.
+
 ## The rest of the module
 
 - The recruiter's page is `/recruitment`, and it reads every candidate, every
