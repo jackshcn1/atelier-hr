@@ -89,6 +89,48 @@ never checked, so the figures were silently dropped and the recruiter had to
 ask again. A blank field is left alone — a blank means "not said", not
 "nothing".
 
+## The position a candidate is against
+
+**The tick boxes in the candidate form used to do nothing on an edit.** They
+were read when a candidate was first created and then never read again — so
+on an edit they were shown, and whatever was ticked was thrown away. A
+candidate added without a position could **never be put into the pipeline at
+all**, and the form said otherwise, which is worse than saying nothing.
+
+Seven of the twenty-six candidates were in that state (23 December 2026):
+**in the book, against no position**. The one position on the books is
+`JL0001 · Head Chef`.
+
+Now the boxes are read on an edit too: a position newly ticked is put on, and
+a position no longer ticked is taken off. A position ticked and unticked in
+one go keeps the stage it was at.
+
+**Both "Edit" buttons now prefill the same way.** The card's Edit button and
+the profile's "Edit Candidate" button used to differ — one prefilled the
+tick boxes with the candidate's positions, the other with none — so the same
+candidate showed two different sets of boxes depending on which door you came
+through. With the boxes now saving, the wrong prefill would have taken a
+position off.
+
+**Every candidate's profile has the same shape.** A candidate against no
+position used to get a heading with nothing under it, so their profile looked
+like a different kind of page from everybody else's. Every section now says
+what is true, in the same words as the others:
+
+| | the section | the empty state |
+|---|---|---|
+| 1 | CV / Resume | "No file was attached to this candidate." |
+| 2 | Shareable Interviewer Evaluation Form | always there |
+| 3 | Mapped Headcount Positions | "Not against any position yet." |
+| 4 | Interview Evaluations | "No interviewer submissions yet." |
+| 5 | Salary Offers & Negotiation Audit Trail | "No offer logged yet." |
+
+The **card** in the pipeline says it too — "Not against a position" — so every
+card carries the same line and the list reads the same from top to bottom.
+
+`npm run test:recruitment-pipeline` — thirteen checks, including that the
+books are left exactly as they were found.
+
 ## The rest of the module
 
 - The recruiter's page is `/recruitment`, and it reads every candidate, every
