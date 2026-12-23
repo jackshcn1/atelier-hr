@@ -672,6 +672,11 @@ await check('an administrator can reduce a variance by hand, and it is kept', as
   assert.ok(stored, 'the adjustment was not written');
   assert.equal(Number(stored.amount), 500);
   assert.match(stored.note, /Verify day closing/);
+  // **The adjustment says who made it.** A record that says nothing about who
+  // did it is not a record — the name is on the row, or the email if the app
+  // knows no name (the rule in `lib/actor.js`).
+  assert.ok(stored.created_by, 'the adjustment does not say who made it');
+  assert.ok(stored.created_by_name, 'the adjustment does not say by name who made it');
 
   const after = await readDay();
   assert.equal(after.figures.cash.explained, Number(before.figures.cash.explained) + 500);
