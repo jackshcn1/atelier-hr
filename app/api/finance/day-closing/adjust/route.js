@@ -60,13 +60,15 @@ export async function POST(request) {
     }
 
     // Who is writing it down. The name is on the row, so the adjustment reads
-    // the same way in a year as it does today.
+    // the same way in a year as it does today — and the email stands in when
+    // the app knows no name, because a record that says nothing about who
+    // made it is not a record (the rule in `lib/actor.js`).
     const { data: person } = await supabase
       .from('profiles')
-      .select('display_name')
+      .select('display_name, email')
       .eq('id', profile.id)
       .maybeSingle();
-    const authorName = person?.display_name || profile.display_name || null;
+    const authorName = person?.display_name || person?.email || profile.email || null;
 
     const rows = Array.isArray(body.adjustments) ? body.adjustments : [];
     const written = [];

@@ -758,6 +758,10 @@ await check('an administrator may put a mistake right, and it is written down', 
   assert.equal(record.reason, 'the amount was wrong');
   assert.equal(record.voucher_no, entry.voucher_no);
   if (!record.created_by) throw new Error('the correction does not say who made it');
+  // **And it says by name.** A record that says nothing about who did it is
+  // not a record — the name is on the row, or the email if the app knows no
+  // name (the rule in `lib/actor.js`).
+  if (!record.created_by_name) throw new Error('the correction does not say by name who made it');
   if (!record.created_at) throw new Error('the correction does not say when');
 });
 
@@ -887,6 +891,7 @@ await check('an entry may be taken out of the float, and it is written down', as
   assert.equal(Number(record.removed_amount), 100);
   assert.equal(record.voucher_no, entry.voucher_no);
   if (!record.created_by) throw new Error('the removal does not say who made it');
+  if (!record.created_by_name) throw new Error('the removal does not say by name who made it');
 });
 
 await check('a removal says why', async () => {

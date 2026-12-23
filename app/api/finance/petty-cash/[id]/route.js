@@ -64,14 +64,21 @@ function sheetRefusal(entry) {
   );
 }
 
-/** The name of the person making the change, so the record says who. */
+/**
+ * The name of the person making the change, so the record says who.
+ *
+ * **The name, or the email if the app knows no name.** A record of what was
+ * done is only worth keeping if it says who did it — and an account with no
+ * display name would leave the record saying nothing at all. The rule is the
+ * one in `lib/actor.js`.
+ */
 async function authorName(supabase, profile) {
   const { data } = await supabase
     .from('profiles')
-    .select('display_name')
+    .select('display_name, email')
     .eq('id', profile.id)
     .maybeSingle();
-  return data?.display_name || profile.display_name || null;
+  return data?.display_name || data?.email || profile.email || null;
 }
 
 export async function PATCH(request, { params }) {
