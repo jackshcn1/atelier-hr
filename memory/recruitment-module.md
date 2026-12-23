@@ -101,6 +101,12 @@ Seven of the twenty-six candidates were in that state (23 December 2026):
 **in the book, against no position**. The one position on the books is
 `JL0001 · Head Chef`.
 
+**On the owner's word, all seven were put against Head Chef on 23 December
+2026** — the owner confirmed they were Head Chef candidates and that the
+only need on the books was Head Chef. All twenty-six candidates are now
+against `JL0001`, every one at stage `applied`, and nobody is against no
+position.
+
 Now the boxes are read on an edit too: a position newly ticked is put on, and
 a position no longer ticked is taken off. A position ticked and unticked in
 one go keeps the stage it was at.
