@@ -96,6 +96,52 @@ ask again. A blank field is left alone — a blank means "not said", not
 - The stage a candidate is at runs `applied` → `interview_scheduled` →
   `interview_completed` → `offered` → `accepted`, with `talent_pool` and
   `rejected` as the two ways out of the pipeline.
-- The CV is uploaded to the Supabase Storage bucket `documents`, under
-  `resumes/`. **The bucket is not public** — the anon key is refused a
-  download.
+## The CV, and how it is opened
+
+The CV is uploaded to the Supabase Storage bucket `documents`, under
+`resumes/`. **The bucket is not public** — the anon key is refused a
+download.
+
+**The path is written onto the candidate's row as `cv_url`, and for months
+that was the end of it.** The file was uploaded, kept, and had **no way of
+being opened**: the Recruitment page had no control that served it, so a
+recruiter looking at the Head Chef pipeline could see that a candidate had
+a CV and could not get at it. The files were there all along — all 26 of
+them, every one matching the row it belonged to.
+
+**The site serves it back, the way it serves a petty cash receipt from the
+restaurant's Drive.** `/api/recruitment/cv/<candidate id>`:
+
+- **The path is never taken from the request.** The request names a
+  candidate and nothing else; the path is read from that candidate's own
+  row, so the route cannot be used as a way to read anything else in the
+  bucket. The path is also checked to be one of the site's own
+  `resumes/…` paths before it is read, because the bucket holds more than
+  CVs.
+- **The gate is `view_recruitment`** — the same read permission the
+  pipeline itself is behind.
+- **The file goes out named after the candidate**, not after itself. The
+  upload stored it under a name of its own making
+  (`resumes/1793257152769_47bd2.pdf`) and the original name of the file was
+  never kept, so a CV that downloaded as `1793257152769_47bd2.pdf` was not a
+  document anybody could file. It goes out as
+  `CAN0023-Rakesh-Kunwar.pdf`.
+- A candidate with no CV, and a candidate who is not in the book, are both
+  told so; an id that names nobody is refused.
+
+**The page shows it in three places:** a **View CV →** on every card of the
+pipeline, a **CV / Resume** panel in the candidate's own profile modal
+(which says plainly when there is no file), and a **CV** column in the
+Talent Pool and Rejected tables.
+
+`npm run test:recruitment-cv` holds this to its word — eight checks,
+including that the bytes served are the bytes the candidate's own row
+points at.
+
+**A note for whoever writes the next test in this module:** the service key
+the server holds **cannot write to `candidates`** — the row-level rules on
+that table are written for `authenticated`, and the key is refused by them.
+A candidate is entered by a signed-in person in the browser, so a test that
+needs one signs in as the browser does (the anon key and a session) rather
+than through the service client.
+

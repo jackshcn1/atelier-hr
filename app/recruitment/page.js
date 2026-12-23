@@ -868,15 +868,29 @@ function RecruitmentContent() {
                     </div>
 
                     {/* Footer score & interview status */}
-                    <div className="mt-5 pt-3 border-t border-rule-soft flex items-center justify-between text-xs">
-                      <div>
+                    <div className="mt-5 pt-3 border-t border-rule-soft flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+                      <div className="shrink-0">
                         {avgScore ? (
                           <span className="pill-good">{avgScore} / 5.0</span>
                         ) : (
-                          <span className="text-2xs text-ink-muted">No evaluations yet</span>
+                          <span className="text-2xs text-ink-muted whitespace-nowrap">No evaluations yet</span>
                         )}
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 items-center justify-end flex-wrap">
+                        {cand.cv_url ? (
+                          <a
+                            href={`/api/recruitment/cv/${cand.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={e => e.stopPropagation()}
+                            className="text-2xs text-accent font-medium underline hover:text-accent/80 whitespace-nowrap"
+                            title={`Open ${cand.first_name}'s CV`}
+                          >
+                            View CV →
+                          </a>
+                        ) : (
+                          <span className="text-2xs text-ink-muted whitespace-nowrap">No CV</span>
+                        )}
                         <button
                           onClick={e => {
                             e.stopPropagation();
@@ -896,12 +910,12 @@ function RecruitmentContent() {
                             });
                             setShowCandidateModal(true);
                           }}
-                          className="btn-secondary text-2xs py-1"
+                          className="btn-secondary text-2xs py-1 whitespace-nowrap"
                           title="Edit candidate details"
                         >
                           Edit
                         </button>
-                        <span className="text-2xs text-ink-muted underline hover:text-accent cursor-pointer" onClick={e => { e.stopPropagation(); setSelectedCandidate(cand); }}>
+                        <span className="text-2xs text-ink-muted underline hover:text-accent cursor-pointer whitespace-nowrap" onClick={e => { e.stopPropagation(); setSelectedCandidate(cand); }}>
                           View Details →
                         </span>
                       </div>
@@ -1017,7 +1031,7 @@ function RecruitmentContent() {
               <table className="w-full text-left">
                 <thead>
                   <tr className="bg-page">
-                    {['Serial', 'Candidate Name', 'Source', 'Phone', 'Avg Score', 'Expected Salary', activeTab === 'rejected' ? 'Reject Reason' : 'Action'].map(h => (
+                    {['Serial', 'Candidate Name', 'Source', 'Phone', 'Avg Score', 'Expected Salary', 'CV', activeTab === 'rejected' ? 'Reject Reason' : 'Action'].map(h => (
                       <th key={h} className="table-head">{h}</th>
                     ))}
                   </tr>
@@ -1042,6 +1056,21 @@ function RecruitmentContent() {
                         <td className="table-cell font-medium text-ink">{avgScore}</td>
                         <td className="table-cell text-ink">
                           {cand.expected_fixed_salary ? `₹${Number(cand.expected_fixed_salary).toLocaleString('en-IN')}` : '—'}
+                        </td>
+                        <td className="table-cell">
+                          {cand.cv_url ? (
+                            <a
+                              href={`/api/recruitment/cv/${cand.id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={e => e.stopPropagation()}
+                              className="text-2xs text-accent font-medium underline hover:text-accent/80 whitespace-nowrap"
+                            >
+                              View CV →
+                            </a>
+                          ) : (
+                            <span className="text-2xs text-ink-muted">—</span>
+                          )}
                         </td>
                         <td className="table-cell">
                           {activeTab === 'rejected' ? (
@@ -1518,6 +1547,30 @@ function RecruitmentContent() {
             </div>
 
             <div className="space-y-6 text-xs">
+              {/* The CV — the file attached when this candidate was added. */}
+              <div className="panel p-4 bg-page">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="font-medium text-ink">CV / Resume</div>
+                    <div className="text-2xs text-ink-muted mt-0.5">
+                      {selectedCandidate.cv_url
+                        ? 'The file attached when this candidate was added.'
+                        : 'No file was attached to this candidate.'}
+                    </div>
+                  </div>
+                  {selectedCandidate.cv_url ? (
+                    <a
+                      href={`/api/recruitment/cv/${selectedCandidate.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-secondary text-xs"
+                    >
+                      View CV →
+                    </a>
+                  ) : null}
+                </div>
+              </div>
+
               {/* Shareable Evaluation Link Box */}
               <div className="panel p-4 bg-page">
                 <div className="flex flex-wrap items-center justify-between gap-3">
