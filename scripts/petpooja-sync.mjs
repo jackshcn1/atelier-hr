@@ -22,7 +22,7 @@ import {
 import { parseCustomerFeedback } from '../lib/feedbackParsers.js';
 import { fetchGoogleSheetsData } from '../lib/googleSheetsService.js';
 import { sendFailureEmail } from '../lib/notificationService.js';
-import { parsePurchaseInvoices, parsePurchaseReturns } from '../lib/expenseParsers.js';
+import { parsePurchaseInvoices, parsePurchaseReturns, parseExportDate } from '../lib/expenseParsers.js';
 import { cleanVendorName, mergePetpoojaBill } from '../lib/expenseHelpers.js';
 import { vendorNameKey, sameSupplier } from '../lib/vendorName.js';
 import { resolvePeriod, ruleFor, vendorRuleMap } from '../lib/costPeriod.js';
@@ -810,6 +810,95 @@ function dumpReportRows(name, rows) {
   } catch (e) {
     console.warn(`  🧾 Could not save raw report rows: ${e.message}`);
   }
+}
+
+/**
+ * The window a report may be compared with.
+ *
+ * A report that did not cover the window it was asked about cannot say that a
+ * bill is gone — it simply did not look at it. So the window the report
+ * really covered bounds the comparison: a bill outside it is not compared at
+ * all, and a report that says nothing about the window compares nothing.
+ *
+ * @param {{from: string, to: string}|null} covered the window the report
+ *   really covered, as the page held it
+ * @param {string} from the window that was asked for
+ * @param {string} to the end of that window
+ * @returns {{from: string, to: string}|null} the window to compare, or null
+ *   when there is nothing that may be compared
+ */
+export function comparisonWindow(covered, from, to) {
+  if (!covered || !covered.from || !covered.to) return null;
+  const windowFrom = covered.from > from ? covered.from : from;
+  const windowTo = covered.to < to ? covered.to : to;
+  if (windowFrom > windowTo) return null;
+  return { from: windowFrom, to: windowTo };
+}
+
+/**
+ * Which of a page's inputs are the report's own From and To boxes.
+ *
+ * Petpooja's reports keep the window they cover in two boxes, and the class
+ * it gives them is `set-calendar`. **Some pages hide those boxes behind a
+ * date-range control** — the Debit Notes list is one of them — so a box that
+ * cannot be seen is still a box: the page reads its value when the search is
+ * clicked.
+ *
+ * The pair is only taken when the two boxes are clearly a pair, so a page
+ * with some other box of the same class is not written to by mistake.
+ *
+ * @param {Array<{index?: number, id?: string, name?: string, cls?: string, value?: string}>} inputs
+ *   every input on the page
+ * @returns {{from: object, to: object}|null} the pair, or null when the page
+ *   has no such pair
+ */
+export function reportDateBoxes(inputs) {
+  const boxes = (inputs || []).filter((el) => String(el.cls || '').includes('set-calendar'));
+  if (boxes.length < 2) return null;
+
+  const words = (el) => `${el.id || ''} ${el.name || ''}`.toLowerCase();
+
+  const from = boxes.find((el) => /start|from/.test(words(el)));
+  const to =
+    boxes.find((el) => el !== from && /end/.test(words(el))) ||
+    boxes.find((el) => el !== from && /todate|_to\b|\bto\b/.test(words(el)));
+
+  if (from && to) return { from, to };
+
+  // Exactly two boxes of that class and nothing to tell them apart: the From
+  // box comes before the To box on the page, so that is the order they are in.
+  if (boxes.length === 2) return { from: boxes[0], to: boxes[1] };
+
+  return null;
+}
+
+/**
+ * The words a page wants a date in.
+ *
+ * The format is read from the box that is already there, because every page
+ * writes its dates in its own way: "18 Dec 2026" on the Debit Notes list,
+ * "18/12/2026" or "2026-12-18" on the others.
+ *
+ * @param {string} currentValue what the box holds now
+ * @param {{iso: string, dmyWords: string, dmySlash: string, dmyHyphen: string}} startDates
+ * @param {{iso: string, dmyWords: string, dmySlash: string, dmyHyphen: string}} endDates
+ * @returns {{from: string, to: string}} the two dates, in the page's own words
+ */
+export function dateWordsForPage(currentValue, startDates, endDates) {
+  const val = String(currentValue || '');
+  if (val.match(/[A-Za-z]{3}/)) {
+    return { from: startDates.dmyWords, to: endDates.dmyWords };
+  }
+  if (val.includes('/')) {
+    return { from: startDates.dmySlash, to: endDates.dmySlash };
+  }
+  if (val.includes('-') && val.split('-')[0].length === 2) {
+    return { from: startDates.dmyHyphen, to: endDates.dmyHyphen };
+  }
+  if (val.includes(':')) {
+    return { from: `${startDates.iso} 00:00:00`, to: `${endDates.iso} 23:59:59` };
+  }
+  return { from: startDates.iso, to: endDates.iso };
 }
 
 // Calculate active 20th–19th payroll cycle (e.g. 2026-09-20 to 2026-10-19 when today is Sep 29)
@@ -1883,17 +1972,44 @@ export async function runPetpoojaSync(options = {}) {
    * A deleted document leaves no trace at all, so that is a weaker signal
    * than a cancellation: the bill is flagged at the first refresh and
    * removed only if it is still missing at the next one.
+   *
+   * **A report that did not cover the window cannot say that a bill is gone.**
+   *
+   * That is not a theory. The Debit Notes list hid its own date boxes behind
+   * a date-range control for a while, so the pull never set the window and the
+   * report came back with the seven days the page opens with — while the
+   * refresh was comparing it with ninety days of bills. Every debit note
+   * older than seven days would have looked like a note Petpooja no longer
+   * has, and the second refresh would have taken them out of the books.
+   *
+   * So the window the report really covered is passed in, and only the bills
+   * inside that window are compared. When the window is not known, nothing is
+   * compared at all: a report that says nothing about a bill must never be
+   * read as a bill being deleted.
+   *
+   * @param {object} supabase a service-role client
+   * @param {{kind?: 'bill'|'credit', reportRows: object[], from: string, to: string,
+   *   covered?: {from: string, to: string}|null}} input
    */
-  async function reconcileRefresh(supabase, { kind, reportRows, from, to }) {
+  async function reconcileRefresh(supabase, { kind, reportRows, from, to, covered = null }) {
     const columns =
       'id, vendor_name, invoice_number, amount, invoice_date, payment_status, debit_note, source, description';
+
+    const window = comparisonWindow(covered, from, to);
+    if (!window) {
+      console.log(
+        '  ⚠️ The report did not say which window it covered — nothing is compared with the books, ' +
+          'so nothing is taken out of them.',
+      );
+      return { skipped: true, kind, from, to };
+    }
 
     const bookRows = await readAllRows((fromRow, toRow) =>
       supabase
         .from('expenses')
         .select(columns)
-        .gte('invoice_date', from)
-        .lte('invoice_date', to)
+        .gte('invoice_date', window.from)
+        .lte('invoice_date', window.to)
         .in('source', ['petpooja', 'existing'])
         .order('id')
         .range(fromRow, toRow)
@@ -2199,12 +2315,17 @@ export async function runPetpoojaSync(options = {}) {
 //
 // A download that times out is NOT retried here — that is a different
 // problem, and repeating it would only burn the time the function has.
-async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch = null) {
+//
+// `windowOut` is filled with the window the report really covered. A report
+// that covered a different window than the one asked for cannot be compared
+// with the books: every bill outside it would look like a bill Petpooja no
+// longer has, and the refresh would take the bill out of the books.
+async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch = null, windowOut = null) {
       const watch = startMemoryWatch(`fetching ${reportName}`, browserPid);
       try {
         for (let attempt = 1; attempt <= 2; attempt++) {
           try {
-            return await fetchCustomReportOnce(url, reportName, queryCycle, sheetMatch);
+            return await fetchCustomReportOnce(url, reportName, queryCycle, sheetMatch, windowOut);
           } catch (err) {
             const browserDied = /closed|Target closed|browser has been closed/i.test(err.message || '');
             // A page that never finished rendering is the same kind of problem:
@@ -2222,7 +2343,7 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
       }
     }
 
-    async function fetchCustomReportOnce(url, reportName, queryCycle = cycle, sheetMatch = null) {
+    async function fetchCustomReportOnce(url, reportName, queryCycle = cycle, sheetMatch = null, windowOut = null) {
       const readRows = (buffer) => {
         const sheets = parseWorkbookSheets(buffer);
         if (sheetMatch) {
@@ -2337,61 +2458,128 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
       const startDates = formatDates(queryCycle.start);
       const endDates = formatDates(queryCycle.queryEnd || queryCycle.end);
 
-      // 1. Fill Date Range if datepicker inputs are present
+      // 1. Set the window this report covers.
+      //
+      // A Petpooja report keeps the window it covers in two boxes, and there
+      // are two ways to find them:
+      //
+      //  - **The report's own From / To boxes**, which the class `set-calendar`
+      //    names. Some pages hide them behind a date-range control — the Debit
+      //    Notes list is one — so they are on the page but not in view. A box
+      //    that cannot be seen is still a box: the page reads its value when
+      //    the search is clicked, so it is written whether it is in view or not.
+      //  - **Two boxes a reader can see**, which is what the older report
+      //    pages have.
+      //
+      // **The window is read back from the page.** A report that covered a
+      // different window than the one asked for cannot be compared with the
+      // books: every bill outside it would look like a bill Petpooja no
+      // longer has, and the refresh would take that bill out of the books.
       try {
-        const dateInputLocators = await page.locator('input.start_fromdate:visible, input.set-calendar:visible, input.reportsatrtdate:visible, input[name*="date" i]:visible, input[id*="date" i]:visible, input[type="text"]:visible').all();
+        const covered = { from: null, to: null };
 
-        if (dateInputLocators.length >= 2) {
-          // Remove readonly attribute so inputs can be edited
-          await dateInputLocators[0].evaluate(el => el.removeAttribute('readonly'));
-          await dateInputLocators[1].evaluate(el => el.removeAttribute('readonly'));
+        const pageInputs = await page.evaluate(() =>
+          [...document.querySelectorAll('input')].map((el, index) => ({
+            index,
+            id: el.id || '',
+            name: el.name || '',
+            cls: (el.className || '').toString(),
+            value: el.value || '',
+          })),
+        );
 
-          const val0 = (await dateInputLocators[0].inputValue().catch(() => '')) || (await dateInputLocators[0].getAttribute('placeholder').catch(() => '')) || '';
+        const pair = reportDateBoxes(pageInputs);
 
-          let sVal = startDates.iso;
-          let eVal = endDates.iso;
+        if (pair) {
+          // The words a page wants a date in are read from the box that is
+          // already there: "18 Dec 2026" on the Debit Notes list, "2026-12-18"
+          // elsewhere.
+          const words = dateWordsForPage(pair.from.value, startDates, endDates);
 
-          if (val0.match(/[A-Za-z]{3}/)) {
-            sVal = startDates.dmyWords;
-            eVal = endDates.dmyWords;
-          } else if (val0.includes('/') || (val0.includes('-') && val0.split('-')[0].length === 2)) {
-            sVal = val0.includes('/') ? startDates.dmySlash : startDates.dmyHyphen;
-            eVal = val0.includes('/') ? endDates.dmySlash : endDates.dmyHyphen;
-          } else if (val0.includes(':')) {
-            sVal = `${startDates.iso} 00:00:00`;
-            eVal = `${endDates.iso} 23:59:59`;
+          const written = await page.evaluate(
+            ({ fromIndex, toIndex, sVal, eVal }) => {
+              const inputs = [...document.querySelectorAll('input')];
+              const write = (el, value) => {
+                if (!el) return '';
+                el.removeAttribute('readonly');
+                el.value = value;
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+                return el.value;
+              };
+              return {
+                from: write(inputs[fromIndex], sVal),
+                to: write(inputs[toIndex], eVal),
+              };
+            },
+            { fromIndex: pair.from.index, toIndex: pair.to.index, sVal: words.from, eVal: words.to },
+          );
+
+          const readFrom = parseExportDate(written.from);
+          const readTo = parseExportDate(written.to);
+          if (readFrom && readTo) {
+            covered.from = readFrom;
+            covered.to = readTo;
+            console.log(`  ✓ Set date range: ${written.from} to ${written.to}`);
+          } else {
+            console.log('  ⚠️ The page would not take the window that was asked for.');
           }
+        } else {
+          const dateInputLocators = await page.locator('input.start_fromdate:visible, input.set-calendar:visible, input.reportsatrtdate:visible, input[name*="date" i]:visible, input[id*="date" i]:visible, input[type="text"]:visible').all();
 
-          // Visibly type dates into the input fields
-          await dateInputLocators[0].click({ force: true });
-          await dateInputLocators[0].fill(sVal);
-          await dateInputLocators[0].evaluate((el, v) => {
-            el.value = v;
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-            el.dispatchEvent(new Event('change', { bubbles: true }));
-            if (window.jQuery) {
-              try { window.jQuery(el).datepicker('setDate', v); } catch(e){}
+          if (dateInputLocators.length >= 2) {
+            // Remove readonly attribute so inputs can be edited
+            await dateInputLocators[0].evaluate(el => el.removeAttribute('readonly'));
+            await dateInputLocators[1].evaluate(el => el.removeAttribute('readonly'));
+
+            const val0 = (await dateInputLocators[0].inputValue().catch(() => '')) || (await dateInputLocators[0].getAttribute('placeholder').catch(() => '')) || '';
+
+            const words = dateWordsForPage(val0, startDates, endDates);
+            const sVal = words.from;
+            const eVal = words.to;
+
+            // Visibly type dates into the input fields
+            await dateInputLocators[0].click({ force: true });
+            await dateInputLocators[0].fill(sVal);
+            await dateInputLocators[0].evaluate((el, v) => {
+              el.value = v;
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+              el.dispatchEvent(new Event('change', { bubbles: true }));
+              if (window.jQuery) {
+                try { window.jQuery(el).datepicker('setDate', v); } catch(e){}
+              }
+            }, sVal);
+
+            await dateInputLocators[1].click({ force: true });
+            await dateInputLocators[1].fill(eVal);
+            await dateInputLocators[1].evaluate((el, v) => {
+              el.value = v;
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+              el.dispatchEvent(new Event('change', { bubbles: true }));
+              if (window.jQuery) {
+                try { window.jQuery(el).datepicker('setDate', v); } catch(e){}
+              }
+            }, eVal);
+
+            console.log(`  ✓ Set date range: ${sVal} to ${eVal}`);
+
+            // The window is read back from the page for the same reason as
+            // above: the report covers the window the page holds.
+            const readFrom = parseExportDate(await dateInputLocators[0].inputValue().catch(() => ''));
+            const readTo = parseExportDate(await dateInputLocators[1].inputValue().catch(() => ''));
+            if (readFrom && readTo) {
+              covered.from = readFrom;
+              covered.to = readTo;
             }
-          }, sVal);
 
-          await dateInputLocators[1].click({ force: true });
-          await dateInputLocators[1].fill(eVal);
-          await dateInputLocators[1].evaluate((el, v) => {
-            el.value = v;
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-            el.dispatchEvent(new Event('change', { bubbles: true }));
-            if (window.jQuery) {
-              try { window.jQuery(el).datepicker('setDate', v); } catch(e){}
-            }
-          }, eVal);
-
-          console.log(`  ✓ Set date range: ${sVal} to ${eVal}`);
-
-          // Dismiss calendar popup if it stayed open
-          await page.keyboard.press('Escape');
-          await page.locator('label, h1, h2, h3, .page-title, th, .card-header').first().click({ force: true }).catch(() => {});
-          await page.waitForTimeout(500);
+            // Dismiss calendar popup if it stayed open
+            await page.keyboard.press('Escape');
+            await page.locator('label, h1, h2, h3, .page-title, th, .card-header').first().click({ force: true }).catch(() => {});
+            await page.waitForTimeout(500);
+          }
         }
+
+        if (windowOut) windowOut.covered = covered.from && covered.to ? covered : null;
 
         // If on All Orders / Corporate GSTN summary page, click "Show All" or "Search"
         if (url.includes('all_restaurant_orders')) {
@@ -3707,7 +3895,10 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
         // `purchase_invoice_list` address no longer exists and answers
         // "Not found :(".
         const purchaseInvoiceUrl = 'https://inventory.petpooja.com/inventories/purchase_list/';
-        const purchaseRows = await fetchCustomReport(purchaseInvoiceUrl, 'Purchase Invoices', cycle);
+        // The window the report really covered — the page holds it, and a
+        // report that covered another window cannot be compared with the books.
+        const purchaseWindow = {};
+        const purchaseRows = await fetchCustomReport(purchaseInvoiceUrl, 'Purchase Invoices', cycle, null, purchaseWindow);
 
         // The raw export, when asked for.
         //
@@ -3768,6 +3959,7 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
                 reportRows: purchaseResult.invoices,
                 from: cycle.start,
                 to: cycle.end,
+                covered: purchaseWindow.covered || null,
               });
             }
 
@@ -3797,7 +3989,10 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
         await openInventoryModule();
 
         const purchaseReturnUrl = 'https://inventory.petpooja.com/inventories/purchase_return_list/';
-        const returnRows = await fetchCustomReport(purchaseReturnUrl, 'Purchase Returns', cycle);
+        // The window the report really covered — the page holds it, and a
+        // report that covered another window cannot be compared with the books.
+        const returnWindow = {};
+        const returnRows = await fetchCustomReport(purchaseReturnUrl, 'Purchase Returns', cycle, null, returnWindow);
 
         // The raw export, when asked for.
         if (String(process.env.SYNC_DUMP_ROWS || '').toLowerCase() === 'true') {
@@ -3871,6 +4066,7 @@ async function fetchCustomReport(url, reportName, queryCycle = cycle, sheetMatch
                 reportRows: returnsResult.returns,
                 from: cycle.start,
                 to: cycle.end,
+                covered: returnWindow.covered || null,
               });
             }
 
