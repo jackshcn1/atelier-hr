@@ -273,6 +273,45 @@ function RecruitmentContent() {
           .update(candidatePayload)
           .eq('id', editingCandidateId);
         if (upErr) throw upErr;
+
+        // **The positions this candidate is against.**
+        //
+        // The tick boxes in the form were read when a candidate was first
+        // created and then **never read again**: on an edit they were shown,
+        // and whatever was ticked was thrown away. So a candidate added
+        // without a position could never be put into the pipeline at all —
+        // and the form said otherwise, which is worse than saying nothing.
+        //
+        // So the boxes are read now too: a position newly ticked is put on,
+        // and a position no longer ticked is taken off.
+        const wanted = (newCandidateForm.mapped_listing_ids || []).map(Number);
+        const current = mappings.filter(m => m.candidate_id === editingCandidateId);
+        const currentIds = current.map(m => m.job_listing_id);
+        // A position ticked and unticked in one go keeps the stage it was at.
+        const stageBefore = new Map(current.map(m => [m.job_listing_id, m.stage]));
+
+        const toTakeOff = current.filter(m => !wanted.includes(m.job_listing_id));
+        if (toTakeOff.length) {
+          const { error: offErr } = await supabase
+            .from('candidate_job_mapping')
+            .delete()
+            .in('id', toTakeOff.map(m => m.id));
+          if (offErr) throw offErr;
+        }
+
+        const toPutOn = wanted.filter(id => !currentIds.includes(id));
+        if (toPutOn.length) {
+          const { error: onErr } = await supabase.from('candidate_job_mapping').insert(
+            toPutOn.map(id => ({
+              candidate_id: editingCandidateId,
+              job_listing_id: id,
+              stage: stageBefore.get(id)
+                || (newCandidateForm.interview_date ? 'interview_scheduled' : 'applied'),
+            })),
+          );
+          if (onErr) throw onErr;
+        }
+
         setMessage(`✓ Candidate ${newCandidateForm.first_name} updated.`);
       } else {
         // Generate sequential serial CAN0001, CAN0002...
@@ -864,6 +903,14 @@ function RecruitmentContent() {
                             </div>
                           );
                         })}
+                        {/* A candidate who is in the book but against no position
+                            still says so, so every card carries the same line
+                            and the list reads the same from top to bottom. */}
+                        {candMappings.length === 0 && (
+                          <div className="text-2xs rounded-control border border-rule-soft px-2 py-1 bg-page flex items-center gap-1.5">
+                            <span className="text-ink-muted">Not against a position</span>
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -1592,8 +1639,16 @@ function RecruitmentContent() {
               {/* Mappings & Stage Progression */}
               <div>
                 <h3 className="font-serif text-base text-ink mb-2.5">Mapped Headcount Positions</h3>
-                <div className="space-y-3">
-                  {mappings.filter(m => m.candidate_id === selectedCandidate.id).map(m => {
+                {mappings.filter(m => m.candidate_id === selectedCandidate.id).length === 0 ? (
+                  <div className="note py-6 text-center">
+                    <p className="text-ink">Not against any position yet.</p>
+                    <p className="mt-1 text-2xs">
+                      Open the edit form and tick the position to put them in the pipeline.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {mappings.filter(m => m.candidate_id === selectedCandidate.id).map(m => {
                     const listing = jobListings.find(l => l.id === m.job_listing_id);
                     const stageObj = STAGES.find(s => s.id === m.stage);
 
@@ -1637,7 +1692,8 @@ function RecruitmentContent() {
                       </div>
                     );
                   })}
-                </div>
+                  </div>
+                )}
               </div>
 
               {/* Interview Evaluations Scorecard */}
@@ -1753,7 +1809,12 @@ function RecruitmentContent() {
                         source_details: selectedCandidate.source === 'Other' ? (selectedCandidate.source_details || '') : '',
                         referred_by_employee_id: selectedCandidate.referred_by_employee_id || '',
                         interview_date: selectedCandidate.interview_date || '',
-                        mapped_listing_ids: [],
+                        // The positions they are already against — the same
+                        // prefill the card's own Edit button uses. An empty
+                        // list here would show the tick boxes unticked for a
+                        // candidate who is in the pipeline, and saving would
+                        // take the position off.
+                        mapped_listing_ids: mappings.filter(m => m.candidate_id === selectedCandidate.id).map(m => m.job_listing_id),
                         expected_salary: selectedCandidate.expected_fixed_salary ? String(selectedCandidate.expected_fixed_salary) : '',
                         current_salary: selectedCandidate.current_salary ? String(selectedCandidate.current_salary) : ''
                       });
