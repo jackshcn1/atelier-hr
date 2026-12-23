@@ -15,7 +15,7 @@ import {
   emptyNote,
   BILL_CARDS,
 } from '../../../lib/financeBills.js';
-import { dueBySupplier } from '../../../lib/debitNotes.js';
+import { dueBySupplier, dueWorking, payableWorking } from '../../../lib/debitNotes.js';
 
 // The link to the invoice itself. Only a Drive link is followed — anything
 // else is not a link we put there.
@@ -764,10 +764,15 @@ export default function BillsPage() {
             </p>
             <p className="text-ink text-3xl font-medium">₹{grandUnpaid.toLocaleString('en-IN')}</p>
             <p className="text-xs text-ink-soft mt-1">
-              {unpaidCount} unpaid bill(s){' '}
-              {grandReturnsOpen > 0 &&
-                `· ₹${grandUnpaidGross.toLocaleString('en-IN')} less ₹${grandReturnsOpen.toLocaleString('en-IN')} of goods returned`}
+              {unpaidCount} unpaid bill(s)
+              {grandReturns > 0 && ` · ${payableWorking(grandUnpaidGross, grandReturnsOpen, true)}`}
             </p>
+            {grandReturns > grandReturnsOpen && (
+              <p className="text-xs text-ink-muted mt-0.5">
+                ₹{(grandReturns - grandReturnsOpen).toLocaleString('en-IN')} of debit notes belong to
+                bills already settled
+              </p>
+            )}
           </button>
           <button
             type="button"
@@ -1115,11 +1120,14 @@ export default function BillsPage() {
           <div className="space-y-3">
             {visible.map((line) => {
               const isOpen = openVendor === line.vendor;
+              // **The working behind the figure** — what is owed, less the
+              // debit notes that come off it.
+              const working = dueWorking(line);
               return (
                 <div key={line.vendor} className="panel bg-surface border border-rule rounded-card overflow-hidden">
                   <button
                     onClick={() => setOpenVendor(isOpen ? null : line.vendor)}
-                    className="w-full flex items-center justify-between gap-4 p-5 text-left hover:bg-page"
+                    className="w-full flex items-start justify-between gap-4 p-5 text-left hover:bg-page"
                   >
                     <div className="min-w-0">
                       <p className="font-medium text-ink truncate">{line.vendor}</p>
@@ -1128,17 +1136,32 @@ export default function BillsPage() {
                         {line.oldestDate && ` · oldest ${line.oldestDate}`}
                       </p>
                     </div>
+
+                    {/* **The net payable is the boldest thing on the line** — it
+                        is what the restaurant owes this supplier — and the
+                        working sits right below it, because a figure nobody can
+                        check is a figure they have to take on trust.
+
+                        A debit note that does not come off is named too: a
+                        supplier with ₹2,28,309 of debit notes that were
+                        settled along with the bills they belong to must not
+                        read as a supplier with no debit notes at all. */}
                     <div className="text-right shrink-0">
                       {line.net !== 0 && (
-                        <p className="font-medium text-bad">₹{line.net.toLocaleString('en-IN')}</p>
-                      )}
-                      {line.returnsOpen > 0 && (
-                        <p className="text-xs text-ink-soft">
-                          less ₹{line.returnsOpen.toLocaleString('en-IN')} returned
+                        <p className="font-serif text-2xl lg:text-3xl text-bad font-medium leading-tight">
+                          ₹{line.net.toLocaleString('en-IN')}
                         </p>
                       )}
+                      {line.unpaid > 0 && (
+                        <p className="text-xs text-ink-soft mt-1">{working.working}</p>
+                      )}
+                      {working.settledNote && (
+                        <p className="text-xs text-ink-muted mt-0.5">{working.settledNote}</p>
+                      )}
                       {line.paid > 0 && (
-                        <p className="text-xs text-ink-soft">₹{line.paid.toLocaleString('en-IN')} paid</p>
+                        <p className="text-xs text-ink-soft mt-1">
+                          ₹{line.paid.toLocaleString('en-IN')} paid
+                        </p>
                       )}
                     </div>
                   </button>

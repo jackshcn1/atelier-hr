@@ -28,7 +28,7 @@ import {
   emptyNote,
   BILL_CARDS,
 } from '../lib/financeBills.js';
-import { dueBySupplier } from '../lib/debitNotes.js';
+import { dueBySupplier, dueWorking, payableWorking, rupees } from '../lib/debitNotes.js';
 
 let passed = 0;
 async function check(name, fn) {
@@ -248,6 +248,87 @@ await check('a supplier with only goods returned is not owed anything', () => {
   assert.equal(dull.net, 0);
   assert.equal(dull.returns, 400, 'the goods are still on the books');
   assert.equal(supplierMatchesFilter(dull, 'owed'), false, 'but no bill is open');
+});
+
+// ---- The working behind the net payable ------------------------------------
+//
+// **What is owed is the total dues less the debit notes that come off them**,
+// and the working is shown beside the figure — because a figure nobody can
+// check is a figure they have to take on trust.
+//
+// The owner saw two suppliers on the same list, one of them showing a
+// deduction and the other showing nothing, and nothing said why. Both had
+// debit notes; the notes fell in different periods.
+
+await check('the working shows the dues and the debit notes that come off', () => {
+  const bright = SUPPLIERS.find((line) => line.name === 'Bright Ltd');
+  const working = dueWorking(bright);
+  assert.equal(working.dues, 2000, 'the dues');
+  assert.equal(working.off, 300, 'the debit note that comes off');
+  assert.equal(working.net, 1700, 'what is owed');
+  assert.equal(working.working, '₹2,000 dues − ₹300 debit notes');
+});
+
+await check('a supplier with no debit notes at all is shown as its dues', () => {
+  const fresh = SUPPLIERS.find((line) => line.name === 'Fresh Co');
+  const working = dueWorking(fresh);
+  assert.equal(working.working, '₹1,000 dues');
+  assert.equal(working.settledNote, '', 'there is nothing to explain');
+});
+
+await check('the net payable is the dues less the debit notes that come off', () => {
+  for (const line of SUPPLIERS) {
+    const working = dueWorking(line);
+    assert.equal(
+      working.net,
+      working.dues - working.off,
+      `the working does not add up for ${line.name}`,
+    );
+  }
+});
+
+await check('a debit note from the settled period does not come off, and is named', () => {
+  // **The case the owner asked about.** The bills were paid up to 20 October;
+  // the dues run from 5 November; the goods came back on 20 October — in the
+  // settled period — so nothing comes off the new dues.
+  const settled = [
+    { id: 's1', vendor_name: 'Past Co', invoice_date: '2026-10-10', amount: 5000, payment_status: 'paid', debit_note: 0 },
+    { id: 's2', vendor_name: 'Past Co', invoice_date: '2026-10-20', amount: 400, payment_status: 'paid', debit_note: 400 },
+    { id: 's3', vendor_name: 'Past Co', invoice_date: '2026-11-05', amount: 3000, payment_status: 'unpaid', debit_note: 0 },
+  ];
+  const past = [...dueBySupplier(settled).values()][0];
+
+  assert.equal(past.unpaid, 3000, 'the dues');
+  assert.equal(past.returnsOpen, 0, 'nothing comes off, because the note is in the settled period');
+  assert.equal(past.net, 3000, 'what is owed');
+
+  const working = dueWorking(past);
+  assert.equal(working.working, '₹3,000 dues − ₹0 debit notes');
+  assert.match(working.settledNote, /₹400 of debit notes belong to bills already settled/);
+});
+
+await check('a supplier with nothing owed has nothing to explain', () => {
+  const dull = SUPPLIERS.find((line) => line.name === 'Dull Co');
+  const working = dueWorking(dull);
+  assert.equal(working.dues, 0);
+  assert.equal(working.settledNote, '', 'there is no open period to explain');
+});
+
+await check('the working of the whole list is the sum of the lines', () => {
+  const dues = SUPPLIERS.reduce((sum, line) => sum + line.unpaid, 0);
+  const off = SUPPLIERS.reduce((sum, line) => sum + line.returnsOpen, 0);
+  assert.equal(
+    payableWorking(dues, off, off > 0),
+    '₹3,000 dues − ₹300 debit notes',
+    'the working adds up',
+  );
+  assert.equal(dues - off, stillOwed, 'and it lands on the figure the card carries');
+});
+
+await check('the money is written the way the page writes it', () => {
+  assert.equal(rupees(1282341), '₹12,82,341');
+  assert.equal(rupees(2644), '₹2,644');
+  assert.equal(rupees(0), '₹0');
 });
 
 await check('the page says what the list is showing', () => {

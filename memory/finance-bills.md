@@ -12,6 +12,49 @@ default) or **A–Z**, for finding one supplier in a long list.
 
 That is the list you **act** on.
 
+## The net payable is the headline, and the working is under it
+
+The owner, 23 Dec 2026, looking at the supplier summary: two suppliers on the
+same list were **reported differently** — Wholegrains showed *₹12,82,341 less
+₹2,644 returned*, Ambrosia showed *₹12,22,007* and nothing about its debit
+notes — and both of them had debit notes. The difference was real, but nothing
+said so, and the owner asked for more:
+
+> *"Even if I can see the difference, I'd rather the net payable be more clear.
+> The boldest red text should be the net payable… Right below the red, show,
+> like a summary the working of total dues - total debit notes."*
+
+So each supplier line now reads, in this order:
+
+| | |
+|---|---|
+| **₹12,82,341** | **the net payable — the largest red on the line** |
+| *₹12,84,985 dues − ₹2,644 debit notes* | **the working**, right below it |
+| *₹40,874 of debit notes belong to bills already settled* | only when there are notes that did **not** come off |
+| *₹7,87,957.66 paid* | what has been settled |
+
+**The net payable is the total dues less the debit notes that come off them** —
+the rule in `lib/debitNotes.js`, unchanged.
+
+**A debit note that does not come off is named.** Ambrosia has **142 debit
+notes worth ₹2,28,309** and none of them come off, because they were all
+raised before 21 November, when its bills were paid. Without naming them, a
+supplier with ₹2,28,309 of debit notes reads as a supplier with none at all —
+which is the difference the owner saw and wanted explained.
+
+A supplier with **no debit notes at all** is shown as its dues and nothing
+more: there is nothing to subtract, and a subtraction of nothing is noise. A
+supplier with **nothing owed** shows no figure and no working.
+
+The words live in `lib/debitNotes.js` (`dueWorking`, `payableWorking`, `rupees`),
+so the page and the checks cannot disagree about them. The **Still owed** card
+at the top of the page carries the same working in the same words, so the card
+and the list below it read alike.
+
+**The same words are already used** on the Finance overview's *Money owed to
+suppliers* panel and on a supplier's own page — the working and the settled
+notes are named there too.
+
 ## When did this arrive?
 
 **Bill by bill** — one row per bill, no supplier grouping, in the order it
