@@ -370,3 +370,29 @@ engine asks it before it counts: a report that could not be **read** is a
 failure, and a report that was read is a success whatever it holds. The
 debit-note group already behaved this way — the purchase-bill group did not,
 and the difference is what failed.
+
+## A report that did not cover the window cannot say a bill is gone (24 Dec 2026)
+
+**The refresh compares Petpooja's report with the books, and takes a bill out
+of the books when Petpooja no longer has it.** That is safe only while the
+report really covered the window being compared.
+
+It did not, for a while. The **Debit Notes list** moved its From / To boxes
+behind a date-range control, so the pull never set the window and the report
+came back with **the seven days the page opens with** — while the refresh was
+comparing it with **ninety days** of bills. Every debit note older than seven
+days would have looked like a note Petpooja had deleted, and **the second
+refresh would have taken them out of the books**. Nothing had gone wrong with
+the books; the comparison was being made against a report that had never
+looked at those bills.
+
+So the comparison is now bounded by **the window the report really covered**,
+and that window is read back from the page after it is set
+(`comparisonWindow()` in `scripts/petpooja-sync.mjs`):
+
+- the report covered the whole window — everything may be compared;
+- the report covered **less** — only what it covered may be compared;
+- the report **did not say** which window it covered — **nothing** is
+  compared, and the run says so.
+
+The rule is checked on its own: `npm run test:report-window`.

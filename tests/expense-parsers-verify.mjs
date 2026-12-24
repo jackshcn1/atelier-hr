@@ -14,7 +14,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { parsePurchaseInvoices, parsePurchaseReturns } from '../lib/expenseParsers.js';
+import { parsePurchaseInvoices, parsePurchaseReturns, parseExportDate } from '../lib/expenseParsers.js';
 
 let passed = 0;
 async function check(name, fn) {
@@ -127,6 +127,64 @@ await check('a cancelled debit note is not a credit', () => {
   }
   if (result.cancelled !== 1) throw new Error(`${result.cancelled} cancelled debit notes were counted`);
   if (result.total !== 2237) throw new Error(`credit of ${result.total}`);
+});
+
+// **The shape of the Debit Notes export as it stands now.**
+//
+// Petpooja renamed the column the value of a debit note is in: it was
+// "Total (₹)" and is now "Vendor Credit (₹)", with "Vendor Refund" beside it.
+// A parser that only knows "Total" cannot find the header row at all — the
+// whole report reads as unreadable, the nightly pull fails on that group, and
+// no debit note reaches the books. That is what happened on 23 December 2026:
+// the notes stopped at 20 November and the owner asked why.
+const RETURN_HEADER_NOW = [
+  'To', 'Debit Note No.', 'Purchase Invoice No.', 'Type', 'Vendor Credit (&#8377;)',
+  'Payment', 'Vendor Refund (&#8377;)', 'Debit Note Date', 'Status', 'Created By',
+];
+const returnRowsNow = [
+  ['Name:', 'Debit Notes', '', '', '', '', '', '', '', ''],
+  ['Restaurant Name:', 'Atelier', '', '', '', '', '', '', '', ''],
+  ['Restaurant Address:', 'Pattom', '', '', '', '', '', '', '', ''],
+  ['', '', '', '', '', '', '', '', '', ''],
+  RETURN_HEADER_NOW,
+  ['Ambrosia - The Classic Bakehouse', '288', '', 'Debit Note', '12561', 'Unpaid', '0', '12/23/26', 'Saved', 'Nayana'],
+  ["Wholegrains - The Baker's Hub", '285', '', 'Debit Note', '26460', 'Unpaid', '0', '12/21/26', 'Saved', 'Nayana'],
+  ['Ambrosia - The Classic Bakehouse', '284', '', 'Debit Note', '893', 'Unpaid', '0', '12/21/26', 'Cancelled', 'Nayana'],
+];
+
+await check('a debit note is read from the report as it stands now', () => {
+  const result = parsePurchaseReturns(returnRowsNow, { start: '2026-12-01', end: '2026-12-31' });
+  if (!result.ok) throw new Error(result.error);
+  if (result.entries !== 2) throw new Error(`${result.entries} debit notes were read`);
+  if (result.total !== 39021) throw new Error(`the credit read ${result.total}`);
+  const first = result.returns[0];
+  if (first.vendor_name !== 'Ambrosia - The Classic Bakehouse') throw new Error(`read "${first.vendor_name}"`);
+  if (first.return_number !== '288') throw new Error(`read note "${first.return_number}"`);
+  if (first.return_date !== '2026-12-23') throw new Error(`read the date "${first.return_date}"`);
+  if (result.cancelled !== 1) throw new Error(`${result.cancelled} cancelled debit notes were counted`);
+});
+
+await check('the refund is not the credit', () => {
+  // The value of the note is the Vendor Credit — the credit the note gives
+  // the vendor — and not the refund, which is what came back to us.
+  const result = parsePurchaseReturns(returnRowsNow, { start: '2026-12-01', end: '2026-12-31' });
+  const wholegrains = result.returns.find((r) => r.vendor_name.startsWith('Wholegrains'));
+  if (!wholegrains) throw new Error('the Wholegrains note was not read');
+  if (wholegrains.total_amount !== 26460) throw new Error(`read ${wholegrains.total_amount}`);
+});
+
+await check('a date in the words a page writes is read back', () => {
+  // The window a report covers is read back from the page's own date boxes,
+  // which are written in words — "18 Dec 2026".
+  if (parseExportDate('18 Dec 2026') !== '2026-12-18') {
+    throw new Error(`read "${parseExportDate('18 Dec 2026')}"`);
+  }
+  if (parseExportDate('1 Sep 2026 00:00:00') !== '2026-09-01') {
+    throw new Error(`read "${parseExportDate('1 Sep 2026 00:00:00')}"`);
+  }
+  if (parseExportDate('12/23/26') !== '2026-12-23') {
+    throw new Error(`read "${parseExportDate('12/23/26')}"`);
+  }
 });
 
 console.log(`\n${passed} check(s) passed`);

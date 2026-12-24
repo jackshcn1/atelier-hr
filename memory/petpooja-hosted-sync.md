@@ -169,6 +169,44 @@ be made patient:
 - the billing dashboard that mints the inventory session is loaded with
   `domcontentloaded` and retried three times.
 
+## Group 10 is the debit notes, and the page behind it moves (24 Dec 2026)
+
+**Group 10 reads Petpooja's Debit Notes List** — the purchase returns — and
+writes them into the books as credits against the supplier. **It was the only
+group failing on 21, 22 and 23 December 2026**, and the reason was Petpooja's
+page, not our books.
+
+**Two things changed on that page at once.**
+
+1. **The value of a note moved.** The column that was "Total (₹)" is now
+   **"Vendor Credit (₹)"**, with "Vendor Refund (₹)" beside it. A column is
+   found by its **name**, so the header row could not be found at all — the
+   whole report read as unreadable, the group failed, and **no debit note
+   reached the books**. The notes in the books stopped at 20 November
+   (Ambrosia) and 21 November (Wholegrains), and **thirty-five were missing**.
+2. **The window moved out of sight.** The page's From / To boxes went behind
+   a **date-range control**, so they are on the page but not in view. The pull
+   looked for two boxes a reader could see, found none, and **quietly
+   exported whatever window the page opens with** — the last seven days.
+
+**The rules that hold it now.**
+
+- The parser reads the column by **either** name, so an older export still
+  reads (`lib/expenseParsers.js`, `RETURN_COLUMNS.total`).
+- The window is written into **the report's own boxes, hidden or not**, in
+  **the words the page writes dates in** — "18 Dec 2026" on this page,
+  "18/12/2026" on others (`reportDateBoxes()` and `dateWordsForPage()`).
+- **The window the report really covered is read back from the page**, and
+  only that window may be compared with the books. A report that did not
+  cover the window cannot say that a bill is gone — see
+  `memory/petpooja-purchase-refresh.md`.
+
+**What it is worth to check the run's own words.** The group says what it
+read — *"Found 282 purchase returns (debit notes)"* — and what it wrote
+(*"35 new, 1 updated, 246 unchanged"*). A group that reads nothing says so
+loudly rather than passing quietly, because **a debit note that is quietly
+dropped is a debit note that is quietly missing from the books**.
+
 ## A green run must mean the work happened
 
 The first version of the workflow assigned the group list to a shell variable
