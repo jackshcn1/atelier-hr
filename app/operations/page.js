@@ -47,6 +47,13 @@ const MODULES = [
     href: '/operations/compliance',
   },
   {
+    title: 'Re-ordering',
+    subtitle: 'What Should Be On Its Way',
+    description:
+      'What to order of each vendor — worked out from what we use, what is in the rack, and how long the vendor takes. The suggestion, its working, and the purchase order it becomes.',
+    href: '/operations/reorder',
+  },
+  {
     title: 'Logbook',
     subtitle: "The Day's Record",
     description:
