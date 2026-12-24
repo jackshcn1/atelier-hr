@@ -1591,6 +1591,7 @@ const sheetEntryIds = [];
 // them.
 const SHEET_MARKERS = [
   'SITE-FORM-CHECK',
+  'PAYMENT-CHECK',
   'VERIFY-SHEET',
   'by the site form test',
   'by the sheet test',
