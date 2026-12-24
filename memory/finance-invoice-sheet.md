@@ -560,5 +560,28 @@ file instead: `/api/finance/expenses/invoice/[id]` looks the file id up
 signed in. The bills page shows that link as **See the invoice**, and keeps
 **Open in Drive** beside it for the person who owns the account.
 
+## The other side of the same rule (24 Dec 2026)
+
+**The rule above is the sheet's, and the Petpooja pull now goes by it too.**
+
+The pull used to look a row in the books up by its supplier and its invoice
+number — and by the invoice number **on its own** when the row came from the
+sheet. But the number on a document is not an identity: Petpooja numbers bills
+and debit notes in **separate series that overlap**.
+
+So a debit note numbered **262** from Ambrosia took over the row of the
+accountant's bill **262** (SREE ANJANEYA ENTERPRISES, ₹4,860, dated
+17 July 2026). The bill was gone from the books, and the row kept the sheet's
+`source_key` — so the **sheet pull could no longer write its own row** and
+failed on the unique index. **One row was affected.**
+
+A row's identity now says **what the row is** — a debit note is a **credit**
+against a supplier and a bill is money owed to one, and one row cannot be both
+— and a row from the sheet is only taken over when **the supplier agrees as
+well**. The sheet pull already refused to take over a debit note; the Petpooja
+pull did not, and now does.
+
+The rule and its checks: [[petpooja-purchase-refresh]].
+
 Related: [[finance-calendar-month]], [[finance-salary-and-standing-costs]],
 [[petpooja-hosted-sync]]
