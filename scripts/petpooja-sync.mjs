@@ -24,6 +24,7 @@ import { fetchGoogleSheetsData } from '../lib/googleSheetsService.js';
 import { sendFailureEmail } from '../lib/notificationService.js';
 import { parsePurchaseInvoices, parsePurchaseReturns } from '../lib/expenseParsers.js';
 import { cleanVendorName, mergePetpoojaBill } from '../lib/expenseHelpers.js';
+import { vendorNameKey, sameSupplier } from '../lib/vendorName.js';
 import { resolvePeriod, ruleFor, vendorRuleMap } from '../lib/costPeriod.js';
 import { applyRefreshMisses, describeRefresh, purchaseReportOutcome } from '../lib/purchaseRefresh.js';
 import { readAllRows } from '../lib/supabaseServer.js';
@@ -175,6 +176,83 @@ const TRACKING_HOSTS = /google-analytics\.com|googletagmanager\.com|doubleclick\
 // Every report the engine knows about, used to reject a bad group or report
 // name instead of quietly running nothing.
 export const REPORT_NAMES = [...new Set(Object.values(REPORT_GROUPS).flat())];
+
+// ---------------------------------------------------------------------------
+// What a row in the books **is**.
+//
+// A debit note is a credit against a supplier; a bill is money owed to one.
+// They are numbered in separate series that overlap — Petpooja's debit note
+// 262 and the accountant's bill 262 are two different documents — so what a
+// row is has to be part of its identity. One row cannot be both, and a credit
+// that takes over a bill's row destroys the bill.
+//
+// That is not a theory. On 24 December 2026 a debit note from Ambrosia
+// numbered 262 took over the row of a bill of ₹4,860 the accountant had typed
+// into their sheet, and the bill was gone from the books.
+// ---------------------------------------------------------------------------
+
+/**
+ * What a row is: a **credit** when it carries a debit note, a **bill**
+ * otherwise.
+ *
+ * @param {{debit_note?: number|string|null}} row
+ * @returns {'bill'|'credit'}
+ */
+export function expenseRowKind(row) {
+  return Number(row?.debit_note || 0) > 0 ? 'credit' : 'bill';
+}
+
+/**
+ * The identity of a row in the books: **its supplier, its invoice number and
+ * what it is**.
+ *
+ * The supplier is compared the way the rest of the app compares a supplier's
+ * name — `vendorNameKey()` — so this pull and the accountant's sheet cannot
+ * disagree about it.
+ *
+ * @param {{vendor_name?: string, invoice_number?: string, debit_note?: number|string|null}} row
+ * @returns {string}
+ */
+export function expenseRowKey(row) {
+  return `${vendorNameKey(row?.vendor_name)}\u0000${String(row?.invoice_number ?? '')
+    .trim()
+    .toLowerCase()}\u0000${expenseRowKind(row)}`;
+}
+
+/**
+ * The sheet's row that a bill may take over.
+ *
+ * A bill the accountant typed into their sheet may have the supplier spelled a
+ * different way from the way Petpooja spells it. It is still the same bill,
+ * so it is found by its invoice number — otherwise the same bill would be
+ * written twice, once for each spelling.
+ *
+ * Two things have to agree, and they are the two the rest of the app goes by:
+ *
+ *   - **the invoice number** — and the number on its own is not enough, because
+ *     two suppliers can each have a bill numbered 236;
+ *   - **the supplier** — compared the way the app compares a supplier's name.
+ *
+ * And a credit never takes over a bill: the sheet holds no debit notes, and a
+ * debit note is not a bill.
+ *
+ * @param {object[]} candidates the sheet's rows carrying that invoice number
+ * @param {object} incoming the bill Petpooja has
+ * @returns {object|null} the sheet's row, or null
+ */
+export function sheetRowFor(candidates, incoming) {
+  if (expenseRowKind(incoming) !== 'bill') return null;
+  const number = String(incoming?.invoice_number ?? '').trim().toLowerCase();
+  if (!number) return null;
+  return (
+    (candidates || []).find(
+      (row) =>
+        expenseRowKind(row) === 'bill' &&
+        String(row?.invoice_number ?? '').trim().toLowerCase() === number &&
+        sameSupplier(row?.vendor_name, incoming?.vendor_name)
+    ) || null
+  );
+}
 
 // ---------------------------------------------------------------------------
 // What the machine is actually doing when the browser dies.
@@ -1571,13 +1649,19 @@ export async function runPetpoojaSync(options = {}) {
     const { data: vendorRows } = await supabase.from('vendors').select('name, bill_period_rule');
     const rules = vendorRuleMap(vendorRows || []);
 
-    // A bill is identified by its supplier and its invoice number.
+    // A bill is identified by its supplier, its invoice number **and what it
+    // is** — `expenseRowKey()`, the one rule for "is this the same row".
     //
-    // The supplier name is compared without regard to capitalisation: the
-    // same supplier written "AMBROSIA" on one day and "Ambrosia" the next is
-    // one supplier, and treating it as two would write every bill twice.
-    const keyOf = (vendor, invoice) =>
-      `${String(vendor ?? '').trim().toLowerCase()}\u0000${String(invoice ?? '').trim().toLowerCase()}`;
+    // The supplier name is compared the way the rest of the app compares it —
+    // `vendorNameKey()`, the one rule for "is this the same supplier" — so
+    // this pull and the accountant's sheet cannot disagree about it. The same
+    // supplier written "AMBROSIA" on one day and "Ambrosia" the next is one
+    // supplier, and treating it as two would write every bill twice.
+    //
+    // The **kind** is part of the identity because a debit note and a bill are
+    // numbered in separate series that overlap: Petpooja's debit note 262 and
+    // the accountant's bill 262 are two different documents. One row cannot be
+    // both, and a credit that takes over a bill's row destroys the bill.
 
     // The existing bills are found by invoice number — that is the bill's
     // own identity — and, for the rare bill that carries no invoice number,
@@ -1599,17 +1683,18 @@ export async function runPetpoojaSync(options = {}) {
 
     // The same bill can come back from both queries — it is counted once.
     //
-    // The supplier name is **cleaned** on both sides before the key is made.
-    // Petpooja writes its exports with a bracketed tag that is not always the
-    // same one — the purchase report writes "[Supplier]" and the purchase list
-    // writes "[Vendor]" — and a tag on one side only would give the same bill
-    // two identities: it would be written into the books a second time, and
-    // the copy already there would be reported as missing from Petpooja and
-    // flagged for removal. That happened on 24 November 2026, and it put 649
-    // duplicate bills into the books.
+    // The supplier name is **normalised** on both sides before the key is
+    // made, and so is what the row **is**. Petpooja writes its exports with a
+    // bracketed tag that is not always the same one — the purchase report
+    // writes "[Supplier]" and the purchase list writes "[Vendor]" — and a tag
+    // on one side only would give the same bill two identities: it would be
+    // written into the books a second time, and the copy already there would
+    // be reported as missing from Petpooja and flagged for removal. That
+    // happened on 24 November 2026, and it put 649 duplicate bills into the
+    // books.
     const existingByKey = new Map();
     for (const row of [...(byInvoice.data || []), ...(byVendor.data || [])]) {
-      const key = keyOf(cleanVendorName(row.vendor_name), row.invoice_number);
+      const key = expenseRowKey(row);
       if (!existingByKey.has(key)) existingByKey.set(key, row);
     }
 
@@ -1617,29 +1702,40 @@ export async function runPetpoojaSync(options = {}) {
     // spelled a different way from the way Petpooja spells it. It is still the
     // same bill, so it is found by its invoice number — otherwise the same
     // bill would be written twice, once for each spelling.
-    const sheetByInvoice = new Map();
+    //
+    // **The supplier has to agree too.** The invoice numbers are reused across
+    // suppliers — two suppliers can each have a bill numbered 236 — and a
+    // number on its own is not an identity. A sheet row is also always a bill:
+    // the sheet holds no debit notes.
+    const sheetRowsByNumber = new Map();
     for (const row of byInvoice.data || []) {
       if (row.source !== 'sheet') continue;
+      if (expenseRowKind(row) !== 'bill') continue;
       const number = String(row.invoice_number || '').trim().toLowerCase();
-      if (number && !sheetByInvoice.has(number)) sheetByInvoice.set(number, row);
+      if (!number) continue;
+      if (!sheetRowsByNumber.has(number)) sheetRowsByNumber.set(number, []);
+      sheetRowsByNumber.get(number).push(row);
     }
 
     const toInsert = new Map();
     const toUpdate = [];
     const seenKeys = new Set();
     for (const row of rows) {
-      const key = keyOf(row.vendor_name, row.invoice_number);
-      // Two bills that share a supplier and an invoice number cannot both be
-      // written — the second would be taken for the first. That is worth
-      // saying out loud, because a bill that is quietly dropped is a bill
-      // that is quietly missing from the books.
+      const key = expenseRowKey(row);
+      // Two bills that share a supplier, an invoice number **and** what they
+      // are cannot both be written — the second would be taken for the first.
+      // That is worth saying out loud, because a bill that is quietly dropped
+      // is a bill that is quietly missing from the books.
       if (seenKeys.has(key) && !toInsert.has(key)) {
-        console.warn(`  ⚠️ Two ${label} share the supplier and invoice number: ${row.vendor_name} / ${row.invoice_number}`);
+        console.warn(`  ⚠️ Two ${label} share the supplier, the invoice number and the kind: ${row.vendor_name} / ${row.invoice_number}`);
       }
       seenKeys.add(key);
       const found =
         existingByKey.get(key) ||
-        sheetByInvoice.get(String(row.invoice_number || '').trim().toLowerCase());
+        sheetRowFor(
+          sheetRowsByNumber.get(String(row.invoice_number || '').trim().toLowerCase()) || [],
+          row
+        );
       if (!found) {
         if (!toInsert.has(key)) toInsert.set(key, row);
         continue;
