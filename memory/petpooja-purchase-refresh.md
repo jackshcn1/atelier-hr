@@ -1,10 +1,10 @@
 ---
 name: petpooja-purchase-refresh
-description: "The twice-weekly refresh that re-reads the last 90 days of purchases, so a bill Petpooja edited, paid, cancelled or deleted is in the books within days — and the button that asks for it by hand, the two-strikes-three-days rule that protects a bill from being deleted by accident, and the supplier-tag bug of 24 November 2026."
+description: "The twice-weekly refresh that re-reads the last 90 days of purchases, so a bill Petpooja edited, paid, cancelled or deleted is in the books within days — and the button that asks for it by hand, the two-strikes-three-days rule that protects a bill from being deleted by accident, the supplier-tag bug of 24 November 2026, and the rule of 24 December 2026 that a bill and a debit note are never the same row."
 metadata:
   node_type: memory
   type: project
-  modified: 2026-11-24T12:00:00.000Z
+  modified: 2026-12-24T06:30:00.000Z
 ---
 
 # The twice-weekly purchase refresh
@@ -396,3 +396,36 @@ and that window is read back from the page after it is set
   compared, and the run says so.
 
 The rule is checked on its own: `npm run test:report-window`.
+
+## A bill and a debit note are never the same row (24 Dec 2026)
+
+**The number on a document is not an identity.** Petpooja numbers bills and
+debit notes in separate series that overlap, and two suppliers can each have
+a bill numbered 236.
+
+The pull looked a row in the books up by **its supplier and its invoice
+number** — and by the invoice number **on its own** when the row came from the
+accountant's sheet. So a debit note numbered **262** from Ambrosia took over
+the row of the accountant's bill **262** (SREE ANJANEYA ENTERPRISES, ₹4,860,
+dated 17 July 2026). The bill of ₹4,860 was gone from the books, and the row
+kept the sheet's `source_key` — so the **sheet pull could no longer write its
+own row**: it hit the unique index on `source_key` and failed. One row was
+affected, and it was enough to stop a bill being written.
+
+A row's identity now says **what the row is**
+(`expenseRowKey()` in `scripts/petpooja-sync.mjs`):
+
+- **the supplier** — compared the way the rest of the app compares a
+  supplier's name (`vendorNameKey()` in `lib/vendorName.js`), so this pull and
+  the accountant's sheet cannot disagree about it;
+- **the invoice number**;
+- **what it is** — a debit note is a **credit** against a supplier and a bill
+  is money owed to one, and one row cannot be both.
+
+And a row from the sheet is only taken over when **the supplier agrees as
+well** (`sheetRowFor()`): the number on its own is not an identity.
+
+The app already knew a debit note is not a bill — the sheet pull refuses to
+take one over, and a row Petpooja has claimed is left alone. **Only the
+Petpooja pull did not.** The rule is checked on its own: `npm run
+test:identity`.
