@@ -232,6 +232,16 @@ that as stock we owe added the whole drift to every order — for the retail
 packs, more than the order itself. The shortfall is worked out from an empty
 rack and the count is carried in the working, so a person can see it.
 
+**And what that means for the retail half, said plainly:** of the 144 retail
+lines the suggestion makes, only **8** have a real rack figure behind them —
+57 read zero and 79 have drifted below zero. So **the retail number is an
+upper bound**: it is worked out as though the shelf were empty. That is the
+honest reading of a stock list that has drifted, and it is the number the
+counter head should judge until the drift is put right. The bakery packs
+*are* on the stock list and *do* carry Petpooja's own raw-material id — the
+id a purchase order line is written with — so what is missing is the stock,
+not the entry.
+
 **Every line carries its working**, and the page shows it under the number. A
 suggestion nobody can question is a suggestion nobody will act on.
 
