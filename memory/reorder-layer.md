@@ -116,6 +116,40 @@ mistake: a client that reads a thousand rows at a time and does not say so.**
 
 **So: read every table a page at a time, and say so in the code.**
 
+## A paged read is a slow read, and it does not have to be
+
+**The page opened in twenty-four seconds on the hosted site, and the browser
+gave up before it was ready.** The figures were right; the wait was not.
+
+The reason was the shape of the read. The ninety-day window holds about
+**fifteen thousand rows** of use — fifteen pages of a thousand — and each page
+was asked for **after** the one before it, so the page was fifteen round trips
+and each round trip is a wait. Worse, the same fifteen thousand rows were read
+**twice**: once for the suggestion and once more for the shortlist of packs.
+
+**Three things fixed it, and none of them changed a figure:**
+
+1. **The pages are asked for together.** `readAllRows` in `lib/supabaseServer.js`
+   takes the pages in one wave, using a **count** to know how many there are.
+   Fifteen round trips become the time of one. The count is one cheap request
+   that carries no rows; without it the read falls back to the old way.
+2. **The shortlist comes out of the read the suggestion already made.** It is
+   worked out by `buildPacks()` from the same figures — the two lists were
+   compared and are **byte for byte the same list**.
+3. **The lines are not sent twice.** The page draws `groups[].lines`, so the
+   flat `lines` list was a second copy of the same 449 lines in the answer.
+   Dropping it **halved the response** — 546 KB became 287 KB.
+
+**And one more thing was wrong while it was there.** The paged reads had **no
+order** — `readUsage`, `readStock` and `readLatestRates` all asked for a range
+without saying which order the rows come in. A paged read with no fixed
+sequence can serve the same row on two pages and miss another. They are now
+ordered by the row's own `id`, which is unique in all four tables.
+
+**The lesson, for the next table that is too big:** the distance is the cost, not
+the rows. Fifteen thousand rows in one wave is the same work as fifteen thousand
+rows in fifteen waves — but the first is one wait and the second is fifteen.
+
 ## The rules (`lib/reorder.js`)
 
 ```

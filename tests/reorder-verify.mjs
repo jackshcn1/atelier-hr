@@ -42,7 +42,7 @@ import {
   usageRate,
   weekdayFactor,
 } from '../lib/reorder.js';
-import { isoDay, isoWeekday, stockKey, windowDays } from '../lib/reorderStore.js';
+import { buildPacks, isoDay, isoWeekday, readStock, readUsage, stockKey, windowDays } from '../lib/reorderStore.js';
 
 let passed = 0;
 let failed = 0;
@@ -419,6 +419,75 @@ await check('a pack belongs to one vendor, and only one', async () => {
   }
   for (const [name, vendors] of byName) {
     assert.equal(vendors.size, 1, `${name} is assigned to ${vendors.size} vendors`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// The window is read whole, and the shortlist is worked out of that read.
+// ---------------------------------------------------------------------------
+
+await check('the whole window is read, not the first thousand rows of it', async () => {
+  // **A paged read stops at a thousand rows and says nothing when it does.**
+  // The ninety-day window holds about fifteen thousand rows of use, so a read
+  // that is not paged right would quietly work the rate out of a fraction of
+  // the days — and nothing on the page would say so.
+  const toDay = isoDay(new Date());
+  const fromDay = isoDay(new Date(new Date(`${toDay}T00:00:00Z`).getTime() - 89 * 86400000));
+
+  const { count, error } = await supabase
+    .from('petpooja_material_use')
+    .select('id', { count: 'exact', head: true })
+    .gte('day', fromDay)
+    .lte('day', toDay);
+  if (error) throw new Error(error.message);
+
+  const usage = await readUsage(supabase, fromDay, toDay);
+  const daysRead = new Set();
+  let rowsRead = 0;
+  for (const entry of Object.values(usage)) {
+    rowsRead += Object.keys(entry.byDay || {}).length;
+    for (const day of Object.keys(entry.byDay || {})) daysRead.add(day);
+  }
+
+  assert.ok(count > 1000, `the window holds only ${count} rows — nothing to truncate`);
+  assert.ok(
+    daysRead.size >= 60,
+    `the read covers only ${daysRead.size} days of the window`,
+  );
+  // Every day the rows fall on has to be a day the read knows about.
+  const { data: days } = await supabase
+    .from('petpooja_material_use')
+    .select('day')
+    .gte('day', fromDay)
+    .lte('day', toDay);
+  const distinct = new Set((days || []).map((row) => row.day));
+  for (const day of distinct) {
+    assert.ok(daysRead.has(day), `${day} is missing from the read`);
+  }
+});
+
+await check('the pack shortlist is the one the same read gives', async () => {
+  // **The shortlist used to be a second read of the same rows**, and the two
+  // answers have to be the same list — a person assigning a pack to a vendor
+  // must be choosing from the packs the suggestion was worked out from.
+  const toDay = isoDay(new Date());
+  const fromDay = isoDay(new Date(new Date(`${toDay}T00:00:00Z`).getTime() - 89 * 86400000));
+
+  const usage = await readUsage(supabase, fromDay, toDay);
+  const stock = await readStock(supabase);
+  const packs = buildPacks(usage, stock);
+
+  assert.ok(packs.length > 50, `the shortlist holds only ${packs.length} packs`);
+
+  // Every pack must be a thing with a stock figure against it, and its own
+  // days must add up to the use the read gave.
+  for (const pack of packs) {
+    const entry = usage[pack.name];
+    assert.ok(entry, `${pack.name} is not in the read`);
+    const total = Object.values(entry.byDay || {}).reduce((sum, v) => sum + Number(v || 0), 0);
+    assert.equal(pack.days, Object.keys(entry.byDay || {}).length, `${pack.name} has the wrong days`);
+    assert.equal(pack.total, Math.round(total * 100) / 100, `${pack.name} has the wrong total`);
+    assert.ok(pack.per_day > 0, `${pack.name} shows no use at all`);
   }
 });
 
