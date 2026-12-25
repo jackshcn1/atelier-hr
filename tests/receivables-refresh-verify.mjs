@@ -40,7 +40,7 @@ async function check(name, fn) {
 
 console.log('the refresh of the money owed by customers');
 
-const url = new URL(receivablesRefreshUrl('https://atelier.test/finance/cashflow'));
+const url = new URL(receivablesRefreshUrl('https://atelier.test/finance/cash-record'));
 
 await check('it asks for the Due Payment report and nothing else', () => {
   const group = url.searchParams.get('group');

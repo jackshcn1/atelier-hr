@@ -66,7 +66,7 @@ export default function Home() {
     {
       title: 'Finance',
       subtitle: 'Costs, Cashflow & P&L',
-      description: 'Track operational costs, cashflow, and profit and loss statements',
+      description: 'Track operational costs, the cash record, and profit and loss statements',
       href: '/finance',
       perms: ['view_finance'],
     },

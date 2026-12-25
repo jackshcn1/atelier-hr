@@ -61,7 +61,8 @@
     "test:stock": "node tests/stock-count-verify.mjs",
     "test:barcode": "node tests/barcode-label-verify.mjs",
     "test:barcode-layout": "node tests/barcode-layout-verify.mjs",
-    "test:reorder": "node tests/reorder-verify.mjs"
+    "test:reorder": "node tests/reorder-verify.mjs",
+    "test:cash-record": "node tests/cash-record-verify.mjs"
   },
   "dependencies": {
     "@sparticuz/chromium": "^153.0.0",

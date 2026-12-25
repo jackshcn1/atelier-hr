@@ -56,7 +56,7 @@ async function check(name, fn) {
 
 const { GET: dashboardGET } = await import('../app/api/finance/dashboard/route.js');
 const { GET: pnlGET, } = await import('../app/api/finance/pnl/route.js');
-const { GET: cashflowGET } = await import('../app/api/finance/cashflow/route.js');
+const { GET: cashRecordGET } = await import('../app/api/finance/cash-record/route.js');
 const { GET: expensesGET, POST: expensesPOST, PATCH: expensesPATCH } = await import('../app/api/finance/expenses/route.js');
 const { GET: vendorsGET, POST: vendorsPOST } = await import('../app/api/finance/vendors/route.js');
 const { writeInvoiceSheet } = await import('../lib/invoiceSheet.js');
@@ -340,10 +340,10 @@ await check('the money owed by customers says when it was read, and the lines ad
 });
 
 await check('the finance pages agree about the money owed', async () => {
-  const cash = await json(await cashflowGET(req('/api/finance/cashflow')));
+  const cash = await json(await cashRecordGET(req('/api/finance/cash-record')));
   const pnl = await json(await pnlGET(req('/api/finance/pnl')));
   if (Math.abs(cash.body.data.receivables.totals.outstanding - dash.body.data.receivables.totals.outstanding) > 0.01) {
-    throw new Error('the cashflow page and the dashboard disagree about the money owed by customers');
+    throw new Error('the cash record and the dashboard disagree about the money owed by customers');
   }
   if (Math.abs(pnl.body.data.payables.unpaid - dash.body.data.payables.totals.unpaid) > 0.01) {
     throw new Error('the P&L and the dashboard disagree about the money owed to suppliers');
@@ -410,8 +410,8 @@ await check('the P&L answers with the profit and names what is missing', () => {
   if (!d.receivables || !d.payables) throw new Error('no money owed');
 });
 
-const cash = await json(await cashflowGET(req('/api/finance/cashflow')));
-await check('the cashflow answers with the money owed by customers', () => {
+const cash = await json(await cashRecordGET(req('/api/finance/cash-record')));
+await check('the cash record answers with the money owed by customers', () => {
   if (cash.status !== 200) throw new Error(`status ${cash.status}`);
   const d = cash.body.data;
   if (!d.receivables || !d.receivables.totals) throw new Error('no receivables');

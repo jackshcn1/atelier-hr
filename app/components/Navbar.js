@@ -362,7 +362,7 @@ export default function Navbar() {
           { href: '/finance/month-on-month', label: 'Month on Month', perm: 'view_finance' },
           { href: '/finance/bills', label: 'Bills', perm: 'view_bills' },
           { href: '/finance/vendors', label: 'Suppliers', perm: 'view_suppliers' },
-          { href: '/finance/cashflow', label: 'Cashflow', perm: 'view_cashflow' },
+          { href: '/finance/cash-record', label: 'Cash record', perm: 'view_cash_record' },
           { href: '/finance/pnl', label: 'P&L Statement', perm: 'view_pnl' },
           { href: '/finance/day-closing', label: 'Day Closing', perm: 'view_day_closing' },
         ] },
