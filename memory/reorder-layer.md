@@ -150,6 +150,25 @@ ordered by the row's own `id`, which is unique in all four tables.
 the rows. Fifteen thousand rows in one wave is the same work as fifteen thousand
 rows in fifteen waves — but the first is one wait and the second is fifteen.
 
+### One wave, and the guard that keeps it honest
+
+**A wave of forty pages costs no more than a wave of fifteen** — the requests
+go out together and the database answers them together — so the wave is asked
+for in full and **the pages past the end of the table come back empty**. The
+**count** rides along with the wave rather than in front of it, so it is free.
+
+**And the wave can never quietly cut the read short.** If the last page of the
+wave comes back **full**, there may be more rows than the wave held, and the
+read does not stop there: it asks the count and fetches every page the count
+says there is. The check on this is a test that reads the window with a wave
+of **two** pages — far too small on purpose — and insists it still brings
+every row.
+
+**The wave is sized per table** (`wavePages`), with room for today and
+headroom: twenty pages for the use, four for the stock, twelve for the
+purchase lines. If a table outgrows its wave, the count takes over and the
+read stays whole — it just costs a second wait.
+
 ### And two more waits, removed
 
 **Each read is a wave, and the waves were in a row.** The page was four waits
