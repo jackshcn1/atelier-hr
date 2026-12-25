@@ -721,8 +721,8 @@ export default function FinanceDashboard() {
                   As of {asOfText(data.receivables.totals.asOf)} — every invoice still open, from any month.
                 </p>
               )}
-              <Link href="/finance/cashflow" className="inline-block mt-4 text-xs text-accent hover:underline">
-                See the full list on Cashflow →
+              <Link href="/finance/cash-record" className="inline-block mt-4 text-xs text-accent hover:underline">
+                See the full list on the Cash record →
               </Link>
             </>
           ) : (

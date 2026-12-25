@@ -43,7 +43,7 @@ already paid, so both are reported.
 
 - **A salary advance is cash out, not cost.** An off-cycle run pays the money
   early; it is not a cost of the month. It is reported separately as
-  "already advanced" so the cashflow page can show it. The payroll's own
+  "already advanced" so the cash record page can show it. The payroll's own
   prior-payout deduction settles it when the regular run happens.
 - **Variable pay is not forecast.** It depends on the month's results, which
   are not known until the month is over — and it is paused anyway.

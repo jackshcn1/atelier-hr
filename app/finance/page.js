@@ -29,10 +29,10 @@ export default function FinanceOverviewPage() {
       href: '/finance/month-on-month',
     },
     {
-      title: 'Cashflow',
-      subtitle: 'Liquidity & Inflows',
-      description: 'Track daily cash inflows, outflows, working capital, and projections.',
-      href: '/finance/cashflow',
+      title: 'Cash record',
+      subtitle: 'Where The Money Was',
+      description: 'The opening balance, what came in, what went out, and what the bank says at the end of the month.',
+      href: '/finance/cash-record',
     },
     {
       title: 'Bills',

@@ -18,7 +18,7 @@ import { isBill } from '../../../../lib/platformCharges.js';
 //   /api/finance/expenses?view=bills
 //       the bills payable: what is still unpaid, grouped by vendor, with the
 //       total owed to each supplier. This is the mirror image of the money
-//       owed by customers (the receivables on the cashflow page).
+//       owed by customers (the receivables on the cash record page).
 //
 //   /api/finance/expenses?month=2026-11
 //       only the bills of one calendar month

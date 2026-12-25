@@ -137,7 +137,7 @@ net profit       operating profit (no interest, depreciation or tax on the books
   the real rows behind each total. It can also report on **several months at
   once** — see below.
 - **P&L** (`/finance/pnl`) — the statement above, for the calendar month.
-- **Cashflow** (`/finance/cashflow`) — the month's transactions and the
+- **Cash record** (`/finance/cash-record`) — the month's transactions and the
   month's inflow, outflow and net. The month picker moves between months.
 
 The month lives in `?month=YYYY-MM`, so a month can be linked and survives a
@@ -199,8 +199,8 @@ What changed, and where:
   is dated 6 March 2026, so the books already cover the window the owner
   asked for.
 - Every finance page reads the **same** running position — the dashboard,
-  the P&L and the cashflow page — so no two of them can disagree. The page
-  badge says **"as of now"** on both panels, and the cashflow page's
+  the P&L and the cash record page — so no two of them can disagree. The page
+  badge says **"as of now"** on both panels, and the cash record page's
   "As of …" line is the time of the last pull.
 
 **Why the pull had to be written down.** A pull that finds no open invoice
@@ -415,11 +415,11 @@ in the books yet. See [[finance-salary-and-standing-costs]].
 | `/finance/bills` | what the restaurant owes its suppliers, bill by bill, grouped by supplier |
 | `/finance/vendors` | the supplier list, with what is owed to each |
 | `/finance/costs/fixed` | the standing monthly costs |
-| `/finance/cashflow` | the month's cash movements **and** the money owed by customers |
+| `/finance/cash-record` | the month's cash movements **and** the money owed by customers |
 | `/finance/pnl` | the statement |
 
 **Bills** and **Suppliers** are the mirror image of the receivables: the bills
-page is money owed *to* suppliers, the cashflow page is money owed *by*
+page is money owed *to* suppliers, the cash record page is money owed *by*
 customers.
 
 **Entry has its own area.** The three entry forms live under
