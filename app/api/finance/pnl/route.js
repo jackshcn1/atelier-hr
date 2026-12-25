@@ -4,6 +4,7 @@ import { financePeriod } from '../../../../lib/financePeriod.js';
 import { monthCosts } from '../../../../lib/financeCosts.js';
 import { currentPosition, monthBills, monthReadiness } from '../../../../lib/financePosition.js';
 import { cycleEndingIn, salaryForCycle } from '../../../../lib/financeSalary.js';
+import { platformChargeSummary } from '../../../../lib/platformCharges.js';
 
 // How many days a span covers, counting both ends.
 function daysBetween(start, end) {
@@ -81,6 +82,12 @@ export async function GET(req) {
       .gte('date', period.start)
       .lte('date', period.end);
 
+    // **What the platforms take.** Zomato and Swiggy keep a share of every
+    // order sold on them, and that share is a cost — so a month whose share
+    // is not on file shows a profit that is too high, and the statement has
+    // to say so. The rule is in `lib/platformCharges.js`.
+    const platformCharge = await platformChargeSummary(supabase, period.key);
+
     const readiness = monthReadiness({
       revenueSynced: !!revenueRow,
       revenueAsOf: revenueRow?.window_end || null,
@@ -96,6 +103,7 @@ export async function GET(req) {
       salaryAmount: salary.amount,
       salaryEmployeeCount: salary.state === 'actual' ? salary.actual.employeeCount : salary.forecast.employeeCount,
       salaryCycle: salary.cycle,
+      platformCharge: platformCharge.readiness,
     });
 
     const missing = readiness.filter((item) => item.state === 'empty' && item.missing);

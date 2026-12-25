@@ -5,6 +5,7 @@ import { cleanExpensePatch, normalizePaymentStatus, PAID } from '../../../../lib
 import { vendorNameKey } from '../../../../lib/vendorName.js';
 import { periodLabel, resolvePeriod, ruleFor, vendorRuleMap } from '../../../../lib/costPeriod.js';
 import { dueBySupplier, supplierDue } from '../../../../lib/debitNotes.js';
+import { isBill } from '../../../../lib/platformCharges.js';
 
 // The expenses are the bills — what the restaurant has bought and what it
 // still owes for it.
@@ -63,7 +64,11 @@ export async function GET(request) {
     // Every bill, not the first thousand. A plain read stops at a thousand
     // rows and says nothing when it does, so the page was quietly showing a
     // fraction of the bills and a fraction of what was owed.
-    const rows = await readAllRows((from, to) => query.range(from, to));
+    //
+    // **A platform charge is a cost, not a bill** — the platform has already
+    // taken its share, so there is nothing owed to it. It has a page of its
+    // own, and it does not belong here.
+    const rows = (await readAllRows((from, to) => query.range(from, to))).filter(isBill);
 
     // The payment filter is applied here rather than in the query, because
     // the values in the table have not always used the same spelling.
