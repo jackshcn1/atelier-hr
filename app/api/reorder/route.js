@@ -31,7 +31,7 @@ import { requirePermission } from '../../../lib/access.js';
 import { can } from '../../../lib/permissions.js';
 import { getSupabase } from '../../../lib/supabaseServer.js';
 import { actorFromRequest } from '../../../lib/actor.js';
-import { buildSuggestion, isoDay, readStock, stockKey } from '../../../lib/reorderStore.js';
+import { buildSuggestion, isoDay } from '../../../lib/reorderStore.js';
 
 const DRAFT_STATUSES = ['draft', 'approved', 'pushed', 'received', 'cancelled'];
 
@@ -51,6 +51,7 @@ export async function GET(request) {
     const suggestion = await buildSuggestion(supabase, {
       date,
       windowDays: Number.isFinite(window) && window >= 14 && window <= 365 ? window : 90,
+      packs: true,
     });
 
     // The drafts that are open, so the page can say what is already on its way.
@@ -81,16 +82,26 @@ export async function GET(request) {
     // five hundred of them would be a list nobody would work through. So the
     // list is the things with a stock figure and a history — the packs on the
     // shelf — busiest first.
-    const packs = await listPacks(supabase, suggestion.from, suggestion.to);
+    //
+    // **They come with the suggestion.** They are worked out of the same read
+    // the suggestion was built from, so they cost no extra trip.
 
     return Response.json({
       ok: true,
-      suggestion,
+      suggestion: {
+        date: suggestion.date,
+        from: suggestion.from,
+        to: suggestion.to,
+        window_days: suggestion.window_days,
+        groups: suggestion.groups,
+        total: suggestion.total,
+        material_count: suggestion.material_count,
+      },
       drafts: (drafts || []).map((draft) => ({
         ...draft,
         lines: draftLines.filter((line) => line.draft_id === draft.id),
       })),
-      packs,
+      packs: suggestion.packs || [],
       // **The page draws the controls the person is allowed to use.** Reading
       // the re-order is open; making an order is the counter head's, and the
       // page is told which it is rather than guessing from a failed request.
@@ -99,63 +110,6 @@ export async function GET(request) {
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
-}
-
-/**
- * The packs a person can assign to a vendor.
- *
- * @param {object} supabase
- * @param {string} fromDay
- * @param {string} toDay
- * @returns {Promise<Array<object>>}
- */
-async function listPacks(supabase, fromDay, toDay) {
-  // **The rows are read a page at a time.** A window of ninety days holds
-  // fifteen thousand rows of use, and the client reads a thousand of them at a
-  // time — so a single request would answer with the first thousand rows and
-  // call it the whole window, and half the packs would never be on the list.
-  const rows = [];
-  const page = 1000;
-  for (let from = 0; ; from += page) {
-    const { data, error } = await supabase
-      .from('petpooja_material_use')
-      .select('raw_material, rm_unit, rm_qty, day')
-      .gte('day', fromDay)
-      .lte('day', toDay)
-      .range(from, from + page - 1);
-    if (error) throw new Error(error.message);
-    rows.push(...(data || []));
-    if (!data || data.length < page) break;
-  }
-
-  const byMaterial = new Map();
-  for (const row of rows) {
-    const key = row.raw_material;
-    if (!byMaterial.has(key)) {
-      byMaterial.set(key, { name: key, unit: row.rm_unit || '', qty: 0, days: new Set() });
-    }
-    const entry = byMaterial.get(key);
-    entry.qty += Number(row.rm_qty || 0);
-    entry.days.add(row.day);
-  }
-
-  const stock = await readStock(supabase);
-  const packs = [];
-  for (const entry of byMaterial.values()) {
-    const onHand = stock.get(stockKey(entry.name));
-    if (!onHand) continue;
-    packs.push({
-      name: entry.name,
-      unit: entry.unit || onHand.unit || '',
-      stock: onHand.stock,
-      category: onHand.category,
-      days: entry.days.size,
-      total: Math.round(entry.qty * 100) / 100,
-      per_day: Math.round((entry.qty / Math.max(1, entry.days.size)) * 100) / 100,
-    });
-  }
-  packs.sort((a, b) => b.per_day - a.per_day);
-  return packs.slice(0, 200);
 }
 
 /**
