@@ -4,6 +4,7 @@ import { financePeriod, lastMonthKeys, elapsedFraction } from '../../../../lib/f
 import { monthCosts } from '../../../../lib/financeCosts.js';
 import { currentPosition, monthBills, monthReadiness } from '../../../../lib/financePosition.js';
 import { cycleEndingIn, salaryForCycle } from '../../../../lib/financeSalary.js';
+import { platformChargeSummary } from '../../../../lib/platformCharges.js';
 import { monthsOnRecord, rangeDashboard } from '../../../../lib/financeRange.js';
 import { forecastHistory, buildForecast } from '../../../../lib/financeForecast.js';
 
@@ -83,6 +84,12 @@ export async function GET(req) {
 
     const costs = await monthCosts(supabase, period);
 
+    // **What the platforms take.** Zomato and Swiggy keep a share of every
+    // order sold on them, and that share is a cost — so a month whose share
+    // is not on file shows a profit that is too high, and the page has to
+    // say so. The rule is in `lib/platformCharges.js`.
+    const platformCharge = await platformChargeSummary(supabase, period.key);
+
     // Staff salary.
     //
     // A forecast until the payroll for the cycle has been run, the real
@@ -128,6 +135,7 @@ export async function GET(req) {
       salaryAmount: salary.amount,
       salaryEmployeeCount: salary.state === 'actual' ? salary.actual.employeeCount : salary.forecast.employeeCount,
       salaryCycle: salary.cycle,
+      platformCharge: platformCharge.readiness,
     });
 
     // The months worth offering on the dropdown.
