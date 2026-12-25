@@ -55,25 +55,12 @@ export async function GET(request) {
     });
 
     // The drafts that are open, so the page can say what is already on its way.
-    const { data: drafts, error } = await supabase
-      .from('reorder_drafts')
-      .select('id, vendor_id, status, notes, created_at, approved_at, approved_by_name, petpooja_po_number, petpooja_po_id')
-      .in('status', ['draft', 'approved', 'pushed'])
-      .order('created_at', { ascending: false });
-    if (error) throw new Error(error.message);
-
-    // **The lines of each draft**, so a person can read what they are about to
-    // approve — or push — without going somewhere else to find it.
-    const draftIds = (drafts || []).map((d) => d.id);
-    let draftLines = [];
-    if (draftIds.length) {
-      const { data: lines, error: linesError } = await supabase
-        .from('reorder_draft_lines')
-        .select('draft_id, item_name, unit, suggested_qty, line_total')
-        .in('draft_id', draftIds);
-      if (linesError) throw new Error(linesError.message);
-      draftLines = lines || [];
-    }
+    //
+    // **They come with the suggestion.** The same rows are the ones that tell
+    // the suggestion what is already on its way, so they are read once — and
+    // read alongside everything else, not after it.
+    const drafts = suggestion.drafts || [];
+    const draftLines = suggestion.draft_lines || [];
 
     // The packs that can be handed to a vendor.
     //
@@ -97,7 +84,7 @@ export async function GET(request) {
         total: suggestion.total,
         material_count: suggestion.material_count,
       },
-      drafts: (drafts || []).map((draft) => ({
+      drafts: drafts.map((draft) => ({
         ...draft,
         lines: draftLines.filter((line) => line.draft_id === draft.id),
       })),

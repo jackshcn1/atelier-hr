@@ -150,6 +150,27 @@ ordered by the row's own `id`, which is unique in all four tables.
 the rows. Fifteen thousand rows in one wave is the same work as fifteen thousand
 rows in fifteen waves — but the first is one wait and the second is fifteen.
 
+### And two more waits, removed
+
+**Each read is a wave, and the waves were in a row.** The page was four waits
+deep: the use, the stock and the open orders were read, and then the open
+orders were **read again** on their own. So:
+
+- **The open orders are read once, and used for two things.** The same rows
+  are the ones the page shows (the draft a person is about to approve) and
+  the ones that say what is **already on its way**. They are read once, inside
+  the same batch as everything else, so the page does not wait a second time
+  for them.
+- **A table that fits in one page is read in one request.** The count that
+  says how many pages there are to be is asked for **with** the first page,
+  not before it — so a table of eight hundred rows costs one round trip
+  instead of two.
+
+**And the rule that came out of it:** **only an order that has left counts as
+being on its way.** A draft sitting in the app has not gone anywhere — it is
+not stock we have, so it must not be subtracted from what we need to order.
+Only an *approved* or *pushed* order counts.
+
 ## The rules (`lib/reorder.js`)
 
 ```

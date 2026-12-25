@@ -42,7 +42,7 @@ import {
   usageRate,
   weekdayFactor,
 } from '../lib/reorder.js';
-import { buildPacks, isoDay, isoWeekday, readStock, readUsage, stockKey, windowDays } from '../lib/reorderStore.js';
+import { buildPacks, isoDay, isoWeekday, onOrderMap, readStock, readUsage, stockKey, windowDays } from '../lib/reorderStore.js';
 
 let passed = 0;
 let failed = 0;
@@ -287,6 +287,27 @@ await check('what is already on its way is not ordered again', () => {
     orderCycleDays: 2,
   });
   assert.equal(line.working.suggested_qty, 0, 'the shelf and the road between us are enough');
+});
+
+await check('only an order that has left counts as being on its way', () => {
+  // **A draft sitting in the app has not gone anywhere.** It is not stock we
+  // have, so it must not be subtracted from what we need to order — only an
+  // order that has been approved, or pushed into Petpooja, counts.
+  const onOrder = onOrderMap({
+    drafts: [
+      { id: 1, status: 'draft' },
+      { id: 2, status: 'approved' },
+      { id: 3, status: 'pushed' },
+    ],
+    lines: [
+      { draft_id: 1, item_name: 'Plum Cake 500gm', suggested_qty: 100 },
+      { draft_id: 2, item_name: 'Plum Cake 500gm', suggested_qty: 30 },
+      { draft_id: 3, item_name: 'Plum Delight', suggested_qty: 20 },
+    ],
+  });
+  assert.equal(onOrder.get('Plum Cake 500gm'), 30, 'the draft that has not left does not count');
+  assert.equal(onOrder.get('Plum Delight'), 20, 'the pushed order counts');
+  assert.equal(onOrder.get('Nothing At All'), undefined, 'a thing nobody ordered is not on its way');
 });
 
 await check('nothing is ordered out of stock we do not have', () => {
