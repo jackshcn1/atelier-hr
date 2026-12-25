@@ -43,6 +43,7 @@ import {
   weekdayFactor,
 } from '../lib/reorder.js';
 import { buildPacks, isoDay, isoWeekday, onOrderMap, readStock, readUsage, stockKey, windowDays } from '../lib/reorderStore.js';
+import { readAllRows } from '../lib/supabaseServer.js';
 
 let passed = 0;
 let failed = 0;
@@ -441,6 +442,47 @@ await check('a pack belongs to one vendor, and only one', async () => {
   for (const [name, vendors] of byName) {
     assert.equal(vendors.size, 1, `${name} is assigned to ${vendors.size} vendors`);
   }
+});
+
+await check('a wave too small for the table still reads the whole table', async () => {
+  // **The wave is asked for in full, and the pages past the end of the table
+  // come back empty.** So a wave that was too small must not stop the read
+  // there — it asks the count and finishes. This wave is far too small on
+  // purpose, so the check is on the fallback.
+  const toDay = isoDay(new Date());
+  const fromDay = isoDay(new Date(new Date(`${toDay}T00:00:00Z`).getTime() - 89 * 86400000));
+
+  const rows = await readAllRows(
+    (from, to) =>
+      supabase
+        .from('petpooja_material_use')
+        .select('id, day, raw_material')
+        .gte('day', fromDay)
+        .lte('day', toDay)
+        .order('id')
+        .range(from, to),
+    1000,
+    {
+      parallel: true,
+      wavePages: 2,
+      countQuery: () =>
+        supabase
+          .from('petpooja_material_use')
+          .select('id', { count: 'exact', head: true })
+          .gte('day', fromDay)
+          .lte('day', toDay),
+    },
+  );
+
+  const { count, error } = await supabase
+    .from('petpooja_material_use')
+    .select('id', { count: 'exact', head: true })
+    .gte('day', fromDay)
+    .lte('day', toDay);
+  if (error) throw new Error(error.message);
+
+  assert.ok(count > 2000, `the window holds only ${count} rows`);
+  assert.equal(rows.length, count, `the read brought ${rows.length} rows of ${count}`);
 });
 
 // ---------------------------------------------------------------------------
