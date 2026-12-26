@@ -120,10 +120,13 @@ left as it was** — the same rule as the prices.
 
 ### How much of it there is to pull
 
-**Only six of the 884 products in Petpooja have ingredients and nutrition filled
-in.** Every one of the six is in the books, and every one comes up in the form
-when the item is picked — the pull works. The other 878 have an empty
-nutrition block, so there is nothing to pull and the boxes come up empty.
+**Petpooja holds ingredients and nutrition for 8 of its 890 products** — read
+straight from Petpooja on 25 December 2026 with the app's own reader, all 890
+channels answering. Every one of the eight came down, and the ninth code in
+our book is the **second code for one of those eight** (`QB102` for the
+`CA550` Pineapple Jam Roll), which correctly carries the same details. The
+other 882 products have an **empty nutrition block**, so there is nothing to
+pull and the boxes come up empty.
 
 **So an empty box says so.** The hint under the field used to read *"From
 Petpooja, and editable."* under an empty box, which reads as a pull that is
@@ -131,6 +134,29 @@ broken — and the owner's words were *"You're not pulling ingredients and
 nutritions from petpooja for the barcode 2 (2nd sticker)."* **Now it says what
 is true:** *"Nothing has come down from Petpooja for this product — type it
 here, or sync from Petpooja."*
+
+### What the employee types is not remembered
+
+**There is no save path for the ingredients and the nutrition.** The only route
+on the barcode book is a `GET`; the two writes that exist are the **sync**
+(which fills the details from Petpooja) and the **binding** (which remembers
+what a code means). So what a person types into the details sticker is held in
+the page for that print and **is gone the next time the product is picked** —
+it has to be typed again for every print of that product.
+
+**That is the other half of the owner's ask.** *"I need those to autopopulate
+in the system based on whats there in petpooja"* is Petpooja → us, and that
+half works for the eight products Petpooja holds. **Us → us is the half that
+is missing:** a detail typed once should come back on the next print.
+
+### The test string that is really in Petpooja
+
+**`CA231` "Luscious Plum Cake [800 G]" holds the ingredients
+`Testing 125123123, testing 12312, testing 123123`** — in **Petpooja itself**,
+in the item's own channel record, read back from Petpooja on 25 December 2026.
+It came down with the sync and it is in our book. **Print a details sticker for
+that product and that text goes on a compliance sticker.** It is a line to fix
+in Petpooja, not in this app.
 
 ### One product, two codes
 

@@ -349,9 +349,15 @@ report is given, and the note says so plainly.
   **And it was proved on the deployed site itself** — see above.
 - **The variance has never existed.** Atelier's own Petpooja dashboard says
   *"0% Update Accuracy… Closing stock has been updated on 0 days this month."*
-  So the first report will be the first variance, and **109 of the 810 rows
-  already carry a negative system stock** — the system's own figure is wrong for
-  a seventh of the list.
-- **583 of the 879 codes are not yet bound** to an ingredient. They are proposed
+  So the first report will be the first variance, and **165 of the 823 rows
+  already carry a negative system stock** — the system's own figure is wrong
+  for a fifth of the list, and it has grown (it was 109 of 810 on 21 December).
+- **587 of the 891 codes are not yet bound** to an ingredient. They are proposed
   at the scan and learned on one click — the team does this once per code as they
-  count.
+  count. The count was 583 of 879 on 22 December, so the binding is moving, but
+  slowly: it only moves when somebody counts.
+- **The refresh is a button, not a schedule.** Nothing in `.github/workflows/`
+  reads the ingredients and the codes — the **"Sync with Petpooja"** button on
+  the page is the only way they come down, and only an administrator sees it
+  (`refresh_stock_items`). So **the codes and the prices go stale unless
+  somebody remembers to press it.** The book was last read on 25 December.
