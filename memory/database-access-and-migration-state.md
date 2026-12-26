@@ -31,11 +31,38 @@ const { data } = await sb.rpc('exec_sql', { q: 'alter table ...' });
 ## Migrations
 
 - `supabase link` is done — project ref `wzxswmopfxnucmeygqeg`.
-- Ledger is in sync: **54 local files = 54 remote records**, zero mismatched.
+- Ledger is in sync: **123 local files = 123 remote records**, zero mismatched
+  (as at 25 Dec 2026).
 - `supabase db push` reports "Remote database is up to date".
 - Workflow: write `supabase/migrations/<version>_<name>.sql`, then `supabase db push`.
 - If local files sort *before* the last applied remote version, push needs
   `--include-all`. That happens only when the DB was migrated by hand.
+
+### A migration applied by hand must be recorded in the ledger
+
+**The Management API's query endpoint does not write the ledger.** Applying a
+migration with `node scripts/apply-migration.mjs <file>.sql` changes the
+database and leaves the ledger untouched — so the file is still "pending" and a
+later `supabase db push` would replay it.
+
+Between 15 and 25 Dec 2026 **twelve migrations were applied by hand and never
+recorded**, and the drift was fixed on 25 Dec 2026 by
+`supabase migration repair --status applied <version>` for each — after
+`node scripts/check-migration-state.mjs` confirmed that every one of them was
+genuinely on the database (the trading-day one was checked by hand: the closing
+that ended at 00:xx on 11 December is filed under the 10th, so the re-label
+had run).
+
+**So: after applying a migration by hand, record it.**
+
+```
+node scripts/apply-migration.mjs supabase/migrations/<file>.sql
+supabase migration repair --status applied <version> --linked
+```
+
+This matters more than it looks. A migration that carries `update` statements —
+the ones that carry a permission grant over, for instance — would **undo that
+grant** if it were replayed.
 
 ## Backup (required before any schema change)
 
