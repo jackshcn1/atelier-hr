@@ -23,6 +23,34 @@ fees + discounts + ads  =  what the platform took
 [what the platforms take](platform-charges.md) for the charge that is worked out
 from it and where that charge lives. This note is about the statement itself.
 
+## What it did to the profit
+
+With the platform's cut in the books, **every month from April to October 2026
+now reads as a loss**:
+
+| Month | Net profit before | Net profit now |
+|---|---|---|
+| April 2026 | +₹68,387 | **−₹2,10,112** |
+| May 2026 | +₹1,82,684 | **−₹1,33,925** |
+| June 2026 | −₹60,511 | **−₹3,76,384** |
+| July 2026 | +₹1,88,526 | **−₹1,49,577** |
+| August 2026 | +₹3,11,209 | **−₹81,056** |
+| September 2026 | +₹2,63,883 | **−₹42,217** |
+| October 2026 | +₹3,06,627 | **−₹34,716** |
+| **April to October** | **+₹12,60,805** | **−₹10,27,987** |
+
+**March 2026 was already a loss of ₹1,61,484 — with no platform charge on
+file**, so its loss is understated by whatever Zomato and Swiggy took that
+month. The readiness line says so on the page: *"What Zomato and Swiggy took
+from the orders sold on them is not on file for this month, so the profit shown
+is too high."*
+
+**November 2026 is the only profitable month left (+₹3,72,503), and it is
+profitable only because its statement has not arrived.**
+
+This is the answer to what the owner said on 25 Dec 2026 — *"it always felt
+like we were just breaking even"*. The books now say what the bank said.
+
 ## What arrived
 
 The owner supplied the statements for **April to October 2026** — seven months,
@@ -55,31 +83,64 @@ record cannot name their payout.
 
 ## The order counts agree, and the money does not
 
-**The statements and our order ledger count the same orders.** 9,944 orders on
-the statements over April to October; 9,941 kept orders in the ledger. The
+**The statements and our order ledger count the same orders** — month by month
+and avenue by avenue, the counts are the same: 0 difference in twelve of the
+fourteen avenue-months, −1 in one and −2 in another. Over April to October,
+9,944 orders on the statements against 9,941 kept orders in the ledger. The
 three-order difference is the thirteen early April orders booked against a
 bare `swiggy` platform, which the platform counts as Swiggy — Atelier.
 
 **But the money does not agree.** The platforms say ₹49,58,002 was sold; our
-order ledger says ₹45,37,730. **Our ledger is ₹4,20,272 short — 8.5%.** The
-gap moves month by month (Zomato was 27.7% short in April, narrowing to 2.6% in
-October; Swiggy — Ambrosia read about 3.6% *over* from July; Swiggy — Atelier
-about 9% short every month).
+order ledger says ₹45,37,730. **Our ledger is ₹4,20,272 short — 8.5%.**
 
-**The cause is not established.** It is not missing orders — the counts match.
-It is not a clean GST or delivery-fee story either — the ratio moves, and at
-times crosses 100%. It looks like a data-completeness problem on some days.
-Cross-checking the December day closings: Petpooja's own `online` takings equal
-our platform gross to the paisa on 11, 14, 15 and 16 December, but our ledger
-is short on 10, 12 and 13 December, and Petpooja shows no online takings at all
-on 9 December against ₹13,689 of platform orders. There are also 126
-`platform=''` Delivery orders on the books for the year (16 in April,
+**And the shortfall is a fixed amount per order, not a percentage.** It is not
+missing orders, and it is not a tax that scales — it is **how much each order
+is recorded at**:
+
+| | April | May | June | July | August | September | October |
+|---|---|---|---|---|---|---|---|
+| **Zomato** | ₹81 | ₹78 | ₹81 | ₹67 | ₹72 | ₹22 | ₹14 |
+| **Swiggy** | ₹20 | ₹32 | ₹18 | ₹18 | ₹19 | ₹19 | ₹23 |
+
+*(the gap between our average order and the platform's average order, per
+order)*
+
+**The most likely explanation is a per-order charge the platform adds to its
+"sales" and our ledger does not record** — a delivery or packing fee the
+customer paid the platform. Swiggy's steady ~₹20 an order looks exactly like
+that. Zomato's larger gap **fell away between August and September** — from
+~₹72 an order to ~₹14 — which would be the charge being dropped or reduced.
+
+**This is the most likely reading, and it is not established.** If it is right,
+then two things follow, and both matter:
+
+1. **Our revenue is not understated.** The platform's "sales" base is larger
+   than our revenue because it carries the customer's delivery charge — which
+   was never ours. **The ₹4,20,272 is not missing revenue.**
+2. **The take rate on our own revenue is higher than 46.2%**, because the
+   platform's percentages are of its own larger base.
+
+**The cost side is right either way.** The charge is the statement's own
+`total_deductions`, so it is exactly what the platform took, whatever its
+"sales" column includes.
+
+**What would settle it**: pulling one month's Zomato orders out of Petpooja
+and comparing the bill total against what the platform's statement says the
+same order sold for — or asking the platform what its "sales" column includes.
+The app holds no per-order bill breakdown (`items` carries the item names
+only, and there is no raw Petpooja order table), so it cannot answer this
+itself.
+
+**Cross-checking the December day closings**: Petpooja's own `online` takings
+equal our platform gross to the paisa on 11, 14, 15 and 16 December, but our
+ledger is short on 10, 12 and 13 December, and Petpooja shows no online
+takings at all on 9 December against ₹13,689 of platform orders. There are
+also 126 `platform=''` Delivery orders on the books for the year (16 in April,
 ₹48,181) — the restaurant's own delivery, not the platforms'.
 
-**This is a finding, not a fix.** The platform revenue in the books has not been
-changed; the difference is reported on the page beside the statement so the
-owner can see it. It changes the revenue in the P&L, so it needs the owner, not
-a quiet edit.
+**The platform revenue in the books has not been changed.** The difference is
+reported on the page beside the statement, so the owner can see it. It
+touches the revenue in the P&L, so it needs the owner, not a quiet edit.
 
 ## The rule
 

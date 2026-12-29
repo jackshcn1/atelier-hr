@@ -97,6 +97,20 @@ the forecast without any of them knowing where it came from.
 - **A second write replaces the first** — the month has one charge, so a
   correction is a correction and never an addition.
 
+## What it did to the profit
+
+**With the platform's cut in the books, every month from April to October 2026
+now reads as a loss.** April to October together went from **+₹12,60,805 to
+−₹10,27,987**. March 2026 was already a loss of ₹1,61,484, and its platform
+charge is still not on file, so that loss is understated.
+
+**November 2026 is the only profitable month left (+₹3,72,503), and it is
+profitable only because its statement has not arrived.**
+
+This is what the owner said on 25 Dec 2026 — *"it always felt like we were
+just breaking even"* — now showing in the books rather than only in the bank
+statement.
+
 ## The honesty about what is missing
 
 A month whose platform sold and whose charge is not on file shows a profit
