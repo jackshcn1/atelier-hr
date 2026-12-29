@@ -105,31 +105,49 @@ is recorded at**:
 *(the gap between our average order and the platform's average order, per
 order)*
 
-**The most likely explanation is a per-order charge the platform adds to its
-"sales" and our ledger does not record** — a delivery or packing fee the
-customer paid the platform. Swiggy's steady ~₹20 an order looks exactly like
-that. Zomato's larger gap **fell away between August and September** — from
-~₹72 an order to ~₹14 — which would be the charge being dropped or reduced.
+### Our ledger agrees with Petpooja's own books — so our revenue is not short
 
-**This is the most likely reading, and it is not established.** If it is right,
-then two things follow, and both matter:
+**This is the decisive check.** Petpooja's own Executive Sales Summary has a
+delivery channel, and the platform orders sit in it. Grossed back up (the
+report is net sales, our ledger is the gross bill) and with the restaurant's
+own delivery orders taken out, **Petpooja's own report and our order ledger
+agree**:
 
-1. **Our revenue is not understated.** The platform's "sales" base is larger
-   than our revenue because it carries the customer's delivery charge — which
-   was never ours. **The ₹4,20,272 is not missing revenue.**
-2. **The take rate on our own revenue is higher than 46.2%**, because the
-   platform's percentages are of its own larger base.
+| Month | Our ledger | Petpooja's report | The platform says | Platform over us |
+|---|---|---|---|---|
+| April | ₹5,23,532 | ₹5,23,179 | ₹5,84,494 | +₹60,962 |
+| May | ₹6,21,618 | ₹6,18,940 | ₹7,02,193 | +₹80,575 |
+| June | ₹5,59,597 | ₹5,57,288 | ₹6,30,736 | +₹71,139 |
+| July | ₹6,33,666 | ₹6,33,202 | ₹7,05,205 | +₹71,539 |
+| August | ₹7,56,433 | ₹7,54,486 | ₹8,40,103 | +₹83,670 |
+| September | ₹6,72,657 | ₹6,72,064 | ₹6,99,443 | +₹26,786 |
+| October | ₹7,70,227 | ₹7,68,953 | ₹7,95,828 | +₹25,601 |
 
-**The cost side is right either way.** The charge is the statement's own
-`total_deductions`, so it is exactly what the platform took, whatever its
-"sales" column includes.
+The two agree to within **₹353 to ₹2,678 a month** — the cancelled bills the
+ledger leaves out and the netting. **The platform is the one that says more.**
 
-**What would settle it**: pulling one month's Zomato orders out of Petpooja
-and comparing the bill total against what the platform's statement says the
-same order sold for — or asking the platform what its "sales" column includes.
-The app holds no per-order bill breakdown (`items` carries the item names
-only, and there is no raw Petpooja order table), so it cannot answer this
-itself.
+**So the ₹4,20,272 is not missing revenue.** The outlet's own books — Petpooja
+and our ledger, which are the same figure — say what was sold, and the
+platform's "sales" column carries **about ₹18 an order more** (Zomato ₹81 an
+order in April down to ₹14 in October; Swiggy steady at ~₹20).
+
+**What that extra is, is not established.** The obvious candidate is the
+**delivery fee the customer paid the platform** — which was never the
+outlet's money, and which would explain a fixed amount per order. Zomato's
+larger gap **fell away between August and September** (₹72 an order to ₹14),
+which would be the fee being dropped or reduced. **What would settle it**:
+looking at one month's Zomato orders in Petpooja's own bill detail, or asking
+the platform what its "sales" column includes. The app holds no per-order bill
+breakdown (`items` carries the item names only, and there is no raw Petpooja
+order table), so it cannot answer this itself.
+
+### What it means for the rate
+
+**The platform's headline rate is on its own base, and our revenue is a smaller
+base.** ₹22,88,792 taken out of our own ₹45,37,730 is **50.4%**, not the
+46.2% the platform's own percentages suggest. The charge in the books is
+right either way — it is the statement's own `total_deductions`, exactly what
+the platform took.
 
 **Cross-checking the December day closings**: Petpooja's own `online` takings
 equal our platform gross to the paisa on 11, 14, 15 and 16 December, but our

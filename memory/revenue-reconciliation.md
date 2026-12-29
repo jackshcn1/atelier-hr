@@ -67,6 +67,15 @@ is checked on every pull:
 
 Measured on November 2026: **3,215 orders and ₹23,12,602 — both to the rupee.**
 
+**And that agreement is the answer to the platform's larger figure.** Zomato's
+and Swiggy's own settlement statements say they sold ₹49,58,002 over April to
+October; our order ledger says ₹45,37,730. The Executive Summary's delivery
+channel, grossed back up and with the restaurant's own delivery orders taken
+out, **agrees with our ledger to within ₹353–₹2,678 a month** — so **our
+revenue is not short**, and the platform's "sales" column carries about ₹18
+an order more than the outlet's own bill (most likely the customer's delivery
+fee). See [the platform's settlement statement](platform-settlements.md).
+
 ### What the report's own arithmetic says
 
 The report's Success Orders section for November 2026 reads:
