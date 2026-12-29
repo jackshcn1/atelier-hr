@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import MonthPicker, { monthFromLocation, setMonthInLocation } from '../../components/MonthPicker';
 import { monthKeyOf, monthLabel } from '../../../lib/financePeriod.js';
-
 // What Zomato and Swiggy take from the orders sold on them.
 //
 // The rule lives in `lib/platformCharges.js`:
@@ -14,8 +13,12 @@ import { monthKeyOf, monthLabel } from '../../../lib/financePeriod.js';
 // The first half is the app's own — the order ledger knows what was sold on
 // each platform, and to the month. The second half is the platform's own
 // settlement statement, and that statement is the record: it says what it
-// deducted and what it paid. So the amount typed here is the platform's own
-// figure, and the app works out the rest.
+// deducted and what it paid.
+//
+// **So the statement is the only way in.** The rows are pasted in at the foot
+// of the page, they are read and checked, and the month's charge is worked out
+// from them — so the charge cannot be mistyped, and the figure on the page and
+// the figure in the books are the same figure.
 //
 // **The cost is a cost**, so it is written into the books with the month it
 // belongs to — the month the orders were sold, not the month the money
@@ -31,8 +34,10 @@ export default function PlatformChargesPage() {
   const [period, setPeriod] = useState(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
-  const [saving, setSaving] = useState('');
-  const [drafts, setDrafts] = useState({});
+
+  // The platform's own settlement statement, pasted in.
+  const [statement, setStatement] = useState('');
+  const [writingStatement, setWritingStatement] = useState(false);
 
   const load = useCallback(async (month) => {
     setLoading(true);
@@ -44,7 +49,6 @@ export default function PlatformChargesPage() {
         setData(json.data);
         setPeriod({ key: json.data.month, label: json.data.label });
         setMonthInLocation(json.data.month);
-        setDrafts({});
       } else {
         setMessage(json.error || 'Could not load the platform charges.');
       }
@@ -59,45 +63,49 @@ export default function PlatformChargesPage() {
     load(monthFromLocation());
   }, [load]);
 
-  async function save(platform) {
-    const draft = drafts[platform] || {};
-    const amount = Number(draft.amount);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setMessage('Type what the platform took.');
-      return;
-    }
-    setSaving(platform);
-    setMessage('');
-    try {
-      const res = await fetch('/api/finance/platform-charges', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          platform,
-          month: period.key,
-          amount,
-          note: draft.note || '',
-          invoiceNumber: draft.invoiceNumber || '',
-        }),
-      });
-      const json = await res.json();
-      if (json.success) {
-        await load(period.key);
-        setMessage('Written into the books.');
-      } else {
-        setMessage(`Could not save: ${json.error}`);
-      }
-    } catch (error) {
-      setMessage('Could not save the charge.');
-    } finally {
-      setSaving('');
-    }
-  }
-
   const readiness = data?.readiness;
   const platforms = readiness?.platforms || [];
   const history = data?.history || [];
   const typical = data?.typical || {};
+
+  /**
+   * Write the platform's own settlement statement.
+   *
+   * **The statement is the record, so the charge is worked out from it** — the
+   * rows are read and checked (what was sold, less the deductions, must be
+   * what the platform paid), and the charge is written from the result.
+   */
+  async function saveStatement() {
+    if (!statement.trim()) {
+      setMessage('There is nothing in there to read.');
+      return;
+    }
+    setWritingStatement(true);
+    setMessage('');
+    try {
+      const res = await fetch('/api/finance/platform-charges/settlement', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rows: statement }),
+      });
+      const json = await res.json();
+      if (!json.success) {
+        setMessage(json.error || 'The statement could not be read.');
+        return;
+      }
+      setStatement('');
+      await load(data?.month);
+      const skipped = (json.data?.skipped || []).length;
+      setMessage(
+        `The statement is written in — ${json.data.saved} row(s), and the month's charge worked out from it.` +
+          (skipped ? ` ${skipped} row(s) were left out.` : ''),
+      );
+    } catch (error) {
+      setMessage(error.message || 'The statement could not be read.');
+    } finally {
+      setWritingStatement(false);
+    }
+  }
 
   return (
     <main className="min-h-screen bg-page text-ink">
@@ -163,10 +171,7 @@ export default function PlatformChargesPage() {
 
         {!loading &&
           platforms.map((row) => {
-            const draft = drafts[row.platform] || {};
-            const typed = Number(draft.amount);
             const gross = row.gross || 0;
-            const rate = typed > 0 && gross ? (typed / gross) * 100 : null;
             const seen = typical[row.platform];
             return (
               <div key={row.platform} className="panel bg-surface border border-rule rounded-card p-6 mb-6">
@@ -178,11 +183,66 @@ export default function PlatformChargesPage() {
                   </p>
                 </div>
 
+                {row.statement ? (
+                  /* The platform's own settlement statement. */
+                  <div className="mb-5">
+                    <h3 className="text-sm font-semibold mb-2">The platform&rsquo;s own statement</h3>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="text-left text-ink-muted">
+                            <th className="py-2 pr-4 font-medium">Listing</th>
+                            <th className="py-2 pr-4 font-medium text-right">Sold</th>
+                            <th className="py-2 pr-4 font-medium text-right">Fees</th>
+                            <th className="py-2 pr-4 font-medium text-right">Discounts</th>
+                            <th className="py-2 pr-4 font-medium text-right">Ads</th>
+                            <th className="py-2 pr-4 font-medium text-right">Took</th>
+                            <th className="py-2 pr-4 font-medium text-right">Paid us</th>
+                            <th className="py-2 font-medium text-right">Rate</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {row.statement.avenues.map((avenue) => (
+                            <tr key={avenue.key} className="border-t border-rule">
+                              <td className="py-2 pr-4">{avenue.name}</td>
+                              <td className="py-2 pr-4 text-right">{formatINR(avenue.sales)}</td>
+                              <td className="py-2 pr-4 text-right text-ink-soft">{formatINR(avenue.fees)}</td>
+                              <td className="py-2 pr-4 text-right text-ink-soft">{formatINR(avenue.discounts)}</td>
+                              <td className="py-2 pr-4 text-right text-ink-soft">{formatINR(avenue.ads)}</td>
+                              <td className="py-2 pr-4 text-right font-medium">{formatINR(avenue.totalDeductions)}</td>
+                              <td className="py-2 pr-4 text-right">{formatINR(avenue.weReceive)}</td>
+                              <td className="py-2 text-right">{avenue.rate !== null ? `${avenue.rate.toFixed(1)}%` : '—'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="text-xs text-ink-soft mt-2">
+                      The platform says it sold {formatINR(row.statement.sales)}, took{' '}
+                      {formatINR(row.statement.totalDeductions)} and paid {formatINR(row.statement.weReceive)} for
+                      the month&rsquo;s orders.
+                      {row.salesDifference !== null && row.salesDifference !== 0 && (
+                        <>
+                          {' '}
+                          <strong className="text-ink">
+                            Our order ledger says {formatINR(row.gross)} was sold on it — {formatINR(Math.abs(row.salesDifference))}{' '}
+                            {row.salesDifference > 0 ? 'less' : 'more'} than the platform&rsquo;s own figure.
+                          </strong>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                ) : null}
+
                 {row.onFile ? (
                   <div className="mb-4">
                     <p className="text-ink text-2xl font-medium">{formatINR(row.taken)}</p>
                     <p className="text-xs text-ink-soft mt-1">
-                      {row.rate !== null ? `${row.rate.toFixed(1)}% of what was sold` : ''}
+                      {row.rate !== null
+                        ? `${row.rate.toFixed(1)}% of ${
+                            row.statement ? 'what the platform says was sold' : 'what was sold'
+                          }`
+                        : ''}
                       {row.invoiceNumber ? ` · statement ${row.invoiceNumber}` : ''}
                     </p>
                     {row.note && <p className="text-xs text-ink-muted mt-1">{row.note}</p>}
@@ -190,86 +250,56 @@ export default function PlatformChargesPage() {
                 ) : (
                   <p className="text-ink-soft text-sm mb-4">
                     <strong className="text-ink">Nothing on file for this month.</strong> Until the platform&rsquo;s
-                    share is entered here, the profit shown for this month is too high.
+                    settlement statement is pasted in below, the profit shown for this month is too high.
                   </p>
                 )}
 
-                <div className="grid gap-4 sm:grid-cols-2 mb-4">
-                  <label className="block">
-                    <span className="text-xs uppercase tracking-wide text-ink-muted">What {row.name} took</span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      inputMode="numeric"
-                      className="w-full mt-1 rounded border border-rule px-3 py-2 bg-surface"
-                      placeholder={row.onFile ? String(row.taken) : '0'}
-                      value={draft.amount ?? ''}
-                      onChange={(e) =>
-                        setDrafts((old) => ({ ...old, [row.platform]: { ...old[row.platform], amount: e.target.value } }))
-                      }
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="text-xs uppercase tracking-wide text-ink-muted">Statement reference</span>
-                    <input
-                      type="text"
-                      className="w-full mt-1 rounded border border-rule px-3 py-2 bg-surface"
-                      placeholder="optional"
-                      value={draft.invoiceNumber ?? (row.invoiceNumber || '')}
-                      onChange={(e) =>
-                        setDrafts((old) => ({
-                          ...old,
-                          [row.platform]: { ...old[row.platform], invoiceNumber: e.target.value },
-                        }))
-                      }
-                    />
-                  </label>
-                </div>
-
-                <label className="block mb-4">
-                  <span className="text-xs uppercase tracking-wide text-ink-muted">Note</span>
-                  <input
-                    type="text"
-                    className="w-full mt-1 rounded border border-rule px-3 py-2 bg-surface"
-                    placeholder="optional — where the figure came from"
-                    value={draft.note ?? (row.note || '')}
-                    onChange={(e) =>
-                      setDrafts((old) => ({ ...old, [row.platform]: { ...old[row.platform], note: e.target.value } }))
-                    }
-                  />
-                </label>
-
-                <div className="flex flex-wrap items-center gap-4">
-                  <button
-                    onClick={() => save(row.platform)}
-                    disabled={saving === row.platform}
-                    className="btn-primary text-sm px-4 py-2 disabled:opacity-50"
-                  >
-                    {saving === row.platform ? 'Saving…' : row.onFile ? 'Replace this figure' : 'Write it into the books'}
-                  </button>
-                  {rate !== null && (
-                    <p className="text-xs text-ink-soft">
-                      That is {rate.toFixed(1)}% of what was sold on {row.name}.
-                      {seen?.median != null && (
-                        <>
-                          {' '}
-                          The rate on file for {row.name} is {seen.median.toFixed(1)}% across {seen.count} month
-                          {seen.count === 1 ? '' : 's'}.
-                        </>
-                      )}
-                    </p>
-                  )}
-                </div>
+                {seen?.median != null && (
+                  <p className="text-xs text-ink-soft">
+                    The rate on file for {row.name} is {seen.median.toFixed(1)}% across {seen.count} month
+                    {seen.count === 1 ? '' : 's'}.
+                  </p>
+                )}
               </div>
             );
           })}
+
+        {/* The platform's own settlement statement, pasted in. */}
+        <div className="panel bg-surface border border-rule rounded-card p-6 mb-8">
+          <h2 className="text-lg font-semibold mb-1">The platform&rsquo;s own settlement statement</h2>
+          <p className="text-sm text-ink-soft mb-4">
+            Paste the rows off the platform&rsquo;s settlement sheet. They are read and checked — what was sold,
+            less the deductions, must be what the platform paid — and the month&rsquo;s charge is worked out from
+            them, so it cannot be mistyped.
+          </p>
+          <textarea
+            className="w-full rounded border border-rule px-3 py-2 bg-surface font-mono text-xs"
+            rows={6}
+            placeholder={'month,avenue,orders,cancelled,sales,fees_commission_taxes,discounts,ads,total_deductions,we_receive\n2026-11,Zomato,700,12,380000,90000,40000,15000,145000,235000'}
+            value={statement}
+            onChange={(e) => setStatement(e.target.value)}
+          />
+          <div className="flex flex-wrap items-center gap-4 mt-3">
+            <button
+              onClick={saveStatement}
+              disabled={writingStatement}
+              className="btn-primary text-sm px-4 py-2 disabled:opacity-50"
+            >
+              {writingStatement ? 'Reading it…' : 'Write it in and work out the charge'}
+            </button>
+            <p className="text-xs text-ink-muted">
+              The platform&rsquo;s own total row is left out — the totals are worked out from the avenues beneath it.
+            </p>
+          </div>
+        </div>
 
         {history.length > 0 && (
           <div className="panel bg-surface border border-rule rounded-card p-6 mb-8">
             <h2 className="text-lg font-semibold mb-1">Every month on file</h2>
             <p className="text-sm text-ink-soft mb-4">
-              What each platform took, against what the order ledger says was sold on it.
+              What each platform took, against what was sold on it. Where the platform&rsquo;s own statement is on
+              file, the rate is worked out against the platform&rsquo;s own figure — that is the figure its
+              percentages are of.
             </p>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -277,7 +307,8 @@ export default function PlatformChargesPage() {
                   <tr className="text-left text-ink-muted">
                     <th className="py-2 pr-4 font-medium">Month</th>
                     <th className="py-2 pr-4 font-medium">Platform</th>
-                    <th className="py-2 pr-4 font-medium text-right">Sold</th>
+                    <th className="py-2 pr-4 font-medium text-right">The platform says</th>
+                    <th className="py-2 pr-4 font-medium text-right">Our ledger says</th>
                     <th className="py-2 pr-4 font-medium text-right">Took</th>
                     <th className="py-2 font-medium text-right">Rate</th>
                   </tr>
@@ -287,7 +318,10 @@ export default function PlatformChargesPage() {
                     <tr key={`${row.month}-${row.platform}`} className="border-t border-rule">
                       <td className="py-2 pr-4">{monthLabel(row.month)}</td>
                       <td className="py-2 pr-4">{row.name}</td>
-                      <td className="py-2 pr-4 text-right">{formatINR(row.gross)}</td>
+                      <td className="py-2 pr-4 text-right">
+                        {row.sold !== null && row.sold !== undefined ? formatINR(row.sold) : '—'}
+                      </td>
+                      <td className="py-2 pr-4 text-right text-ink-soft">{formatINR(row.gross)}</td>
                       <td className="py-2 pr-4 text-right">{formatINR(row.taken)}</td>
                       <td className="py-2 text-right">{row.rate !== null ? `${row.rate.toFixed(1)}%` : '—'}</td>
                     </tr>

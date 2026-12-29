@@ -1,10 +1,10 @@
 ---
 name: platform-charges
-description: "What Zomato and Swiggy keep from the orders sold on them — the cost that was never in the books, and how it is entered now."
+description: "What Zomato and Swiggy keep from the orders sold on them — the cost that was never in the books, and how it is entered now, from the platform's own settlement statement."
 metadata:
   node_type: memory
   type: project
-  modified: 2026-12-25T12:00:00.000Z
+  modified: 2026-12-29T09:00:00.000Z
 ---
 
 # What the platforms take
@@ -87,6 +87,11 @@ the forecast without any of them knowing where it came from.
 - **The page is `/finance/platform-charges`** (Finance module). It shows what
   the ledger says was sold on each platform that month, asks what the
   platform took, and shows the rate that implies against the rate on file.
+  **It also shows the platform's own settlement statement** per listing — sold,
+  fees, discounts, ads, took, paid us and the rate — and the difference
+  against our own ledger; and a box to paste the next statement into, which
+  reads it, writes it and works out the month's charge. See
+  [the platform's settlement statement](platform-settlements.md).
 - **Reading and writing are two separate powers**: `view_platform_charges`
   and `manage_platform_charges` (which carries the read).
 - **A second write replaces the first** — the month has one charge, so a
@@ -105,9 +110,11 @@ are still waiting (`lib/financePosition.js` `monthReadiness`).
 
 ## What is still open
 
-- **The settlement statements have not arrived yet.** The owner is fetching
-  the Zomato and Swiggy settlement statements; once they are here, the
-  figures go in month by month, and a per-order import can be built.
+- **The settlement statements are here for April to October 2026**, and the
+  charge for each of those months is worked out from them — see
+  [the platform's settlement statement](platform-settlements.md).
+  **November and December have not arrived yet**, so those two months still
+  have no charge on the books and their profit reads too high.
 - **The card money is still in the dark.** Account **5116185819** is not in
   either statement, and ₹26,88,611 of card sales went somewhere the owner
   has not shown.
