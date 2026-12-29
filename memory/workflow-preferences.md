@@ -17,6 +17,8 @@ metadata:
 - Take Supabase backup before schema changes (column renames, drops, type changes)
 - Explain every change in plain English: what changed, what could break, how to undo
 - Set up separate test Supabase project for experimentation; only apply to live after review
+- **The repository is PUBLIC** (`github.com/jackshcn1/atelier-hr`) — it is public because that is what makes the GitHub Actions minutes free, and the hosted sync depends on it. **So no figure of the owner's own business goes into the code**: not in a test file, not in a migration, not in a comment. The checks use their own numbers and check the owner's rows for arithmetic *without repeating what they are*. The owner's aggregates are fine in `memory/` (which is where the findings live) and nowhere else. This is the same rule as the bank statement: **the statement itself never comes into the repository.**
+- **A test that counts "everything" has to count what the page shows.** A check that compared the bills the route returned against every row in `expenses` sat quiet until a platform charge — a cost, not a bill — made the two disagree. **The check and the route must use the same rule**, so the two cannot drift apart.
 
 **Why:** User has no coding background, so needs clear explanations and safety rails. Production data = real employee records.
 **How to apply:** Before any work: explain plan → get approval → work on branch → explain results. Before DB changes: backup reminder. After changes: plain-English summary.
