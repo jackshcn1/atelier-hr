@@ -35,6 +35,12 @@ export default function FinanceOverviewPage() {
       href: '/finance/cash-record',
     },
     {
+      title: 'Platform charges',
+      subtitle: 'What Zomato & Swiggy Take',
+      description: "What the platforms keep from the orders sold on them, worked out from their own settlement statement.",
+      href: '/finance/platform-charges',
+    },
+    {
       title: 'Bills',
       subtitle: 'Money Owed to Suppliers',
       description: 'What the restaurant owes its suppliers, bill by bill, and what is still unpaid.',
@@ -73,7 +79,7 @@ export default function FinanceOverviewPage() {
         <div className="page-head mb-12">
           <h1 className="page-title font-serif text-4xl lg:text-5xl">Finance</h1>
           <p className="page-purpose text-ink-soft text-base lg:text-lg mt-3">
-            Financial management, cost tracking, cashflow, and P&L analytics
+            Financial management, cost tracking, the cash record, and P&amp;L analytics
           </p>
         </div>
 

@@ -64,6 +64,7 @@ const { monthCosts } = await import('../lib/financeCosts.js');
 const { readAllRows } = await import('../lib/supabaseServer.js');
 const { normalizePaymentStatus } = await import('../lib/expenseHelpers.js');
 const { vendorNameKey } = await import('../lib/vendorName.js');
+const { isBill } = await import('../lib/platformCharges.js');
 const { financePeriod } = await import('../lib/financePeriod.js');
 const { createClient } = await import('@supabase/supabase-js');
 
@@ -679,7 +680,13 @@ await check('the supplier list answers with what is owed to each', () => {
 // the bills page was quietly showing a fraction of the bills — and a fraction
 // of what was owed — with no error anywhere to show for it.
 await check('every bill on record comes back, not the first thousand', async () => {
-  const { count } = await sb.from('expenses').select('id', { count: 'exact', head: true });
+  // **A platform charge is a cost, not a bill** — the route leaves it out, and
+  // so does the count it is compared against. The same rule is used for both,
+  // so the two cannot drift apart.
+  const all = await readAllRows((from, to) =>
+    sb.from('expenses').select('source').order('id').range(from, to),
+  );
+  const count = all.filter(isBill).length;
   if (exp.body.data.length !== count) {
     throw new Error(`${exp.body.data.length} bills came back, the table holds ${count}`);
   }
