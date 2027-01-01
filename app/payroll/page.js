@@ -616,6 +616,18 @@ export default function PayrollPage() {
     return sum + (r.fixedPay + varAmt + (r.bonusPay || 0) - (r.deductionAmount || 0) - (r.priorPayoutsDeduction || 0));
   }, 0);
 
+  /* The working of the total, so the figure above it can be read without
+     opening the sheet. Same arithmetic as the total, kept in one place. */
+  const totalParts = results.reduce((acc, r) => {
+    const varAmt = Math.round((r.variablePercent || 0) / 100 * (r.variableTarget || 0));
+    acc.fixed += r.fixedPay;
+    acc.variable += varAmt;
+    acc.bonus += r.bonusPay || 0;
+    acc.deduction += r.deductionAmount || 0;
+    acc.prior += r.priorPayoutsDeduction || 0;
+    return acc;
+  }, { fixed: 0, variable: 0, bonus: 0, deduction: 0, prior: 0 });
+
   return (
     <div>
       <div className="page-head">
@@ -803,7 +815,7 @@ export default function PayrollPage() {
             <table className="w-full min-w-[96rem] text-sm">
               <thead>
                 <tr className="bg-page">
-                  <th className="table-head">Name</th>
+                  <th className="table-head sticky left-0 bg-page z-20 min-w-[10rem]">Name</th>
                   <th className="table-head text-right">Pres</th>
                   <th className="table-head text-right">Abs</th>
                   <th className="table-head text-right">Exp. hrs</th>
@@ -820,7 +832,7 @@ export default function PayrollPage() {
                   <th className="table-head text-right">Deduction ₹</th>
                   <th className="table-head">Deduction reason</th>
                   {payrollMode === 'regular' && <th className="table-head text-right">Less: Prior Ad-hoc Payouts ₹</th>}
-                  <th className="table-head text-right">Final Net Pay</th>
+                  <th className="table-head text-right sticky right-0 bg-page z-20 min-w-[8rem]">Final Net Pay</th>
                 </tr>
               </thead>
               <tbody>
@@ -830,7 +842,7 @@ export default function PayrollPage() {
 
                   return (
                     <tr key={r.employee_id} className={r.joinedDuringPeriod ? 'bg-warn-wash' : ''}>
-                      <td className="table-cell">
+                      <td className={`table-cell sticky left-0 z-10 min-w-[10rem] ${r.joinedDuringPeriod ? 'bg-warn-wash' : 'bg-surface'}`}>
                         <span className="font-medium">{r.name}</span>
                         {r.joinedDuringPeriod && <span className="block text-2xs text-warn mt-0.5">Mid-period joinee</span>}
                         {r.priorPayoutsDeduction > 0 && (
@@ -907,20 +919,43 @@ export default function PayrollPage() {
                         </td>
                       )}
 
-                      <td className="table-cell text-right font-medium text-good">₹{rowTotal.toLocaleString('en-IN')}</td>
+                      <td className={`table-cell text-right font-medium text-good sticky right-0 z-10 min-w-[8rem] ${r.joinedDuringPeriod ? 'bg-warn-wash' : 'bg-surface'}`}>
+                        ₹{rowTotal.toLocaleString('en-IN')}
+                      </td>
                     </tr>
                   );
                 })}
               </tbody>
               <tfoot>
                 <tr className="bg-page border-t border-rule">
-                  <td className="table-cell font-medium border-b-0" colSpan={payrollMode === 'regular' ? 17 : 16}>
+                  <td className="table-cell font-medium border-b-0 sticky left-0 bg-page z-20 whitespace-nowrap">
                     SUM TOTAL PAYABLE
                   </td>
-                  <td className="table-cell text-right font-medium text-good border-b-0">₹{grandTotal.toLocaleString('en-IN')}</td>
+                  <td className="table-cell border-b-0" colSpan={payrollMode === 'regular' ? 16 : 15} />
+                  <td className="table-cell text-right font-medium text-good border-b-0 sticky right-0 bg-page z-20 whitespace-nowrap">
+                    ₹{grandTotal.toLocaleString('en-IN')}
+                  </td>
                 </tr>
               </tfoot>
             </table>
+          </div>
+
+          {/* The total, and where it came from. A figure on this page is never
+              shown without its working — otherwise the owner has to open the
+              sheet to find out what the number is made of. */}
+          <div className="mt-4 pt-4 border-t border-rule-soft text-xs text-ink-muted space-y-1.5">
+            <p>
+              <span className="text-ink">Fixed ₹{totalParts.fixed.toLocaleString('en-IN')}</span>
+              {' + '}<span className="text-ink">Variable ₹{totalParts.variable.toLocaleString('en-IN')}</span>
+              {totalParts.bonus > 0 && <> {' + '}<span className="text-ink">Bonus ₹{totalParts.bonus.toLocaleString('en-IN')}</span></>}
+              {totalParts.deduction > 0 && <> {' − '}<span className="text-ink">Deductions ₹{totalParts.deduction.toLocaleString('en-IN')}</span></>}
+              {totalParts.prior > 0 && <> {' − '}<span className="text-ink">Prior payouts ₹{totalParts.prior.toLocaleString('en-IN')}</span></>}
+              {' = '}<span className="font-medium text-ink">₹{grandTotal.toLocaleString('en-IN')}</span>
+              {' across '}{results.length} {results.length === 1 ? 'employee' : 'employees'}
+            </p>
+            <p>
+              The sheet scrolls sideways for hours, days, bonus and deductions. Name and Final Net Pay stay in view.
+            </p>
           </div>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
